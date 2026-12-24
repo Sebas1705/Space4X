@@ -1,0 +1,173 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Space4X.Ai;
+using Space4X.Host;
+using Space4X.Sim;
+
+namespace Space4X.Game;
+
+/// <summary>Self-check with real mouse and key events: godot --path game -- --check [--out folder]. It keeps its saves in a temporary folder.</summary>
+public partial class Main
+{
+    private int _bad; private string? _out;
+
+    private void Expect(bool ok, string what) { GD.Print($"{(ok ? "ok    " : "FAILED")} {what}"); if (!ok) _bad++; }
+    private async Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+    private async Task Until(Func<bool> ready, string what, double seconds = 20)
+    {
+        ulong end = Time.GetTicksMsec() + (ulong)(seconds * 1000); while (!ready() && Time.GetTicksMsec() < end) await Frames(1); Expect(ready(), what);
+    }
+
+    private async Task Click(Vector2 p, MouseButton button = MouseButton.Left)
+    {
+        GetViewport().PushInput(new InputEventMouseMotion { Position = p, GlobalPosition = p }, true); await Frames(1);
+        foreach (bool down in new[] { true, false }) { GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = p, GlobalPosition = p }, true); await Frames(1); }
+        await Frames(2);
+    }
+
+    private async Task Press(Key key) { foreach (bool down in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = key, Pressed = down }, true); await Frames(3); }
+
+    private static System.Collections.Generic.IEnumerable<T> All<T>(Node at) where T : Node => at.GetChildren().SelectMany(c => All<T>(c).Concat(c is T t ? [t] : []));
+
+    /// <summary>Finds a visible, enabled button by its text, scrolls to it and clicks it with the mouse.</summary>
+    private async Task Push(Node where, string text, int which = 0)
+    {
+        await Frames(3); var b = All<Button>(where).Where(x => x.IsVisibleInTree() && x.Text == text).Skip(which).FirstOrDefault();
+        if (b is null || b.Disabled) { Expect(false, $"button \"{text}\" is {(b is null ? "missing" : "off: " + b.TooltipText)}"); return; }
+        for (Node? n = b.GetParent(); n is not null; n = n.GetParent()) if (n is ScrollContainer s) s.EnsureControlVisible(b);
+        await Frames(2); await Click(b.GetGlobalRect().GetCenter());
+    }
+
+    private async Task Picture(string name)
+    {
+        if (_out is null) return; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng($"{_out}/{name}.png");
+    }
+
+    private async Task ClickSystem(int id, MouseButton button = MouseButton.Left)
+    {
+        _map.Centre(id); await Frames(2); await Click(_map.GlobalPosition + _map.PositionOf(id), button);
+    }
+
+    private async Task Check()
+    {
+        var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--out"); _out = at >= 0 ? args[at + 1] : null;
+        try
+        {
+            DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Texts.Language = "es"; await Frames(5);
+            await PlayGame(); await Sizes(); await SavesAndMenu(); await Defeat(); await Speed();
+        }
+        catch (Exception e) { Expect(false, e.ToString()); }
+        GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
+    }
+
+    private Snapshot Now => _host.Current;
+
+    private async Task PlayGame()
+    {
+        Expect(_shade.Visible && !_menu.HasAutosave, "the menu opens first and offers no game to continue"); await Picture("menu");
+        await Push(_menu, Texts.Get("empire.1")); await Push(_menu, "60"); All<LineEdit>(_menu).First().Text = "7"; await Push(_menu, Texts.Get("start"));
+        await Until(() => Now.Human == 0 && Now.Seed == 7, "a game starts from the menu"); await Frames(3);
+        Expect(Now.Me!.Species == 1 && Now.Systems.Length == 60 && Now.Empires.Length == 4 && _host.Speed == 0, "with the chosen empire, size and rivals, and paused");
+        await Picture("help");
+
+        await Push(_warnings, "⚠ " + Texts.Get("warn.research")); Expect(_tab == Tab.Research, "the warning about research opens its page");
+        await Push(_page, Texts.Get("research", Amount(Now.TechCosts[1]))); await Until(() => Now.Me!.Research >= 0, "research starts while paused"); await Picture("research");
+
+        int home = Now.Me!.Capital, next = Now.Lanes.Select(l => l.A == home ? l.B : l.B == home ? l.A : -1).First(x => x >= 0);
+        await ClickSystem(next); Expect(_map.Selected == next && _tab == Tab.System, "a click opens a neighbouring system");
+        await Push(_page, Texts.Get("do.claim", C.Rules.ClaimCost / 1000, C.Rules.ClaimDays)); await Until(() => Now.Me!.Projects.Any(p => p.Kind == ProjectKind.Claim), "it can be claimed");
+        await Press(Key.C); Expect(_map.Selected == home, "C goes to the capital");
+        await Push(_page, Texts.Get("fac.reactor")); await Until(() => Now.Colonies[0].Queue.Length == 1, "the capital builds a reactor");
+        await Push(_page, Texts.Get("ship.needle")); await Until(() => Now.Colonies[0].Queue.Length == 2, "and a ship"); await Picture("capital");
+        await Push(_page, Texts.Get("policy.2")); await Until(() => Now.Colonies[0].Policy == Policy.Industry, "a governor can be appointed");
+        await Push(_page, "40"); await Until(() => Now.Colonies[0].Budget == 40_000, "with a budget");
+
+        await Press(Key.Space); Expect(_host.Speed == 2, "space starts the clock"); await Push(_speeds, Texts.Get("speed.3")); Expect(_host.Speed == 3, "the speed buttons work");
+        await Until(() => { return Now.Systems[next].Owner == 0; }, "the claimed system becomes ours"); await Press(Key.Space); Expect(_host.Speed == 0, "space stops it");
+        await Until(() => Now.Me!.Surveyed.Count(x => x) >= 3, "the exploration advisor works alone");
+
+        // Run the clock until there is a navy, then command it by hand.
+        await Push(_tabs, Texts.Get("tab.Fleets")); _host.Speed = 3;
+        ulong end = Time.GetTicksMsec() + 20_000; while (Now.Fleets.Where(f => f.Owner == 0).Sum(f => f.Size) < 3 && Time.GetTicksMsec() < end) { if (Now.Colonies[0].Queue.Count(q => q.Ship) < 2 && Now.Me!.Stock[1] > 60_000) _host.OrderShips(0, 1); await Frames(5); _alert.Visible = false; _host.Speed = 3; }
+        _host.Speed = 0; await Frames(10); var fleet = Now.Fleets.First(f => f.Owner == 0); await Push(_page, Texts.Get("select")); Expect(_map.Chosen.Count == 1, "a fleet can be chosen from the list");
+        _map.Chosen.Clear(); _map.Centre(fleet.From); await Frames(2); await Click(_map.GlobalPosition + _map.PositionOf(Now.Fleets.First(f => f.Id == fleet.Id))); Expect(_map.Chosen.Contains(fleet.Id), "and with a click on the map");
+        int to = Now.Systems.Select((s, i) => (s, i)).First(x => x.s.Owner == 0 && x.i != fleet.From).i; await ClickSystem(to, MouseButton.Right); await Until(() => Now.Fleets.First(f => f.Id == fleet.Id).Path.LastOrDefault(-1) == to, "a right click sends it"); await Picture("fleets");
+        int far = Now.Empires[1].Capital; await ClickSystem(far, MouseButton.Right); await Until(() => _status.Text == Texts.Get("no.reach.Move"), "a closed border is explained");
+
+        int wars = Now.Me!.Enemies.Length; await Push(_tabs, Texts.Get("tab.Empires")); await Push(_page, Texts.Get("war")); Expect(Now.Me!.Enemies.Length == wars, "one press on war only asks"); await Push(_page, Texts.Get("war.sure")); await Until(() => Now.Me!.Enemies.Length == wars + 1, "the second one declares it"); await Picture("empires");
+        await Push(_page, Texts.Get("peace")); await Frames(10); Expect(_host.Refused.IsEmpty && _host.Error is null, "peace can be offered");
+        await Push(_tabs, Texts.Get("tab.Colonies")); await Push(_page, Texts.Get("policy.1")); await Until(() => Now.Colonies.Where(c => c.Owner == 0).All(c => c.Policy == Policy.Growth), "one press governs all colonies"); await Picture("colonies");
+        await Push(_tabs, Texts.Get("tab.Advisors")); foreach (var d in new[] { Duties.Research, Duties.Expand, Duties.Colonies, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy }) await Push(_page, Texts.Get("duty." + d));
+        await Until(() => Now.Duties == Duties.All, "every area can be handed over"); await Picture("advisors");
+        await Push(_page, "✓ " + Texts.Get("duty.Fleets")); await Until(() => (Now.Duties & Duties.Fleets) == 0, "and taken back"); await Push(_page, Texts.Get("duty.Fleets"));
+        _host.Speed = 4; end = Time.GetTicksMsec() + 20_000; while (Now.Day < 45 * 360 && Now.Me!.Alive && Time.GetTicksMsec() < end) { _alert.Visible = false; _host.Speed = 4; await Frames(5); }
+        _host.Speed = 0; await Frames(10); Expect(Now.Day >= 45 * 360 || !Now.Me!.Alive, $"the game goes on to year {Now.Day / 360} with {Now.Me!.Systems} systems"); _alert.Visible = false;
+    }
+
+    private async Task Sizes()
+    {
+        // A rich empire, so that every page is full.
+        _host.AutoPause = false; _host.NewGame(new Setup(15), 0, Duties.All); await Until(() => Now.Seed == 15, "a game that goes well"); _host.Speed = 4;
+        await Until(() => Now.Day > 60 * 360, "sixty years later"); _host.Speed = 0; await Frames(10); _host.Alerts.Clear(); _alert.Visible = false; Expect(Now.Me!.Colonies >= 15 && Now.Fleets.Count(f => f.Owner == 0) >= 2, $"with {Now.Me.Colonies} colonies and {Now.Fleets.Count(f => f.Owner == 0)} fleets");
+        foreach (var size in new[] { new Vector2I(1024, 600), new Vector2I(1280, 720), new Vector2I(1920, 1080), new Vector2I(2560, 1440) }) foreach (string language in Texts.Languages)
+        {
+            GetWindow().Size = size; await Frames(4); Texts.Language = language; WriteTexts(); string name = $"{size.X}x{size.Y}-{language}"; var screen = GetViewportRect(); int failed = _bad;
+            foreach (var tab in Enum.GetValues<Tab>())
+            {
+                if (tab == Tab.System) Choose(Now.Me!.Capital); SetTab(tab); WriteTexts(); await Frames(3);
+                bool fits = screen.Grow(1).Encloses(_side.GetGlobalRect()) && screen.Grow(1).Encloses(_map.GetGlobalRect()) && _map.Size.X > screen.Size.X / 2 && _map.Size.Y > screen.Size.Y * 0.7f; if (!fits) Expect(false, $"{name} {tab}: map {_map.GetGlobalRect()} panel {_side.GetGlobalRect()} screen {screen}");
+                var wide = All<Button>(_side).Where(b => b.IsVisibleInTree() && b.GetGlobalRect().End.X > _side.GetGlobalRect().End.X + 1).Select(b => b.Text).ToArray(); if (wide.Length > 0) Expect(false, $"{name} {tab}: buttons leave the panel: {string.Join(" | ", wide)}");
+                if (tab == Tab.System || size.X == 1280) await Picture($"{name}-{tab}");
+            }
+            _host.Alerts.Enqueue(new WorldEvent(0, EventKind.WarDeclared, 1, 0)); await Frames(4); if (!_alert.Visible || !screen.Encloses(_alert.GetGlobalRect())) Expect(false, $"{name}: the alert is at {_alert.GetGlobalRect()}"); if (size.X == 1024) await Picture(name + "-alert"); await Push(_alertButtons, Texts.Get("ok")); if (_alert.Visible) Expect(false, $"{name}: the alert does not close");
+            OpenMenu(); await Frames(3); if (!screen.Encloses(_menu.GetGlobalRect())) Expect(false, $"{name}: the menu does not fit"); if (size.X == 1024) await Picture(name + "-menu"); MenuChoice("back"); _host.Speed = 0;
+            Expect(_bad == failed, $"{name}: every page and the menu fit");
+        }
+        GetWindow().Size = new Vector2I(1600, 900); Texts.Language = "es"; _host.AutoPause = true; await Frames(4);
+    }
+
+    private async Task SavesAndMenu()
+    {
+        int day = Now.Day; await Press(Key.Escape); Expect(_shade.Visible, "Esc opens the menu"); await Push(_menu, Texts.Get("save")); await Until(() => System.IO.File.Exists(SavePath), "the game is saved"); await Until(() => _menu.Message == Texts.Get("saved"), "and the menu says so");
+        await Push(_menu, "100"); await Push(_menu, Texts.Get("watch")); await Until(() => Now.Human < 0, "bots can be watched"); await Until(() => Now.Day > 30, "and they play at once"); await Picture("watch");
+        await Press(Key.Escape); await Push(_menu, Texts.Get("load")); await Until(() => Now.Human == 0 && Now.Day == day && Now.Duties == Duties.All, "loading brings back the game with its advisors");
+        await Until(() => !_shade.Visible && _status.Text == Texts.Get("loaded"), "and says so");
+        System.IO.File.WriteAllText(SavePath, "broken"); await Press(Key.Escape);
+        for (int i = 1; i <= 2; i++) { _menu.Message = ""; await Push(_menu, Texts.Get("load")); await Until(() => _menu.Message == Texts.Get("badsave"), $"a broken save is reported in the menu, time {i}"); }
+        await Picture("badsave"); System.IO.File.Delete(SavePath); System.IO.Directory.CreateDirectory(SavePath); await Push(_menu, Texts.Get("save")); await Until(() => _menu.Message == Texts.Get("nosave"), "a save that fails is not called saved"); System.IO.Directory.Delete(SavePath);
+        await Push(_menu, Texts.Get("back")); Expect(!_shade.Visible && Now.Day == day && Now.Human == 0, "and the game stays"); _host.Speed = 0;
+    }
+
+    private async Task Defeat()
+    {
+        _host.NewGame(new Setup(2, 60, 4), 0); await Until(() => Now.Seed == 2 && Now.Human == 0, "a game where the player does nothing"); bool war = false; ulong end = Time.GetTicksMsec() + 25_000; await Frames(3);
+        while (Now.Me!.Alive && Now.Day < 150 * 360 && Time.GetTicksMsec() < end)
+        {
+            if (_alert.Visible) { if (!war) { war = true; Expect(_host.Speed == 0, "a declaration of war pauses the game and tells the player"); await Picture("alert"); } await Push(_alertButtons, Texts.Get("ok")); }
+            // The host queues an alert before it pauses, so a stopped clock without an alert is one that may start again.
+            if (_host.Speed == 0 && _host.Alerts.IsEmpty && !_alert.Visible) _host.Speed = 4; await Frames(4);
+        }
+        Expect(war, "the neighbours notice"); Expect(!Now.Me.Alive, $"and the empire falls in year {Now.Day / 360}"); await Frames(10); for (int i = 0; i < 5 && _alert.Visible; i++) { await Picture("defeat"); await Push(_alertButtons, Texts.Get("ok")); await Frames(5); }
+        foreach (var tab in Enum.GetValues<Tab>()) { SetTab(tab); WriteTexts(); await Frames(2); } Expect(true, "every page still opens after the defeat");
+    }
+
+    private async Task Speed()
+    {
+        GetWindow().Size = new Vector2I(2560, 1440);
+        foreach (var (seed, systems, empires) in new[] { (15, 100, 4), (6, 300, 8) })
+        {
+            _host.AutoPause = false; _host.NewGame(new Setup((ulong)seed, systems, empires), 0, Duties.All); await Until(() => Now.Systems.Length == systems, $"{systems} systems and {empires} empires"); await Frames(3); _host.Speed = 4;
+            ulong end = Time.GetTicksMsec() + 20_000; while (Now.Day < 40 * 360 && Time.GetTicksMsec() < end) await Frames(1);
+            foreach (var tab in new[] { Tab.System, Tab.Colonies, Tab.Fleets })
+            {
+                if (tab == Tab.System) Choose(Now.Me!.Capital); SetTab(tab); _alert.Visible = false; _host.Alerts.Clear(); _host.Speed = 4; await Frames(5); var ms = new double[400]; ulong last = Time.GetTicksUsec();
+                for (int i = 0; i < ms.Length; i++) { await Frames(1); ulong now = Time.GetTicksUsec(); ms[i] = (now - last) / 1000.0; last = now; }
+                Array.Sort(ms); double mean = ms.Average(); Expect(mean < 16.6, FormattableString.Invariant($"{systems} systems, {tab}: {mean:F1} ms a frame, p99 {ms[395]:F1} ms ({Now.Me!.Colonies} own colonies, year {Now.Day / 360})"));
+            }
+            await Picture($"{systems}-systems");
+        }
+    }
+}

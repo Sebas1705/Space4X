@@ -429,6 +429,7 @@ public class HostTests
         h.Submit(claim); Wait(() => h.Current.Me!.Projects.Length == 1); Assert.Equal(Refusal.Busy, h.Current.Can(claim));
         h.Submit(claim); Wait(() => !h.Refused.IsEmpty); Assert.True(h.Refused.TryDequeue(out var r)); Assert.Equal(Refusal.Busy, r.Refusal);
         h.OrderShips(0, 2); Wait(() => h.Current.Colonies[0].Queue.Length == 2);
+        h.Delegate(Duties.Research, true); h.Delegate(Duties.Fleets, true); h.Delegate(Duties.Research, false); Wait(() => h.Current.Duties == Duties.Fleets); // quick changes do not undo each other
         h.GovernAll(Policy.Industry, 20_000); Wait(() => h.Current.Colonies[0].Policy == Policy.Industry); Assert.Equal(0, h.Current.Day);
     }
 
@@ -460,7 +461,10 @@ public class HostTests
             int saved = h.Current.Day; Assert.Equal(Env.Played(saved).Checksum(), Inside(path).Checksum());
             h.NewGame(new Setup(9)); Wait(() => h.Current.Seed == 9); Assert.Equal(100, h.Current.Systems.Length); Assert.Empty(h.Current.News);
             h.Load(path); Wait(() => h.Current.Seed == 1); Assert.Equal(saved, h.Current.Day);
-            File.WriteAllText(path, "nonsense"); h.Load(path); Wait(() => h.Error is not null); Assert.Equal(saved, h.Current.Day);
+            h.Notices.Clear(); File.WriteAllText(path, "nonsense");
+            // Every failure is told, even when another request follows at once.
+            h.Load(path); h.Focus(1); h.Load(path); h.Save(Path.Combine(path, "no-folder", "game.sav")); h.Focus(2); Wait(() => h.Notices.Count == 3);
+            Assert.Equal([Host.SimHost.Notice.LoadFailed, Host.SimHost.Notice.LoadFailed, Host.SimHost.Notice.SaveFailed], h.Notices); Assert.Equal(saved, h.Current.Day);
             h.Speed = 4; Wait(() => h.Current.Day > saved + 100); Assert.Null(Record.Exception(() => h.Current.Empires.Length));
         }
         finally { File.Delete(path); }
@@ -479,6 +483,11 @@ public class HostTests
         foreach (var p in Enum.GetValues<Policy>()) Assert.True(Host.Texts.All.ContainsKey("policy." + (int)p));
         foreach (var r in Enum.GetValues<GovernorReason>()) Assert.True(Host.Texts.All.ContainsKey("reason." + (int)r));
         for (int s = 0; s < Env.Content.Species.Length; s++) Assert.True(Host.Texts.All.ContainsKey("empire." + s));
+        foreach (var f in Env.Content.Facilities) Assert.True(Host.Texts.All.ContainsKey("fac." + f.Id));
+        foreach (var x in Env.Content.Ships) Assert.True(Host.Texts.All.ContainsKey("ship." + x.Id));
+        foreach (var t in Env.Content.Techs) { Assert.True(Host.Texts.All.ContainsKey("tech." + t.Id)); Assert.True(Host.Texts.All.ContainsKey("effect." + t.Effect)); }
+        foreach (var r in Enum.GetValues<Refusal>()) Assert.True(r == Refusal.None || Host.Texts.All.ContainsKey("no." + r));
+        foreach (var d in Enum.GetValues<Duties>()) Assert.True(d is Duties.None or Duties.All || Host.Texts.All.ContainsKey("duty." + d));
         Assert.Equal(256, Enumerable.Range(0, 256).Select(i => Host.Texts.SystemName(77, i)).Distinct().Count());
     }
 }

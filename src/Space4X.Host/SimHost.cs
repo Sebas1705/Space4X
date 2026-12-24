@@ -12,7 +12,7 @@ public sealed record ColonyView(int Id, int Planet, int System, int Owner, int S
     int[] Facilities, long[] Output, OrderView[] Queue, Policy Policy, long Budget, long Funds, GovernorReason Reason);
 public sealed record ProjectView(ProjectKind Kind, int Target, int DaysLeft);
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
-    int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace);
+    int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer);
 public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply, int[] Path);
 
 /// <summary>An immutable picture of the world. The screen only ever sees these, so it can never disturb or slow down the simulation.</summary>
@@ -29,6 +29,9 @@ public sealed record Snapshot(int Game, ulong Seed, int Day, int Winner, int Hum
 public sealed class SimHost : IDisposable
 {
     public const int Year = 360, MaxNews = 80;
+    /// <summary>What became of saving and loading. LoadFailed: the file is missing, damaged or from another version.</summary>
+    public enum Notice { Saved, SaveFailed, LoadFailed }
+    public ConcurrentQueue<Notice> Notices { get; } = new();
     private const uint Magic = 0x50583453; // "S4XP": a game with a player, followed by the save of the simulation
     private const int FormatVersion = 1;
     /// <summary>Days per second for each speed; the last one has no limit.</summary>
@@ -77,11 +80,12 @@ public sealed class SimHost : IDisposable
     public int Speed { get => _speed; set => _speed = Math.Clamp(value, 0, Speeds.Length - 1); }
     public void NewGame(Setup setup, int human = -1, Duties duties = Duties.None) => _requests.Enqueue(() => Start(new World(Content, setup), human, duties, Policy.Direct, 0));
     public void Submit(Command c) => _requests.Enqueue(() => { if (_world.Submit(c) is var r && r != Refusal.None) Refused.Enqueue((c, r)); });
-    public void Delegate(Duties duties) => _requests.Enqueue(() => { _duties = duties; MakeBots(); });
+    /// <summary>Hands over some areas or takes them back; the others stay as they are.</summary>
+    public void Delegate(Duties areas, bool on) => _requests.Enqueue(() => { _duties = on ? _duties | areas : _duties & ~areas; MakeBots(); });
     /// <summary>The system whose options the player wants to see.</summary>
     public void Focus(int system) => _requests.Enqueue(() => _focus = system);
-    public void Save(string path) => _requests.Enqueue(() => Write(path));
-    public void Load(string path) => _requests.Enqueue(() => Read(path));
+    public void Save(string path) => _requests.Enqueue(() => { try { Write(path); Notices.Enqueue(Notice.Saved); } catch (Exception e) { _error = e.Message; Notices.Enqueue(Notice.SaveFailed); } });
+    public void Load(string path) => _requests.Enqueue(() => { try { Read(path); } catch (Exception e) { _error = e.Message; Notices.Enqueue(Notice.LoadFailed); } });
 
     /// <summary>Gives every colony of the player the same governor, and the ones that come later too.</summary>
     public void GovernAll(Policy policy, int budget) => _requests.Enqueue(() =>
@@ -154,7 +158,8 @@ public sealed class SimHost : IDisposable
                     _world.Events.Clear(); _world.Log.Clear();
                 }
                 if (owed > 1000) owed = 1000; // a slow computer runs slower; it does not fall behind for ever
-                if (_human >= 0 && _autosave is not null && changed && _speed > 0 && Stopwatch.GetElapsedTime(_savedAt).TotalSeconds > 20) Write(_autosave);
+                if (_human >= 0 && _autosave is not null && changed && _speed > 0 && Stopwatch.GetElapsedTime(_savedAt).TotalSeconds > 20)
+                    try { Write(_autosave); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _savedAt = now; Notices.Enqueue(Notice.SaveFailed); } // the game goes on
             }
             catch (Exception e) { _error = e.Message; _speed = 0; owed = 0; _savedAt = now; }
             if (changed) _current = Take();
@@ -219,7 +224,7 @@ public sealed class SimHost : IDisposable
         var empires = w.Empires.Select((e, i) => new EmpireView(i, e.Species, e.Alive, systems.Count(s => s.Owner == i), colonies.Count(c => c.Owner == i),
             colonies.Where(c => c.Owner == i).Sum(c => c.Population), e.Techs.Sum(), Bot.Strength(w, i), [.. e.Stock], [.. e.Income], w.Storage(i), w.SystemOf(e.Capital),
             Enumerable.Range(0, w.Empires.Count).Where(o => e.AtWar[o]).ToArray(), [.. e.Techs], e.Research, e.Progress, e.Research < 0 ? 0 : w.TechCost(i, e.Research),
-            e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1)).ToArray();
+            e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1)).ToArray();
         var fleets = w.Fleets.Select(f =>
         {
             int to = f.Moving && f.DaysToNext > 0 ? f.Path[0] : f.System;

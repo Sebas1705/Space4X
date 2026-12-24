@@ -10,24 +10,76 @@ public static class Texts
 
     public static readonly Dictionary<string, (string En, string Es)> All = new()
     {
-        ["pause"] = ("Pause", "Pausa"), ["speed.1"] = ("Slow", "Lenta"), ["speed.2"] = ("Normal", "Normal"), ["speed.3"] = ("Fast", "Rápida"), ["speed.4"] = ("Maximum", "Máxima"),
+        ["pause"] = ("Pause", "Pausa"), ["speed.1"] = ("Slow", "Lenta"), ["speed.2"] = ("Normal", "Normal"), ["speed.3"] = ("Fast", "Rápida"), ["speed.4"] = ("Maximum", "Máxima"), 
         ["new"] = ("New galaxy", "Nueva galaxia"), ["save"] = ("Save", "Guardar"), ["load"] = ("Load", "Cargar"), ["language"] = ("Español", "English"),
         ["date"] = ("Year {0}, month {1}, day {2}", "Año {0}, mes {1}, día {2}"), ["seed"] = ("Galaxy {0}", "Galaxia {0}"),
         ["empires"] = ("Empires", "Imperios"), ["news"] = ("News", "Noticias"), ["system"] = ("System", "Sistema"),
         ["col.empire"] = ("Empire", "Imperio"), ["col.systems"] = ("Systems", "Sistemas"), ["col.pop"] = ("People", "Población"), ["col.navy"] = ("Navy", "Flota"), ["col.tech"] = ("Tech", "Técnica"),
         ["empire.0"] = ("Sedari Concord", "Concordia Sedari"), ["empire.1"] = ("Okhul Combine", "Consorcio Okhul"), ["empire.2"] = ("Velim Reach", "Dominio Velim"), ["empire.3"] = ("Tarrow League", "Liga Tarrow"),
         ["fallen"] = ("fallen", "caído"), ["free"] = ("Unclaimed", "Sin dueño"), ["owner"] = ("Owner: {0}", "Dueño: {0}"), ["siege"] = ("Under siege by {0}: {1} %", "Asediado por {0}: {1} %"),
-        ["hint"] = ("Click a system to see its colonies and fleets. Drag to move, wheel to zoom.", "Pulsa un sistema para ver sus colonias y flotas. Arrastra para moverte y usa la rueda para acercarte."),
-        ["nocolonies"] = ("No colonies", "Sin colonias"), ["colony"] = ("{0} people on a world of size {1}, {2} % habitable", "{0} habitantes en un mundo de tamaño {1}, habitable al {2} %"),
-        ["mood"] = ("Stability {0} %, autonomists {1} %", "Estabilidad {0} %, autonomistas {1} %"), ["facilities"] = ("Farms {0}, mines {1}, reactors {2}, institutes {3}", "Granjas {0}, minas {1}, reactores {2}, institutos {3}"),
-        ["governor"] = ("Governor: {0}. {1}", "Gobernador: {0}. {1}"),
-        ["policy.0"] = ("direct orders", "órdenes directas"), ["policy.1"] = ("growth", "crecimiento"), ["policy.2"] = ("industry", "industria"), ["policy.3"] = ("science", "ciencia"),
-        ["reason.0"] = ("No review yet", "Aún sin revisión"), ["reason.1"] = ("Built what the empire lacked", "Ha construido lo que faltaba al imperio"), ["reason.2"] = ("Built by priority", "Ha construido según su prioridad"),
-        ["reason.3"] = ("Waiting for more workers", "Espera más trabajadores"), ["reason.4"] = ("Saving for the next building", "Ahorra para el próximo edificio"), ["reason.5"] = ("No room left", "No queda sitio"), ["reason.6"] = ("Building", "En obras"),
+        ["hint"] = ("Click a system to see it. Drag to move the map, wheel to zoom.", "Pulsa un sistema para verlo. Arrastra para mover el mapa y usa la rueda para acercarte."),
         ["fleet"] = ("{0}: {1} needles, {2} arcs, {3} aegis. Supplies for {4} days", "{0}: {1} agujas, {2} arcos, {3} égidas. Suministros para {4} días"),
-        ["stock"] = ("Power {0}, ore {1}, food {2}", "Energía {0}, mineral {1}, comida {2}"), ["wars"] = ("At war with {0}", "En guerra con {0}"),
         ["ev.Claimed"] = ("{0} claims {1}", "{0} reclama {1}"), ["ev.Colonized"] = ("{0} founds a colony", "{0} funda una colonia"), ["ev.WarDeclared"] = ("{0} declares war on {2}", "{0} declara la guerra a {2}"),
         ["ev.PeaceSigned"] = ("{0} and {2} sign peace", "{0} y {2} firman la paz"), ["ev.SystemTaken"] = ("{0} takes {1} from {3}", "{0} arrebata {1} a {3}"), ["ev.EmpireFell"] = ("{0} has fallen", "Cae {0}"), ["ev.Victory"] = ("{0} dominates the galaxy", "{0} domina la galaxia"),
+        ["wars"] = ("At war with {0}", "En guerra con {0}"),
+        // Resources, facilities, ships, technologies
+        ["res.0"] = ("Power", "Energía"), ["res.1"] = ("Ore", "Mineral"), ["res.2"] = ("Food", "Comida"), ["res.3"] = ("Insight", "Saber"),
+        ["res.tip.0"] = ("Pays for facilities, systems and ships. At zero, output falls and crews leave.", "Paga instalaciones, sistemas y naves. A cero, baja la producción y se van tripulaciones."),
+        ["res.tip.1"] = ("Builds everything: facilities, ships, claims and colonies.", "Sirve para construirlo todo: instalaciones, naves, reclamaciones y colonias."),
+        ["res.tip.2"] = ("Feeds your people. At zero, they stop growing and begin to die.", "Alimenta a tu gente. A cero, deja de crecer y empieza a morir."),
+        ["res.tip.3"] = ("Goes into the technology you are researching.", "Se invierte en la tecnología que investigas."), ["res.store"] = ("Room for {0}", "Caben {0}"),
+        ["fac.farm"] = ("Farm", "Granja"), ["fac.mine"] = ("Mine", "Mina"), ["fac.reactor"] = ("Reactor", "Reactor"), ["fac.institute"] = ("Institute", "Instituto"),
+        ["ship.needle"] = ("Needle", "Aguja"), ["ship.arc"] = ("Arc", "Arco"), ["ship.aegis"] = ("Aegis", "Égida"),
+        ["ship.tip"] = ("Attack {0}, hull {1}, size {2}, speed {3}. Strong against: {4}", "Ataque {0}, casco {1}, tamaño {2}, velocidad {3}. Fuerte contra: {4}"),
+        ["cost"] = ("Costs {0} ore and {1} days", "Cuesta {0} de mineral y {1} días"),
+        ["tech.closed_ecology"] = ("Closed ecology", "Ecología cerrada"), ["tech.deep_boring"] = ("Deep boring", "Perforación profunda"), ["tech.plasma_loops"] = ("Plasma loops", "Bucles de plasma"), ["tech.shared_archives"] = ("Shared archives", "Archivos comunes"),
+        ["tech.gene_clinics"] = ("Gene clinics", "Clínicas genéticas"), ["tech.arcology_shells"] = ("Arcology shells", "Arcologías"), ["tech.swarm_foundries"] = ("Swarm foundries", "Fundiciones de enjambre"), ["tech.focused_optics"] = ("Focused optics", "Óptica concentrada"),
+        ["tech.layered_hulls"] = ("Layered hulls", "Cascos en capas"), ["tech.relay_depots"] = ("Relay depots", "Depósitos de relevo"), ["tech.civic_charters"] = ("Civic charters", "Cartas cívicas"), ["tech.drift_drives"] = ("Drift drives", "Motores de deriva"),
+        ["effect.Power"] = ("power", "energía"), ["effect.Ore"] = ("ore", "mineral"), ["effect.Food"] = ("food", "comida"), ["effect.Insight"] = ("insight", "saber"), ["effect.Growth"] = ("growth", "crecimiento"), ["effect.Housing"] = ("housing", "vivienda"),
+        ["effect.Build"] = ("building speed", "velocidad de construcción"), ["effect.Attack"] = ("attack", "ataque"), ["effect.Hull"] = ("hull", "casco"), ["effect.Supply"] = ("fleet supply", "suministro de flotas"), ["effect.Stability"] = ("stability", "estabilidad"), ["effect.Speed"] = ("fleet speed", "velocidad de flotas"),
+        // Tabs and warnings
+        ["tab.System"] = ("System", "Sistema"), ["tab.Colonies"] = ("Colonies", "Colonias"), ["tab.Fleets"] = ("Fleets", "Flotas"), ["tab.Research"] = ("Research", "Investigación"), ["tab.Empires"] = ("Empires", "Imperios"),
+        ["tab.Advisors"] = ("Advisors", "Asesores"), ["tab.News"] = ("News", "Noticias"), ["tab.Help"] = ("Help", "Ayuda"),
+        ["warn.research"] = ("Nothing is being researched", "No investigas nada"), ["warn.power"] = ("Power is running out", "Se acaba la energía"), ["warn.food"] = ("Food is running out", "Se acaba la comida"),
+        ["warn.full"] = ("The ore store is full", "El almacén de mineral está lleno"), ["warn.siege"] = ("{0} is under siege", "{0} está bajo asedio"), ["warn.peace"] = ("{0} offers peace", "{0} ofrece la paz"),
+        // System page
+        ["unknown"] = ("Nobody of yours has surveyed this system.", "Aún no has explorado este sistema."), ["do.survey"] = ("Survey ({0} days)", "Explorar ({0} días)"), ["do.claim"] = ("Claim ({0} ore, {1} days)", "Reclamar ({0} de mineral, {1} días)"),
+        ["do.colonize"] = ("Found a colony ({0} ore, {1} days)", "Fundar colonia ({0} de mineral, {1} días)"), ["proj.Survey"] = ("Surveying: {0} days left", "Explorando: quedan {0} días"), ["proj.Claim"] = ("Claiming: {0} days left", "Reclamando: quedan {0} días"), ["proj.Colonize"] = ("Settlers on their way: {0} days left", "Colonos en camino: quedan {0} días"),
+        ["noplanets"] = ("There are no worlds here.", "Aquí no hay mundos."), ["planet"] = ("World {0}: size {1}, {2} % habitable", "Mundo {0}: tamaño {1}, habitable al {2} %"), ["rich"] = ("Richness: power {0} %, ore {1} %, food {2} %, insight {3} %", "Riqueza: energía {0} %, mineral {1} %, comida {2} %, saber {3} %"),
+        ["hostile"] = ("Too hostile to live on.", "Demasiado hostil para vivir."), ["people"] = ("{0} people, room for {1}, {2} without work", "{0} habitantes, caben {1}, {2} sin trabajo"), ["mood"] = ("Stability {0} %, autonomists {1} %", "Estabilidad {0} %, autonomistas {1} %"),
+        ["facilities"] = ("Farms {0}, mines {1}, reactors {2}, institutes {3} ({4} free sites)", "Granjas {0}, minas {1}, reactores {2}, institutos {3} ({4} solares libres)"), ["output"] = ("Makes each month: power {0}, ore {1}, food {2}, insight {3}", "Produce al mes: energía {0}, mineral {1}, comida {2}, saber {3}"),
+        ["queue"] = ("Building: {0}", "En obras: {0}"), ["days"] = ("{0} ({1} days)", "{0} ({1} días)"), ["governor"] = ("Governor", "Gobernador"), ["budget"] = ("Ore per month", "Mineral al mes"), ["locked"] = ("Your advisor decides this. Take it back in Advisors.", "Lo decide tu asesor. Puedes recuperarlo en Asesores."),
+        ["build"] = ("Build", "Construir"), ["ships"] = ("Ships", "Naves"), ["governed"] = ("The governor decides what to build.", "El gobernador decide qué construir."),
+        ["policy.0"] = ("Yourself", "Tú"), ["policy.1"] = ("Growth", "Crecimiento"), ["policy.2"] = ("Industry", "Industria"), ["policy.3"] = ("Science", "Ciencia"),
+        ["reason.0"] = ("No review yet", "Aún sin revisión"), ["reason.1"] = ("Built what the empire lacked", "Ha construido lo que faltaba al imperio"), ["reason.2"] = ("Built by priority", "Ha construido según su prioridad"),
+        ["reason.3"] = ("Waiting for more workers", "Espera más trabajadores"), ["reason.4"] = ("Saving for the next building", "Ahorra para el próximo edificio"), ["reason.5"] = ("No room left", "No queda sitio"), ["reason.6"] = ("Building", "En obras"),
+        // Colonies, fleets, research, empires, advisors
+        ["col.colony"] = ("Colony", "Colonia"), ["col.mood"] = ("Stability", "Estabilidad"), ["col.governor"] = ("Governor", "Gobernador"), ["all"] = ("The same governor for all, now and later", "El mismo gobernador para todas, ahora y después"), ["sort"] = ("Click a heading to sort and a row to open it.", "Pulsa un título para ordenar y una fila para abrirla."),
+        ["order.ships"] = ("Order ships in your best yards", "Encargar naves en tus mejores astilleros"), ["nofleets"] = ("You have no fleets.", "No tienes flotas."), ["fleethint"] = ("Choose fleets here or on the map and right-click a system to send them.", "Elige flotas aquí o en el mapa y pulsa un sistema con el botón derecho para enviarlas."),
+        ["select"] = ("Choose", "Elegir"), ["select.all"] = ("Choose all", "Elegir todas"), ["select.none"] = ("Choose none", "No elegir ninguna"), ["merge"] = ("Join those together", "Unir las que coinciden"), ["split"] = ("Split in half", "Dividir por la mitad"),
+        ["fleet.at"] = ("At {0}", "En {0}"), ["fleet.to"] = ("On its way to {0}", "De camino a {0}"), ["fleet.line"] = ("Size {0}: {1} needles, {2} arcs, {3} aegis. Supplies: {4} days", "Tamaño {0}: {1} agujas, {2} arcos, {3} égidas. Suministros: {4} días"),
+        ["width"] = ("Only a size of {0} can fire at once. A system feeds a size of {1} beyond your border and {2} at a colony.", "Solo un tamaño de {0} puede disparar a la vez. Un sistema alimenta un tamaño de {1} al otro lado de tu frontera y {2} en una colonia."),
+        ["researching"] = ("Researching {0}: {1} of {2}", "Investigando {0}: {1} de {2}"), ["insight"] = ("{0} insight a month", "{0} de saber al mes"), ["level"] = ("Level {0} of {1}", "Nivel {0} de {1}"), ["tech.line"] = ("{0}. Each level: +{1} % {2}", "{0}. Cada nivel: +{1} % de {2}"), ["research"] = ("Research ({0})", "Investigar ({0})"), ["done"] = ("Complete", "Completa"), ["needs"] = ("Needs {0}", "Requiere {0}"),
+        ["goal"] = ("You hold {0} % of the galaxy. With {1} % you win.", "Tienes el {0} % de la galaxia. Con el {1} % ganas."), ["you"] = ("you", "tú"), ["rel.war"] = ("At war for {0} months", "En guerra desde hace {0} meses"), ["rel.peace"] = ("At peace", "En paz"), ["rel.truce"] = ("Truce for {0} more months", "Tregua durante {0} meses más"),
+        ["war"] = ("Declare war", "Declarar la guerra"), ["war.sure"] = ("Yes, go to war", "Sí, ir a la guerra"), ["peace"] = ("Offer peace", "Ofrecer la paz"), ["peace.accept"] = ("Accept peace", "Aceptar la paz"), ["show"] = ("Show capital", "Ver capital"),
+        ["advisors"] = ("Hand over whatever you do not want to run yourself. Advisors use the same rules as you.", "Delega lo que no quieras llevar tú. Los asesores siguen las mismas reglas que tú."), ["autopause"] = ("Pause at important moments", "Pausar en los momentos importantes"),
+        ["duty.Survey"] = ("Exploration: survey new systems", "Exploración: explorar sistemas nuevos"), ["duty.Research"] = ("Science: choose the next technology", "Ciencia: elegir la próxima tecnología"), ["duty.Expand"] = ("Expansion: claim systems and found colonies", "Expansión: reclamar sistemas y fundar colonias"),
+        ["duty.Colonies"] = ("Colonies: appoint governors and set budgets", "Colonias: nombrar gobernadores y fijar presupuestos"), ["duty.Shipyards"] = ("Shipyards: order ships", "Astilleros: encargar naves"), ["duty.Diplomacy"] = ("Diplomacy: declare war and offer peace", "Diplomacia: declarar guerras y ofrecer la paz"), ["duty.Fleets"] = ("Navy: command the fleets", "Marina: dirigir las flotas"),
+        ["nonews"] = ("Nothing to tell yet.", "Aún no hay nada que contar."), ["ev.TechDone"] = ("New level of {1}", "Nuevo nivel de {1}"),
+        ["help"] = ("1. Choose a technology in Research.\n2. Click a system next to yours: survey it and then claim it. A surveyed world that is at least {0} % habitable can become a colony.\n3. In your capital, build facilities or appoint a governor with a budget.\n4. Each system and ship costs power every month: build reactors before you grow.\n5. Order ships before your neighbours are stronger than you: they notice.\n6. In a war, right-click an enemy system next to your border. Several fleets of size {1} do more than one large one.\n7. Hand over in Advisors whatever you do not enjoy.\n\nSpace: pause. 1 to 4: speed. C: your capital. Esc: menu.",
+            "1. Elige una tecnología en Investigación.\n2. Pulsa un sistema vecino al tuyo: explóralo y después reclámalo. Un mundo explorado y habitable al {0} % como mínimo puede ser una colonia.\n3. En tu capital, construye instalaciones o nombra un gobernador con presupuesto.\n4. Cada sistema y cada nave cuestan energía todos los meses: construye reactores antes de crecer.\n5. Encarga naves antes de que tus vecinos sean más fuertes que tú: se dan cuenta.\n6. En una guerra, pulsa con el botón derecho un sistema enemigo junto a tu frontera. Varias flotas de tamaño {1} hacen más que una enorme.\n7. Delega en Asesores lo que no te divierta.\n\nEspacio: pausa. 1 a 4: velocidad. C: tu capital. Esc: menú."),
+        // Menu
+        ["title"] = ("Space4X", "Space4X"), ["menu"] = ("Menu", "Menú"), ["choose"] = ("Choose your empire", "Elige tu imperio"), ["size"] = ("Systems", "Sistemas"), ["rivals"] = ("Rivals", "Rivales"), ["seed.label"] = ("Galaxy number", "Número de galaxia"), ["start"] = ("Start", "Empezar"), ["watch"] = ("Watch the bots", "Ver a los bots"),
+        ["continue"] = ("Continue", "Continuar"), ["back"] = ("Back to the game", "Volver a la partida"), ["quit"] = ("Quit", "Salir"), ["autosaved"] = ("Your game is saved by itself. A new game replaces it.", "Tu partida se guarda sola. Una partida nueva la sustituye."),
+        ["traits"] = ("Growth {0}, food {1}, ore {2}, power {3}, insight {4}", "Crecimiento {0}, comida {1}, mineral {2}, energía {3}, saber {4}"),
+        // Refusals and alerts
+        ["no.BadTarget"] = ("That is not possible there", "Eso no es posible ahí"), ["no.NotYours"] = ("That is not yours", "Eso no es tuyo"), ["no.NoFunds"] = ("Not enough ore", "Falta mineral"), ["no.Busy"] = ("Already busy with that; wait until it ends", "Ya hay algo así en marcha; espera a que termine"),
+        ["no.OutOfReach"] = ("Out of reach", "Está fuera de alcance"), ["no.Full"] = ("No room left", "No queda sitio"), ["no.NotAllowed"] = ("Not allowed now", "Ahora no está permitido"), ["no.truce"] = ("There is a truce", "Hay una tregua"), ["no.reach.Survey"] = ("Survey a system next to it first", "Explora antes un sistema vecino"),
+        ["no.reach.Claim"] = ("You must own a system next to it", "Debes tener un sistema vecino"), ["no.reach.Move"] = ("There is no way: borders are closed in peace", "No hay camino: en paz las fronteras están cerradas"), ["no.build.ship"] = ("It needs three facilities first", "Necesita antes tres instalaciones"),
+        ["al.WarDeclared"] = ("{0} has declared war on you.", "{0} te ha declarado la guerra."), ["al.SystemTaken"] = ("{0} has taken {1} from you.", "{0} te ha arrebatado {1}."), ["al.EmpireFell"] = ("Your empire has fallen. You can keep watching or start again.", "Tu imperio ha caído. Puedes seguir mirando o empezar de nuevo."),
+        ["al.win"] = ("You dominate the galaxy. You have won!", "Dominas la galaxia. ¡Has ganado!"), ["al.lose"] = ("{0} dominates the galaxy. You have lost, but you can play on.", "{0} domina la galaxia. Has perdido, pero puedes seguir jugando."), ["ok"] = ("Understood", "Entendido"),
+        ["nosave"] = ("The game could not be saved. Check the free space on the disk.", "No se ha podido guardar la partida. Comprueba el espacio libre del disco."),
+        ["badsave"] = ("That game cannot be opened: the file is missing, damaged or from another version", "No se puede abrir esa partida: el archivo falta, está dañado o es de otra versión"), ["peace.sent"] = ("Offer sent. They accept when the war no longer suits them.", "Oferta enviada. Aceptarán cuando la guerra ya no les convenga."),
         ["saved"] = ("Game saved", "Partida guardada"), ["loaded"] = ("Game loaded", "Partida cargada"), ["error"] = ("It did not work: {0}", "No ha funcionado: {0}"),
     };
 
@@ -37,8 +89,9 @@ public static class Texts
     public static string Short(long v)
     {
         string sign = v < 0 ? "-" : ""; v = Math.Abs(v);
-        if (v < 1000) return sign + v; if (v < 1_000_000) return $"{sign}{v / 1000}k";
-        return $"{sign}{v / 1_000_000}{(Language == "es" ? ',' : '.')}{v / 100_000 % 10}M";
+        if (v < 1000) return sign + v; char point = Language == "es" ? ',' : '.';
+        if (v < 10_000) return $"{sign}{v / 1000}{point}{v / 100 % 10}k"; if (v < 1_000_000) return $"{sign}{v / 1000}k";
+        return $"{sign}{v / 1_000_000}{point}{v / 100_000 % 10}M";
     }
 
     public static string Empire(Snapshot s, int id) { if (id < 0) return Get("free"); int n = id / 4; return Get("empire." + s.Empires[id].Species) + (n > 0 ? " " + (n + 1) : ""); }
@@ -47,10 +100,12 @@ public static class Texts
     /// <summary>A made-up name for each system, different inside a galaxy of up to 256; larger ones add a number.</summary>
     public static string SystemName(ulong seed, int i) { int k = (int)((ulong)(i * 77 + 13) + seed % 256) & 255; return Heads[k & 15] + Tails[k >> 4] + (i > 255 ? " " + (i / 256 + 1) : ""); }
 
+    private static readonly string[] TechIds = SimHost.LoadContent().Techs.Select(t => t.Id).ToArray();
+
     public static string? News(Snapshot s, WorldEvent e)
     {
         string key = "ev." + e.Kind; if (!All.ContainsKey(key)) return null;
-        string system = e.Kind is EventKind.Claimed or EventKind.SystemTaken ? SystemName(s.Seed, e.A) : "";
+        string system = e.Kind == EventKind.TechDone ? Get("tech." + TechIds[e.A]) : e.Kind is EventKind.Claimed or EventKind.SystemTaken ? SystemName(s.Seed, e.A) : "";
         return Get(key, Empire(s, e.Empire), system, e.Kind is EventKind.WarDeclared or EventKind.PeaceSigned ? Empire(s, e.A) : "", e.B >= 0 ? Empire(s, e.B) : "");
     }
 }
