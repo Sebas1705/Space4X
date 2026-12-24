@@ -1,0 +1,94 @@
+namespace Space4X.Sim;
+
+public enum Policy { Direct, Growth, Industry, Science }
+public enum Leaning { Loyal, Autonomist }
+public enum ProjectKind { Survey, Claim, Colonize }
+/// <summary>Why a governor did what it did in its last review.</summary>
+public enum GovernorReason { None, Shortage, Priority, NoWorkers, NoBudget, Full, Busy }
+
+public sealed class StarSystem : ISynced
+{
+    public int X, Y, Owner = -1, SiegeBy = -1;
+    public long Siege;
+    public List<int> Lanes = [], Planets = [];
+    public void Sync(Archive a) { a.Sync(ref X); a.Sync(ref Y); a.Sync(ref Owner); a.Sync(ref SiegeBy); a.Sync(ref Siege); a.Sync(Lanes); a.Sync(Planets); }
+}
+
+public sealed class Planet : ISynced
+{
+    public int System, Size, Habitability, Colony = -1;
+    public int[] Richness = new int[4]; // percent, by resource
+    public void Sync(Archive a) { a.Sync(ref System); a.Sync(ref Size); a.Sync(ref Habitability); a.Sync(ref Colony); a.Sync(ref Richness); }
+}
+
+/// <summary>Many people who share species and leaning. Cost depends on the number of groups, not on how many people there are.</summary>
+public sealed class PopGroup : ISynced
+{
+    public int Species, Leaning;
+    public long Amount;
+    public void Sync(Archive a) { a.Sync(ref Species); a.Sync(ref Leaning); a.Sync(ref Amount); }
+}
+
+public sealed class Order : ISynced
+{
+    public bool Ship; public int Def, DaysLeft;
+    public void Sync(Archive a) { a.Sync(ref Ship); a.Sync(ref Def); a.Sync(ref DaysLeft); }
+}
+
+public sealed class Colony : ISynced
+{
+    public int Planet, Owner, Policy, Stability = 100, LastBuilt = -1, LastReason;
+    public long Budget, Funds, Unemployed;
+    public int[] Facilities = new int[4];
+    public long[] LastOutput = new long[4]; // net of nothing: gross production of the last review, for reports
+    public List<PopGroup> Pops = [];
+    public List<Order> Queue = [];
+    public long Population { get { long n = 0; foreach (var p in Pops) n += p.Amount; return n; } }
+    public int Built { get { int n = 0; foreach (int f in Facilities) n += f; return n; } }
+    public void Sync(Archive a)
+    {
+        a.Sync(ref Planet); a.Sync(ref Owner); a.Sync(ref Policy); a.Sync(ref Stability); a.Sync(ref LastBuilt); a.Sync(ref LastReason);
+        a.Sync(ref Budget); a.Sync(ref Funds); a.Sync(ref Unemployed); a.Sync(ref Facilities); a.Sync(ref LastOutput); a.Sync(Pops); a.Sync(Queue);
+    }
+}
+
+public sealed class Project : ISynced
+{
+    public int Kind, Target, DaysLeft;
+    public void Sync(Archive a) { a.Sync(ref Kind); a.Sync(ref Target); a.Sync(ref DaysLeft); }
+}
+
+public sealed class Empire : ISynced
+{
+    public int Species, Capital, Research = -1;
+    public bool Alive = true;
+    public long Progress;
+    public long[] Stock = new long[4], Income = new long[4], Accumulating = new long[4];
+    public int[] Techs = [], PeaceOffer = [];
+    public bool[] Surveyed = [], AtWar = [];
+    public int[] Since = []; // the day of the last change between war and peace with each empire
+    public List<Project> Projects = [];
+    public void Sync(Archive a)
+    {
+        a.Sync(ref Species); a.Sync(ref Capital); a.Sync(ref Research); a.Sync(ref Alive); a.Sync(ref Progress); a.Sync(ref Stock); a.Sync(ref Income);
+        a.Sync(ref Accumulating); a.Sync(ref Techs); a.Sync(ref PeaceOffer); a.Sync(ref Surveyed); a.Sync(ref AtWar); a.Sync(ref Since); a.Sync(Projects);
+    }
+}
+
+public sealed class Fleet : ISynced
+{
+    public int Id, Owner, System, DaysToNext, Supply;
+    public int[] Ships = [];
+    public long[] Damage = []; // hull points already lost, by ship type; always less than one ship
+    public List<int> Path = [];
+    public bool Moving => Path.Count > 0;
+    public bool Empty { get { foreach (int n in Ships) if (n > 0) return false; return true; } }
+    public void Sync(Archive a) { a.Sync(ref Id); a.Sync(ref Owner); a.Sync(ref System); a.Sync(ref DaysToNext); a.Sync(ref Supply); a.Sync(ref Ships); a.Sync(ref Damage); a.Sync(Path); }
+}
+
+public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace }
+
+/// <summary>The only way to change the world. The meaning of A, B and C is documented in <see cref="World.Submit"/>.</summary>
+public readonly record struct Command(CommandKind Kind, int Empire, int A = 0, int B = 0, int C = 0);
+
+public enum Refusal { None, BadTarget, NotYours, NoFunds, Busy, OutOfReach, Full, NotAllowed }

@@ -1,0 +1,40 @@
+{
+  "facilities": [
+    { "id": "farm", "output": "food", "perWorker": 4000, "jobs": 2000, "cost": 100000, "days": 180, "upkeep": 500 },
+    { "id": "mine", "output": "ore", "perWorker": 2200, "jobs": 2000, "cost": 100000, "days": 180, "upkeep": 1000 },
+    { "id": "reactor", "output": "power", "perWorker": 3000, "jobs": 2000, "cost": 100000, "days": 180, "upkeep": 0 },
+    { "id": "institute", "output": "insight", "perWorker": 1500, "jobs": 2000, "cost": 140000, "days": 240, "upkeep": 1500 }
+  ],
+  "ships": [
+    { "id": "needle", "attack": 5, "hull": 40, "cost": 40000, "days": 40, "upkeep": 400, "size": 1, "speed": 6, "strongAgainst": "arc" },
+    { "id": "arc", "attack": 12, "hull": 70, "cost": 80000, "days": 60, "upkeep": 800, "size": 2, "speed": 5, "strongAgainst": "aegis" },
+    { "id": "aegis", "attack": 11, "hull": 130, "cost": 120000, "days": 90, "upkeep": 1200, "size": 3, "speed": 4, "strongAgainst": "needle" }
+  ],
+  "species": [
+    { "id": "sedari", "growth": 98, "food": 100, "ore": 100, "power": 100, "insight": 110 },
+    { "id": "okhul", "growth": 98, "food": 95, "ore": 120, "power": 105, "insight": 95 },
+    { "id": "velim", "growth": 107, "food": 105, "ore": 95, "power": 100, "insight": 90 },
+    { "id": "tarrow", "growth": 101, "food": 100, "ore": 100, "power": 115, "insight": 100 }
+  ],
+  "techs": [
+    { "id": "closed_ecology", "cost": 1800000, "levels": 5, "requires": [], "effect": "food", "percent": 10 },
+    { "id": "deep_boring", "cost": 2100000, "levels": 5, "requires": [], "effect": "ore", "percent": 10 },
+    { "id": "plasma_loops", "cost": 2100000, "levels": 5, "requires": [], "effect": "power", "percent": 10 },
+    { "id": "shared_archives", "cost": 2400000, "levels": 5, "requires": [], "effect": "insight", "percent": 10 },
+    { "id": "gene_clinics", "cost": 2700000, "levels": 3, "requires": ["closed_ecology"], "effect": "growth", "percent": 10 },
+    { "id": "arcology_shells", "cost": 3600000, "levels": 4, "requires": ["closed_ecology"], "effect": "housing", "percent": 15 },
+    { "id": "swarm_foundries", "cost": 3600000, "levels": 4, "requires": ["deep_boring"], "effect": "build", "percent": 10 },
+    { "id": "focused_optics", "cost": 3000000, "levels": 5, "requires": ["plasma_loops"], "effect": "attack", "percent": 10 },
+    { "id": "layered_hulls", "cost": 3000000, "levels": 5, "requires": ["deep_boring"], "effect": "hull", "percent": 10 },
+    { "id": "relay_depots", "cost": 3300000, "levels": 3, "requires": ["plasma_loops"], "effect": "supply", "percent": 20 },
+    { "id": "civic_charters", "cost": 3900000, "levels": 4, "requires": ["shared_archives"], "effect": "stability", "percent": 5 },
+    { "id": "drift_drives", "cost": 3300000, "levels": 3, "requires": ["shared_archives"], "effect": "speed", "percent": 15 }
+  ],
+  "rules": {
+    "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
+    "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
+    "systemUpkeep": 800, "colonyBaseOre": 3000, "storageBase": 1000000, "storagePerColony": 150000, "foodPerPop": 1000, "growthPerMille": 6, "minHabitability": 40, "techCostPerColonyPercent": 6,
+    "commandWidth": 40, "firePercent": 25, "systemSupply": 40, "supplyDays": 120, "siegeBase": 30000, "truceDays": 3600, "maxWarDays": 1800, "defenderPercent": 125, "hungerPerMille": 3,
+    "dominationPercent": 60
+  }
+}

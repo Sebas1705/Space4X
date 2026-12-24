@@ -1,0 +1,12 @@
+bin/
+obj/
+.godot/
+*.import
+artifacts/
+.vs/
+.idea/
+.vscode/
+*.user
+.env
+*.keystore
+*.csproj.old

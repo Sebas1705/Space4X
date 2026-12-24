@@ -1,0 +1,10 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Space4X.Game</RootNamespace>
+    <!-- The Godot SDK sets its own package versions. -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\src\Space4X.Host\Space4X.Host.csproj" /></ItemGroup>
+</Project>

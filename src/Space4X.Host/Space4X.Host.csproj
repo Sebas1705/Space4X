@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Space4X.Ai\Space4X.Ai.csproj" />
+    <EmbeddedResource Include="..\..\content\core.json" LogicalName="core.json" />
+  </ItemGroup>
+</Project>

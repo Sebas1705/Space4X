@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Space4X.Ai/Space4X.Ai.csproj" />
+    <Project Path="src/Space4X.Host/Space4X.Host.csproj" />
+    <Project Path="src/Space4X.Sim/Space4X.Sim.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Space4X.Tests/Space4X.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Space4X.Runner/Space4X.Runner.csproj" />
+  </Folder>
+</Solution>

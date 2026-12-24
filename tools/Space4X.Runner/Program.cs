@@ -1,0 +1,120 @@
+using System.Diagnostics;
+using Space4X.Ai;
+using Space4X.Sim;
+
+namespace Space4X.Runner;
+
+/// <summary>Headless games. Every check exits with 1 when its criterion is not met.</summary>
+public static class Program
+{
+    private const int Year = 360;
+
+    public static int Main(string[] args)
+    {
+        string mode = args.Length > 0 && !args[0].StartsWith('-') ? args[0] : "run";
+        int Arg(string name, int fallback) { int i = Array.IndexOf(args, "--" + name); return i >= 0 && i + 1 < args.Length ? int.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture) : fallback; }
+        var content = Content.FromFile(Path.Combine(AppContext.BaseDirectory, "content", "core.json"));
+        int games = Arg("games", 1), years = Arg("years", 200), systems = Arg("systems", 100), empires = Arg("empires", 4), seed = Arg("seed", 1), threads = Arg("threads", Math.Max(1, Environment.ProcessorCount / 4));
+        var many = new ParallelOptions { MaxDegreeOfParallelism = threads };
+        switch (mode)
+        {
+            case "run": return Run();
+            case "delegation": return Delegation();
+            case "fleets": return FleetTest();
+            case "bench": return Bench();
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
+        }
+
+        int Run()
+        {
+            var lines = new string[games]; int bad = 0;
+            Parallel.For(0, games, many, g =>
+            {
+                var problems = new List<string>(); int won = 0, stuck = 0, taken = 0, late = 0, wars = 0; World? w = null;
+                try
+                {
+                    w = new World(content, new Setup((ulong)(seed + g), systems, empires));
+                    var bots = Game.Bots(empires); var owner = w.Systems.Select(s => s.Owner).ToArray(); var war = new bool[empires * empires];
+                    Game.Play(w, bots, years * Year, x =>
+                    {
+                        if (x.Day % 30 != 0) return;
+                        if (won == 0 && x.Winner >= 0) won = x.Day / Year;
+                        for (int s = 0; s < owner.Length; s++) { if (owner[s] >= 0 && x.Systems[s].Owner >= 0 && owner[s] != x.Systems[s].Owner) { taken++; if (x.Day > (years - 50) * Year) late++; } owner[s] = x.Systems[s].Owner; }
+                        for (int a = 0; a < empires; a++) for (int b = a + 1; b < empires; b++) { bool now = x.AtWar(a, b); if (now && !war[a * empires + b]) wars++; war[a * empires + b] = now; }
+                        if (x.Day % Year != 0) return;
+                        problems.AddRange(x.Problems().Select(p => $"day {x.Day}: {p}"));
+                        // Blocked: no ore, no ore income and nothing under way.
+                        foreach (var e in x.Empires) if (e.Alive && e.Stock[(int)Res.Ore] < 1000 && e.Income[(int)Res.Ore] <= 0) stuck++;
+                    });
+                }
+                catch (Exception e) { problems.Add($"day {w?.Day}: {e.GetType().Name}: {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
+                if (w is null) { lines[g] = $"seed {seed + g} FAILED {problems[0]}"; Interlocked.Increment(ref bad); return; }
+                bool ok = problems.Count == 0 && stuck == 0; if (!ok) Interlocked.Increment(ref bad);
+                var own = Enumerable.Range(0, empires).Select(i => w.Systems.Count(s => s.Owner == i));
+                lines[g] = $"seed {seed + g,4} {(ok ? "ok    " : "FAILED")} systems {string.Join('/', own),-14} pop {w.Colonies.Sum(c => c.Population) / 1000,5} colonies {w.Colonies.Count,3} techs {string.Join('/', w.Empires.Select(e => e.Techs.Sum())),-12} wars {wars,3} taken {taken,4} (last 50 years {late,3}) winner {w.Winner,2} year {won,3} sum {w.Checksum():X16}"
+                    + (stuck > 0 ? $" stuck {stuck}" : "") + (problems.Count > 0 ? $" problems {problems.Count}: {problems[0]}" : "");
+            });
+            foreach (var l in lines) Console.WriteLine(l);
+            Console.WriteLine($"{games - bad} of {games} games of {years} years finished without problems"); return bad == 0 ? 0 : 1;
+        }
+
+        // The same peaceful empires twice: once ordering everything, once through governors.
+        int Delegation()
+        {
+            var ratio = new long[games];
+            Parallel.For(0, games, many, g =>
+            {
+                long Score(bool delegated)
+                {
+                    var w = new World(content, new Setup((ulong)(seed + g), systems, empires));
+                    Game.Play(w, Game.Bots(empires, new Style(Delegate: delegated, Peaceful: true)), years * Year);
+                    long total = w.Colonies.Sum(c => c.LastOutput.Sum());
+                    foreach (var e in w.Empires) for (int t = 0; t < e.Techs.Length; t++) total += e.Techs[t] * 5000L;
+                    return total;
+                }
+                ratio[g] = Score(true) * 100 / Score(false);
+            });
+            Array.Sort(ratio); long mean = ratio.Sum() / games;
+            Console.WriteLine($"delegated / direct output after {years} years over {games} seeds: mean {mean} %, worst {ratio[0]} %, best {ratio[^1]} %"); return mean >= 80 ? 0 : 1;
+        }
+
+        // Two equal empires grow in peace until year 40 and then fight one war of five years; they differ only in how they group their ships.
+        // Every seed is played from both sides, so a better start does not count. The war is decided by who holds more systems than before.
+        int FleetTest()
+        {
+            int pile = 0, split = 0, even = 0;
+            Parallel.For(0, games * 2, many, g =>
+            {
+                int side = g % 2, start = 40 * Year;
+                var w = new World(content, new Setup((ulong)(seed + g / 2), systems, 2));
+                Game.Play(w, Game.Bots(2, new Style(Peaceful: true)), start);
+                int before = w.Systems.Count(s => s.Owner == side) - w.Systems.Count(s => s.Owner == 1 - side);
+                w.Submit(new Command(CommandKind.DeclareWar, side, 1 - side));
+                Game.Play(w, [new Bot(0, new Style(Concentrate: side == 0)), new Bot(1, new Style(Concentrate: side == 1))], start + 5 * Year);
+                int gain = w.Systems.Count(s => s.Owner == side) - w.Systems.Count(s => s.Owner == 1 - side) - before;
+                if (Math.Abs(gain) <= 2) Interlocked.Increment(ref even); else if (gain > 0) Interlocked.Increment(ref pile); else Interlocked.Increment(ref split);
+            });
+            int share = pile * 100 / Math.Max(1, pile + split);
+            Console.WriteLine($"one war of five years: single pile won {pile}, several fleets won {split}, even {even}: the pile wins {share} % of the decided wars"); return share <= 60 ? 0 : 1;
+        }
+
+        int Bench()
+        {
+            var w = new World(content, new Setup((ulong)seed, systems, empires)); var bots = Game.Bots(empires);
+            Game.Play(new World(content, new Setup(99, systems, empires)), bots, 10 * Year); // warm up
+            var step = new List<double>(); double early = 0, late = 0; long begin = Stopwatch.GetTimestamp();
+            while (w.Day < years * Year)
+            {
+                long t0 = Stopwatch.GetTimestamp(); foreach (var b in bots) b.Act(w); w.Step(); w.Events.Clear();
+                double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds; step.Add(ms);
+                if (w.Day <= years * Year / 4) early += ms; else if (w.Day > years * Year * 3 / 4) late += ms;
+            }
+            double total = Stopwatch.GetElapsedTime(begin).TotalSeconds; step.Sort();
+            double avg = step.Average(), p99 = step[(int)(step.Count * .99)];
+            using var m = new MemoryStream(); SaveGame.Write(m, w); m.Position = 0; long t1 = Stopwatch.GetTimestamp(); SaveGame.Read(m, content);
+            Console.WriteLine(FormattableString.Invariant($"{systems} systems, {empires} empires, {years} years, bots included: day avg {avg:F4} ms, p99 {p99:F3} ms, max {step[^1]:F2} ms, total {total:F1} s"));
+            Console.WriteLine(FormattableString.Invariant($"last quarter / first quarter: {late / early:F2}; colonies {w.Colonies.Count}, fleets {w.Fleets.Count}; save {m.Length / 1024} KB, load {Stopwatch.GetElapsedTime(t1).TotalMilliseconds:F1} ms; checksum {w.Checksum():X16}"));
+            return avg <= 2 && p99 <= 10 && total <= 180 ? 0 : 1;
+        }
+    }
+}

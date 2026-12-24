@@ -1,0 +1,191 @@
+namespace Space4X.Sim;
+
+public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory }
+/// <summary>Something worth telling the player. Events are not part of the state: they never influence the simulation.</summary>
+public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
+
+/// <summary>
+/// The whole game state and the rules that advance it one day at a time. Only <see cref="Submit"/> and <see cref="Step"/> change it, in a fixed order
+/// and with integers only, so the same setup and the same commands always give the same world.
+/// </summary>
+public sealed partial class World
+{
+    public Content Content { get; }
+    public ulong Seed;
+    public int Day, NextFleet = 1, Winner = -1;
+    public readonly List<StarSystem> Systems = [];
+    public readonly List<Planet> Planets = [];
+    public readonly List<Colony> Colonies = [];
+    public readonly List<Empire> Empires = [];
+    public readonly List<Fleet> Fleets = [];
+
+    /// <summary>Accepted commands with their day since this object was created; not part of the state.</summary>
+    public readonly List<(int Day, Command Command)> Log = [];
+    public readonly List<WorldEvent> Events = [];
+
+    private RulesDef R => Content.Rules;
+    private int[][] _fromCapital = []; // derived: jumps from each capital
+
+    private World(Content content) => Content = content;
+
+    public World(Content content, Setup setup) : this(content)
+    {
+        if (setup.Empires is < 1 or > 16) throw new ArgumentException("Between 1 and 16 empires.");
+        if (setup.Systems < setup.Empires * 4 || setup.Systems > 2000) throw new ArgumentException("At least 4 systems per empire and at most 2000.");
+        Seed = setup.Seed;
+        Galaxy.Generate(this, setup);
+        RebuildDerived();
+    }
+
+    // ---- state ---------------------------------------------------------------------------------------------------------------
+
+    private void Sync(Archive a)
+    {
+        a.Sync(ref Seed); a.Sync(ref Day); a.Sync(ref NextFleet); a.Sync(ref Winner);
+        a.Sync(Systems); a.Sync(Planets); a.Sync(Colonies); a.Sync(Empires); a.Sync(Fleets);
+    }
+
+    public byte[] StateBytes()
+    {
+        using var m = new MemoryStream();
+        using (var w = new BinaryWriter(m)) Sync(new Archive(w));
+        return m.ToArray();
+    }
+
+    public ulong Checksum() => IntMath.Hash(StateBytes());
+
+    internal static World FromState(Content content, byte[] state)
+    {
+        var w = new World(content);
+        using var r = new BinaryReader(new MemoryStream(state));
+        w.Sync(new Archive(r));
+        w.RebuildDerived();
+        return w;
+    }
+
+    /// <summary>Plays recorded commands again on a new world. A refused command means that the rules or the content changed.</summary>
+    public static World Replay(Content content, Setup setup, IEnumerable<(int Day, Command Command)> log, int untilDay)
+    {
+        var w = new World(content, setup);
+        foreach (var (day, command) in log)
+        {
+            while (w.Day < day) w.Step();
+            var refusal = w.Submit(command);
+            if (refusal != Refusal.None) throw new InvalidOperationException($"Replay diverged on day {day}: {command} was refused ({refusal}).");
+        }
+        while (w.Day < untilDay) w.Step();
+        return w;
+    }
+
+    private void RebuildDerived() => _fromCapital = Empires.Select(e => e.Alive ? Jumps(SystemOf(e.Capital)) : []).ToArray();
+
+    internal void FoundEmpire(int id, int system, int count)
+    {
+        var home = Systems[system];
+        var planet = new Planet { System = system, Size = 18, Habitability = 100, Richness = [100, 100, 100, 100] };
+        home.Owner = id; home.Planets.Insert(0, Planets.Count);
+        Planets.Add(planet);
+        planet.Colony = Colonies.Count;
+        int species = id % Content.Species.Length;
+        var facilities = new int[Content.Facilities.Length];
+        foreach (Res r in Enum.GetValues<Res>()) facilities[Content.FacilityFor[(int)r]] = r == Res.Insight ? 1 : 2;
+        Colonies.Add(new Colony { Planet = Planets.Count - 1, Owner = id, Facilities = facilities, Pops = [new PopGroup { Species = species, Amount = R.StartPops }] });
+        var e = new Empire
+        {
+            Species = species, Capital = Colonies.Count - 1, Techs = new int[Content.Techs.Length], Surveyed = new bool[Systems.Count],
+            AtWar = new bool[count], PeaceOffer = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(),
+        };
+        e.Stock[(int)Res.Power] = R.StartPower; e.Stock[(int)Res.Ore] = R.StartOre; e.Stock[(int)Res.Food] = R.StartFood;
+        e.Surveyed[system] = true;
+        foreach (int next in home.Lanes) e.Surveyed[next] = true;
+        Empires.Add(e);
+    }
+
+    // ---- questions -----------------------------------------------------------------------------------------------------------
+
+    public int SystemOf(int colony) => Planets[Colonies[colony].Planet].System;
+    public bool AtWar(int a, int b) => a >= 0 && b >= 0 && a != b && Empires[a].AtWar[b];
+    public int JumpsFromCapital(int empire, int system) => _fromCapital[empire].Length == 0 ? 99 : _fromCapital[empire][system];
+
+    public int Bonus(int empire, Effect effect)
+    {
+        int sum = 0; var levels = Empires[empire].Techs;
+        for (int i = 0; i < levels.Length; i++) if (levels[i] > 0 && Content.Techs[i].Effect == effect) sum += levels[i] * Content.Techs[i].Percent;
+        return sum;
+    }
+
+    public long TechCost(int empire, int tech)
+    {
+        int colonies = 0; foreach (var c in Colonies) if (c.Owner == empire) colonies++;
+        return (long)Content.Techs[tech].Cost * (1 + Empires[empire].Techs[tech]) / 10 * (100 + R.TechCostPerColonyPercent * Math.Max(0, colonies - 1)) / 100;
+    }
+
+    /// <summary>The most an empire can keep of each resource. What does not fit is lost, so hoarding is never a plan.</summary>
+    public long Storage(int empire) { long n = R.StorageBase; foreach (var c in Colonies) if (c.Owner == empire) n += R.StoragePerColony; return n; }
+
+    public bool CanResearch(int empire, int tech) => Empires[empire].Techs[tech] < Content.Techs[tech].Levels && Content.TechRequires[tech].All(r => Empires[empire].Techs[r] > 0);
+
+    public long Housing(Colony c) => Planets[c.Planet].Size * 2000L * Planets[c.Planet].Habitability / 100 * (100 + Bonus(c.Owner, Effect.Housing)) / 100;
+
+    public int FleetSize(Fleet f) { int n = 0; for (int i = 0; i < f.Ships.Length; i++) n += f.Ships[i] * Content.Ships[i].Size; return n; }
+    /// <summary>Cost of the ships in ore: a simple measure of strength.</summary>
+    public long FleetValue(Fleet f) { long n = 0; for (int i = 0; i < f.Ships.Length; i++) n += (long)f.Ships[i] * Content.Ships[i].Cost; return n; }
+
+    public int[] Jumps(int from)
+    {
+        var d = new int[Systems.Count]; Array.Fill(d, 99);
+        var q = new Queue<int>(); d[from] = 0; q.Enqueue(from);
+        while (q.TryDequeue(out int u)) foreach (int v in Systems[u].Lanes) if (d[v] == 99) { d[v] = d[u] + 1; q.Enqueue(v); }
+        return d;
+    }
+
+    /// <summary>Borders are closed in peace: a fleet may enter free space, its own systems and those of an enemy.</summary>
+    public bool MayEnter(int empire, int system) { int o = Systems[system].Owner; return o < 0 || o == empire || AtWar(empire, o); }
+
+    /// <summary>Shortest way by distance, without the start; null when there is none.</summary>
+    public List<int>? Route(int empire, int from, int to)
+    {
+        if (from == to) return [];
+        bool trapped = !MayEnter(empire, from); // a fleet caught behind a border by a peace may always leave
+        var dist = new long[Systems.Count]; var prev = new int[Systems.Count]; Array.Fill(dist, long.MaxValue); Array.Fill(prev, -1);
+        var q = new PriorityQueue<int, (long, int)>(); dist[from] = 0; q.Enqueue(from, (0, from));
+        while (q.TryDequeue(out int u, out var key))
+        {
+            if (key.Item1 > dist[u]) continue;
+            if (u == to) break;
+            foreach (int v in Systems[u].Lanes)
+            {
+                if (!trapped && !MayEnter(empire, v)) continue;
+                long d = dist[u] + Distance(u, v);
+                if (d < dist[v]) { dist[v] = d; prev[v] = u; q.Enqueue(v, (d, v)); }
+            }
+        }
+        if (prev[to] < 0) return null;
+        var path = new List<int>(); for (int v = to; v != from; v = prev[v]) path.Add(v);
+        path.Reverse(); return path;
+    }
+
+    public int Distance(int a, int b) { long dx = Systems[a].X - Systems[b].X, dy = Systems[a].Y - Systems[b].Y; return Math.Max(1, IntMath.Sqrt(dx * dx + dy * dy)); }
+
+    /// <summary>Broken rules of the state itself; empty in a healthy world. For tests and long bot runs.</summary>
+    public List<string> Problems()
+    {
+        var p = new List<string>();
+        for (int i = 0; i < Empires.Count; i++)
+        {
+            var e = Empires[i];
+            if (e.Stock.Any(s => s < 0)) p.Add($"empire {i} has a negative stock");
+            if (e.Alive && Colonies[e.Capital].Owner != i) p.Add($"empire {i} does not own its capital");
+            if (!e.Alive && (Systems.Any(s => s.Owner == i) || Fleets.Any(f => f.Owner == i))) p.Add($"fallen empire {i} still owns something");
+            for (int j = 0; j < Empires.Count; j++) if (e.AtWar[j] != Empires[j].AtWar[i]) p.Add($"war between {i} and {j} is one-sided");
+        }
+        foreach (var c in Colonies)
+        {
+            if (c.Owner != Systems[Planets[c.Planet].System].Owner) p.Add($"colony on planet {c.Planet} and its system have different owners");
+            if (c.Pops.Any(g => g.Amount <= 0) || c.Pops.Count == 0) p.Add($"colony on planet {c.Planet} has an empty group");
+            if (c.Built > Planets[c.Planet].Size) p.Add($"colony on planet {c.Planet} is overbuilt");
+        }
+        foreach (var f in Fleets) if (f.Empty || f.Ships.Any(n => n < 0) || f.Damage.Any(d => d < 0)) p.Add($"fleet {f.Id} is damaged");
+        return p;
+    }
+}

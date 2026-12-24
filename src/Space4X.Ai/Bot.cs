@@ -1,0 +1,244 @@
+using Space4X.Sim;
+
+namespace Space4X.Ai;
+
+/// <param name="Delegate">Governors run the colonies; otherwise the bot orders every facility itself.</param>
+/// <param name="Concentrate">Keep the whole navy in one pile; otherwise use up to three groups.</param>
+/// <param name="Peaceful">Never declares a war (for measuring economies).</param>
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false);
+
+/// <summary>
+/// Plays one empire through the same commands as a person, with no hidden information or bonus. It keeps no memory of its own: every decision
+/// comes from the state of the world, so a loaded game goes on exactly like the original.
+/// </summary>
+public sealed class Bot(int me, Style style)
+{
+    private const int Economy = 10, Strategy = 90;
+    private static readonly int[] Balanced = [3, 4, 3, 3];
+
+    public void Act(World w)
+    {
+        if (!w.Empires[me].Alive) return;
+        int turn = w.Day + me; // empires think on different days
+        if (turn % Economy == 0) { Research(w); Expand(w); Build(w); }
+        if (turn % Strategy == 0) Diplomacy(w);
+        if (turn % 5 == 0) Command(w);
+    }
+
+    private void Do(World w, CommandKind k, int a, int b = 0, int c = 0) => w.Submit(new Command(k, me, a, b, c));
+
+    private void Research(World w)
+    {
+        if (w.Empires[me].Research >= 0) return;
+        int best = -1; long cost = long.MaxValue;
+        for (int t = 0; t < w.Content.Techs.Length; t++)
+            if (w.CanResearch(me, t) && w.TechCost(me, t) is var c && c < cost) { best = t; cost = c; }
+        if (best >= 0) Do(w, CommandKind.Research, best);
+    }
+
+    private void Expand(World w)
+    {
+        var e = w.Empires[me]; var r = w.Content.Rules;
+        if (World.Count(e, ProjectKind.Survey) < World.MaxSurveys)
+        {
+            int best = -1;
+            for (int s = 0; s < w.Systems.Count; s++)
+                if (!e.Surveyed[s] && !e.Projects.Exists(p => p.Kind == (int)ProjectKind.Survey && p.Target == s) && w.Systems[s].Lanes.Exists(v => e.Surveyed[v])
+                    && (best < 0 || w.JumpsFromCapital(me, s) < w.JumpsFromCapital(me, best))) best = s;
+            if (best >= 0) Do(w, CommandKind.Survey, best);
+        }
+        long ore = e.Stock[(int)Res.Ore];
+        if (ore >= r.ColonizeCost && e.Stock[(int)Res.Food] > 20_000 && World.Count(e, ProjectKind.Colonize) == 0)
+        {
+            int best = -1;
+            for (int p = 0; p < w.Planets.Count; p++)
+                if (w.Planets[p].Colony < 0 && w.Planets[p].Habitability >= r.MinHabitability && w.Systems[w.Planets[p].System].Owner == me && w.Systems[w.Planets[p].System].SiegeBy < 0
+                    && (best < 0 || Value(w, p) > Value(w, best))) best = p;
+            if (best >= 0) { Do(w, CommandKind.Colonize, best); ore = e.Stock[(int)Res.Ore]; }
+        }
+        if (ore >= r.ClaimCost && e.Income[(int)Res.Power] > 2 * r.SystemUpkeep && World.Count(e, ProjectKind.Claim) < World.MaxClaims)
+        {
+            int best = -1; long bestScore = long.MinValue;
+            for (int s = 0; s < w.Systems.Count; s++)
+            {
+                if (w.Systems[s].Owner >= 0 || !e.Surveyed[s] || !w.Systems[s].Lanes.Exists(v => w.Systems[v].Owner == me) || e.Projects.Exists(p => p.Kind == (int)ProjectKind.Claim && p.Target == s)) continue;
+                long score = -20L * w.JumpsFromCapital(me, s);
+                foreach (int p in w.Systems[s].Planets) if (w.Planets[p].Habitability >= r.MinHabitability) score += Value(w, p) / 10;
+                if (score > bestScore) { best = s; bestScore = score; }
+            }
+            if (best >= 0) Do(w, CommandKind.Claim, best);
+        }
+    }
+
+    private static int Value(World w, int planet) => w.Planets[planet].Size * w.Planets[planet].Habitability;
+
+    private void Build(World w)
+    {
+        var e = w.Empires[me];
+        int colonies = 0; foreach (var c in w.Colonies) if (c.Owner == me) colonies++;
+        for (int i = 0; i < w.Colonies.Count; i++)
+        {
+            var c = w.Colonies[i];
+            if (c.Owner != me) continue;
+            if (style.Delegate)
+            {
+                // One policy for each colony, by what its planet is good at; the budget follows the income.
+                var rich = w.Planets[c.Planet].Richness;
+                var policy = c.Built < 3 ? Policy.Growth : rich[(int)Res.Insight] >= rich[(int)Res.Ore] ? Policy.Science : Policy.Industry;
+                int budget = (int)Math.Clamp(e.Income[(int)Res.Ore] * 2 / Math.Max(1, colonies), 8_000, 60_000);
+                if (c.Policy != (int)policy || Math.Abs(c.Budget - budget) > budget / 4) Do(w, CommandKind.SetGovernor, i, (int)policy, budget);
+            }
+            else
+            {
+                if (c.Policy != (int)Policy.Direct) Do(w, CommandKind.SetGovernor, i);
+                long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += (long)c.Facilities[f] * w.Content.Facilities[f].Jobs;
+                if (w.FreeSites(c) > 0 && !c.Queue.Exists(o => !o.Ship) && c.Population >= jobs)
+                    Do(w, CommandKind.BuildFacility, i, w.Content.FacilityFor[(int)w.Wanted(me, Balanced, c).Resource]);
+            }
+        }
+        Shipyards(w, colonies);
+    }
+
+    private void Shipyards(World w, int colonies)
+    {
+        var e = w.Empires[me];
+        bool war = Array.IndexOf(e.AtWar, true) >= 0;
+        long room = w.Storage(me); bool full = e.Stock[(int)Res.Ore] > room / 2; // a full store is better spent on ships
+        long navy = Strength(w, me), wanted = (400_000L + colonies * 200_000L) * (war ? 2 : 1) * (full ? 2 : 1);
+        long reserve = war ? 0 : 200_000;
+        if (navy >= wanted || e.Income[(int)Res.Power] < 1500 || e.Stock[(int)Res.Power] < 40_000 || e.Stock[(int)Res.Ore] < reserve + w.Content.Ships[0].Cost) return;
+        // Answer what the enemies have: build the type that is strong against their most common one.
+        int types = w.Content.Ships.Length; var seen = new long[types]; var mine = new long[types];
+        foreach (var f in w.Fleets) for (int t = 0; t < types; t++) { if (w.AtWar(me, f.Owner)) seen[t] += (long)f.Ships[t] * w.Content.Ships[t].Cost; if (f.Owner == me) mine[t] += (long)f.Ships[t] * w.Content.Ships[t].Cost; }
+        int best = 0; long bestScore = long.MinValue;
+        for (int t = 0; t < types; t++) { long score = (w.Content.Prey[t] >= 0 ? seen[w.Content.Prey[t]] : 0) - mine[t]; if (score > bestScore) { best = t; bestScore = score; } }
+        // The most crowded colonies have the best yards; a richer empire uses more of them.
+        var yards = new List<int>();
+        for (int i = 0; i < w.Colonies.Count; i++)
+        {
+            var c = w.Colonies[i];
+            if (c.Owner == me && c.Built >= 3 && c.Queue.Count < 2 && w.Systems[w.SystemOf(i)].SiegeBy < 0) yards.Add(i);
+        }
+        yards.Sort((a, b) => w.Colonies[a].Population != w.Colonies[b].Population ? w.Colonies[b].Population.CompareTo(w.Colonies[a].Population) : a.CompareTo(b));
+        for (int i = 0; i < yards.Count && i <= colonies / 6 && e.Stock[(int)Res.Ore] >= reserve + w.Content.Ships[best].Cost; i++) Do(w, CommandKind.BuildShip, yards[i], best);
+    }
+
+    public static long Strength(World w, int empire) { long n = 0; foreach (var f in w.Fleets) if (f.Owner == empire) n += w.FleetValue(f); return n; }
+
+    private void Diplomacy(World w)
+    {
+        var e = w.Empires[me]; long mine = Strength(w, me); bool war = false;
+        for (int o = 0; o < w.Empires.Count; o++)
+        {
+            if (!w.AtWar(me, o)) continue;
+            war = true;
+            int days = w.Day - e.Since[o];
+            if (style.Peaceful || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > 1080) Do(w, CommandKind.OfferPeace, o);
+        }
+        if (war || style.Peaceful || mine < 500_000 || w.Day < 3600) return;
+        int quiet = int.MaxValue; for (int o = 0; o < w.Empires.Count; o++) if (o != me) quiet = Math.Min(quiet, w.Day - Math.Max(0, e.Since[o]));
+        // A clear advantage is worth a war; after decades of peace an even chance is enough.
+        int target = -1; long weakest = mine * 10 / Math.Max(9, 13 - quiet / 1800);
+        for (int o = 0; o < w.Empires.Count; o++)
+            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Content.Rules.TruceDays && Touches(w, o) && Strength(w, o) is var s && s < weakest) { target = o; weakest = s; }
+        if (target >= 0) Do(w, CommandKind.DeclareWar, target);
+    }
+
+    private bool Touches(World w, int other)
+    {
+        foreach (var s in w.Systems) if (s.Owner == me) foreach (int v in s.Lanes) if (w.Systems[v].Owner == other) return true;
+        return false;
+    }
+
+    // ---- fleets --------------------------------------------------------------------------------------------------------------
+
+    private const int SmallGroup = 12;
+
+    private void Command(World w)
+    {
+        var mine = Mine(w);
+        if (mine.Count == 0) return;
+        var e = w.Empires[me];
+        bool war = Array.IndexOf(e.AtWar, true) >= 0;
+        int home = w.SystemOf(e.Capital), width = w.Content.Rules.CommandWidth;
+        int total = 0; foreach (var f in mine) total += w.FleetSize(f);
+        int groups = style.Concentrate ? 1 : Math.Clamp(total / width, 1, 6);
+
+        // Join what waits in the same place: always the small ones, and the rest while there are more groups than the plan needs.
+        for (int i = 0; i < mine.Count; i++) for (int j = mine.Count - 1; j > i; j--)
+            if (!mine[i].Moving && !mine[j].Moving && mine[i].System == mine[j].System
+                && (Groups(w, mine) > groups || w.FleetSize(mine[j]) < SmallGroup || w.FleetSize(mine[i]) < SmallGroup))
+            { Do(w, CommandKind.Merge, mine[i].Id, mine[j].Id); mine.RemoveAt(j); }
+        // More than can fire together is worth more as two groups.
+        foreach (var f in mine) if (!f.Moving && Groups(w, mine) < groups && w.FleetSize(f) > width * 3 / 2 && !Fighting(w, f)) { Do(w, CommandKind.Split, f.Id, 50); mine = Mine(w); break; }
+        mine.Sort((a, b) => w.FleetValue(a) != w.FleetValue(b) ? w.FleetValue(b).CompareTo(w.FleetValue(a)) : a.Id.CompareTo(b.Id));
+
+        var taken = new HashSet<int>();
+        for (int i = 0; i < mine.Count; i++)
+        {
+            var f = mine[i];
+            if (f.Moving || Fighting(w, f)) continue;
+            bool own = w.Systems[f.System].Owner == me;
+            // New ships gather at the capital and go to the front only as a group.
+            if (w.FleetSize(f) < SmallGroup || (style.Concentrate && i > 0)) { if (f.System != home) Do(w, CommandKind.Move, f.Id, home); continue; }
+            if (f.Supply < 30) { if (!own || w.SupplyLimit(me, f.System) < w.FleetSize(f)) Do(w, CommandKind.Move, f.Id, Haven(w, f)); continue; }
+            if (!war) { int post = Haven(w, f); if (w.SupplyLimit(me, f.System) < w.FleetSize(f) && post != f.System) Do(w, CommandKind.Move, f.Id, post); continue; }
+            if (own && f.Supply < 90) continue;
+            if (!own && w.AtWar(me, w.Systems[f.System].Owner)) { taken.Add(f.System); continue; } // keep the siege going
+            // The single pile picks up its reinforcements when they are worth the trip.
+            if (style.Concentrate && mine.Count > 1 && mine[1].System == home && !mine[1].Moving && w.FleetSize(mine[1]) * 3 > w.FleetSize(f)) { Do(w, CommandKind.Move, f.Id, home); continue; }
+            int target = Target(w, f, taken);
+            if (target >= 0) { taken.Add(target); if (target != f.System) Do(w, CommandKind.Move, f.Id, target); }
+        }
+    }
+
+    private List<Fleet> Mine(World w) { var l = new List<Fleet>(); foreach (var f in w.Fleets) if (f.Owner == me) l.Add(f); return l; }
+    private static int Groups(World w, List<Fleet> fleets) { int n = 0; foreach (var f in fleets) if (w.FleetSize(f) >= SmallGroup) n++; return n; }
+
+    private static bool Fighting(World w, Fleet f) { foreach (var o in w.Fleets) if (!o.Moving && o.System == f.System && w.AtWar(f.Owner, o.Owner)) return true; return false; }
+
+    /// <summary>The nearest own system that can feed this fleet next to those already there, or the best one there is.</summary>
+    private int Haven(World w, Fleet f)
+    {
+        var d = w.Jumps(f.System); int best = w.SystemOf(w.Empires[me].Capital); long bestScore = long.MinValue; int size = w.FleetSize(f);
+        for (int s = 0; s < d.Length; s++)
+        {
+            if (w.Systems[s].Owner != me) continue;
+            int left = w.SupplyLimit(me, s); foreach (var o in w.Fleets) if (o.Owner == me && o != f && (o.Moving && o.Path.Count > 0 ? o.Path[^1] : o.System) == s) left -= w.FleetSize(o);
+            long score = Math.Min(0, left - size) * 100L - d[s];
+            if (score > bestScore) { best = s; bestScore = score; }
+        }
+        return best;
+    }
+
+    /// <summary>Free a besieged system first; else attack the nearest enemy system on the border that this fleet can win.</summary>
+    private int Target(World w, Fleet f, HashSet<int> taken)
+    {
+        var d = w.Jumps(f.System); int best = -1; long bestScore = long.MinValue; long mine = w.FleetValue(f);
+        for (int s = 0; s < w.Systems.Count; s++)
+        {
+            var sys = w.Systems[s];
+            bool defend = sys.Owner == me && sys.SiegeBy >= 0, attack = w.AtWar(me, sys.Owner);
+            if ((!defend && !attack) || taken.Contains(s) || d[s] == 99) continue;
+            if (attack && !sys.Lanes.Exists(v => w.Systems[v].Owner == me)) continue; // stay within reach of supply
+            long enemy = 0; foreach (var o in w.Fleets) if (o.System == s && w.AtWar(me, o.Owner)) enemy += w.FleetValue(o);
+            if (enemy * 11 > mine * 10) continue;
+            long score = (defend ? 300 : 0) - 40L * d[s];
+            foreach (int p in sys.Planets) if (w.Planets[p].Colony >= 0) score += 60 + w.Colonies[w.Planets[p].Colony].Population / 500;
+            if (score > bestScore) { best = s; bestScore = score; }
+        }
+        return best;
+    }
+}
+
+public static class Game
+{
+    /// <summary>Runs bots until a day. <paramref name="onDay"/> sees the world after every step.</summary>
+    public static World Play(World w, IReadOnlyList<Bot> bots, int untilDay, Action<World>? onDay = null)
+    {
+        while (w.Day < untilDay) { foreach (var b in bots) b.Act(w); w.Step(); w.Events.Clear(); onDay?.Invoke(w); }
+        return w;
+    }
+
+    public static Bot[] Bots(int count, Style? style = null) => Enumerable.Range(0, count).Select(i => new Bot(i, style ?? new Style())).ToArray();
+}
