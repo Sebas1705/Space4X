@@ -32,6 +32,7 @@ public sealed partial class World
     {
         if (setup.Empires is < 1 or > 16) throw new ArgumentException("Between 1 and 16 empires.");
         if (setup.Systems < setup.Empires * 4 || setup.Systems > 2000) throw new ArgumentException("At least 4 systems per empire and at most 2000.");
+        if (setup.FirstSpecies < 0) throw new ArgumentException("Unknown species.");
         Seed = setup.Seed;
         Galaxy.Generate(this, setup);
         RebuildDerived();
@@ -79,14 +80,13 @@ public sealed partial class World
 
     private void RebuildDerived() => _fromCapital = Empires.Select(e => e.Alive ? Jumps(SystemOf(e.Capital)) : []).ToArray();
 
-    internal void FoundEmpire(int id, int system, int count)
+    internal void FoundEmpire(int id, int system, int count, int species)
     {
         var home = Systems[system];
         var planet = new Planet { System = system, Size = 18, Habitability = 100, Richness = [100, 100, 100, 100] };
         home.Owner = id; home.Planets.Insert(0, Planets.Count);
         Planets.Add(planet);
         planet.Colony = Colonies.Count;
-        int species = id % Content.Species.Length;
         var facilities = new int[Content.Facilities.Length];
         foreach (Res r in Enum.GetValues<Res>()) facilities[Content.FacilityFor[(int)r]] = r == Res.Insight ? 1 : 2;
         Colonies.Add(new Colony { Planet = Planets.Count - 1, Owner = id, Facilities = facilities, Pops = [new PopGroup { Species = species, Amount = R.StartPops }] });

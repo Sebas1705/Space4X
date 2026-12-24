@@ -5,20 +5,34 @@ using Space4X.Sim;
 
 namespace Space4X.Host;
 
-public sealed record SystemView(int X, int Y, int Owner, int SiegeBy, int SiegePercent, int Colonies, long Population);
-public sealed record ColonyView(int System, int Owner, int Species, int Size, int Habitability, long Population, int Stability, int AutonomistPercent, int[] Facilities, Policy Policy, GovernorReason Reason);
-public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, int Capital, int[] Enemies);
-public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply);
+public sealed record SystemView(int X, int Y, int Owner, int SiegeBy, int SiegePercent, int Colonies, long Population, int[] Planets);
+public sealed record PlanetView(int System, int Size, int Habitability, int[] Richness, int Colony);
+public sealed record OrderView(bool Ship, int Def, int DaysLeft);
+public sealed record ColonyView(int Id, int Planet, int System, int Owner, int Species, int Size, int Habitability, long Population, long Housing, int Stability, int AutonomistPercent, long Unemployed,
+    int[] Facilities, long[] Output, OrderView[] Queue, Policy Policy, long Budget, long Funds, GovernorReason Reason);
+public sealed record ProjectView(ProjectKind Kind, int Target, int DaysLeft);
+public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
+    int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace);
+public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply, int[] Path);
 
 /// <summary>An immutable picture of the world. The screen only ever sees these, so it can never disturb or slow down the simulation.</summary>
-public sealed record Snapshot(int Game, ulong Seed, int Day, int Winner, SystemView[] Systems, (int A, int B)[] Lanes, ColonyView[] Colonies, EmpireView[] Empires, FleetView[] Fleets, WorldEvent[] News);
+/// <param name="Human">The empire of the player, or -1 when only bots play.</param>
+/// <param name="Options">What the player could order now, with the answer the simulation would give.</param>
+public sealed record Snapshot(int Game, ulong Seed, int Day, int Winner, int Human, Duties Duties, SystemView[] Systems, (int A, int B)[] Lanes, PlanetView[] Planets, ColonyView[] Colonies, EmpireView[] Empires,
+    FleetView[] Fleets, WorldEvent[] News, long[] TechCosts, IReadOnlyDictionary<Command, Refusal> Options)
+{
+    public EmpireView? Me => Human < 0 ? null : Empires[Human];
+    public Refusal Can(Command c) => Options.TryGetValue(c, out var r) ? r : Refusal.None;
+}
 
 /// <summary>Runs a game on its own thread. Orders go in through a queue; snapshots come out through one reference.</summary>
 public sealed class SimHost : IDisposable
 {
-    public const int Year = 360, MaxNews = 60;
+    public const int Year = 360, MaxNews = 80;
+    private const uint Magic = 0x50583453; // "S4XP": a game with a player, followed by the save of the simulation
+    private const int FormatVersion = 1;
     /// <summary>Days per second for each speed; the last one has no limit.</summary>
-    public static readonly int[] Speeds = [0, 15, 60, 360, int.MaxValue];
+    public static readonly int[] Speeds = [0, 5, 15, 60, int.MaxValue];
 
     public static Content LoadContent()
     {
@@ -28,39 +42,92 @@ public sealed class SimHost : IDisposable
 
     public Content Content { get; } = LoadContent();
     public Snapshot Current => _current;
-    /// <summary>What ended the simulation or refused the last request, or null.</summary>
+    /// <summary>What went wrong last, or null.</summary>
     public string? Error => _error;
+    /// <summary>Orders of the player that were refused, for the screen to report.</summary>
+    public ConcurrentQueue<(Command Command, Refusal Refusal)> Refused { get; } = new();
+    /// <summary>Important moments for the player. The game pauses itself at each of them when <see cref="AutoPause"/> is on.</summary>
+    public ConcurrentQueue<WorldEvent> Alerts { get; } = new();
+    public volatile bool AutoPause = true;
 
     private readonly ConcurrentQueue<Action> _requests = new();
     private readonly List<WorldEvent> _news = [];
     private readonly Thread _thread;
+    private readonly string? _autosave;
     private volatile Snapshot _current;
     private volatile string? _error;
     private volatile int _speed;
     private volatile bool _stop;
-    private World _world;
-    private Bot[] _bots;
+    private World _world = null!;
+    private Bot[] _bots = [];
     private (int, int)[] _lanes = [];
-    private int _game;
+    private int _game, _human = -1, _focus = -1, _lossDay = -Year;
+    private Duties _duties;
+    private Policy _newPolicy; private int _newBudget; // for colonies the player founds or takes
+    private long _savedAt = Stopwatch.GetTimestamp();
 
-    public SimHost(Setup setup)
+    /// <param name="human">0 to play as the first empire, -1 to watch.</param>
+    /// <param name="autosave">File to keep the game of a player in; null for none.</param>
+    public SimHost(Setup setup, int human = -1, Duties duties = Duties.None, string? autosave = null)
     {
-        (_world, _bots) = Create(setup); Started(); _current = Take();
+        _autosave = autosave; Start(new World(Content, setup), human, duties, Policy.Direct, 0); _current = Take();
         _thread = new Thread(Loop) { IsBackground = true, Name = "Simulation" }; _thread.Start();
     }
 
     public int Speed { get => _speed; set => _speed = Math.Clamp(value, 0, Speeds.Length - 1); }
-    public void NewGame(Setup setup) => _requests.Enqueue(() => { (_world, _bots) = Create(setup); Started(); });
-    public void Submit(Command c) => _requests.Enqueue(() => _world.Submit(c));
-    public void Save(string path) => _requests.Enqueue(() => SaveGame.Write(path, _world));
-    public void Load(string path) => _requests.Enqueue(() => { var w = SaveGame.Read(path, Content); _world = w; _bots = Game.Bots(w.Empires.Count); Started(); });
+    public void NewGame(Setup setup, int human = -1, Duties duties = Duties.None) => _requests.Enqueue(() => Start(new World(Content, setup), human, duties, Policy.Direct, 0));
+    public void Submit(Command c) => _requests.Enqueue(() => { if (_world.Submit(c) is var r && r != Refusal.None) Refused.Enqueue((c, r)); });
+    public void Delegate(Duties duties) => _requests.Enqueue(() => { _duties = duties; MakeBots(); });
+    /// <summary>The system whose options the player wants to see.</summary>
+    public void Focus(int system) => _requests.Enqueue(() => _focus = system);
+    public void Save(string path) => _requests.Enqueue(() => Write(path));
+    public void Load(string path) => _requests.Enqueue(() => Read(path));
 
-    private (World, Bot[]) Create(Setup s) => (new World(Content, s), Game.Bots(s.Empires));
-
-    private void Started()
+    /// <summary>Gives every colony of the player the same governor, and the ones that come later too.</summary>
+    public void GovernAll(Policy policy, int budget) => _requests.Enqueue(() =>
     {
-        _game++; _news.Clear();
-        _lanes = _world.Systems.SelectMany((s, i) => s.Lanes.Where(v => v > i).Select(v => (i, v))).ToArray();
+        _newPolicy = policy; _newBudget = budget;
+        for (int i = 0; i < _world.Colonies.Count; i++) if (_world.Colonies[i].Owner == _human) _world.Submit(new(CommandKind.SetGovernor, _human, i, (int)policy, budget));
+    });
+
+    /// <summary>Orders ships in the yards with the most people and room in their queue.</summary>
+    public void OrderShips(int ship, int count) => _requests.Enqueue(() =>
+    {
+        var last = Refusal.Busy;
+        var yards = Enumerable.Range(0, _world.Colonies.Count).Where(i => _world.Colonies[i].Owner == _human).OrderBy(i => _world.Colonies[i].Queue.Count).ThenByDescending(i => _world.Colonies[i].Population).ToArray();
+        for (int round = 0; round < World.MaxQueue && count > 0; round++) foreach (int y in yards)
+            if (count > 0) { var r = _world.Submit(new(CommandKind.BuildShip, _human, y, ship)); if (r == Refusal.None) count--; else if (last != Refusal.NoFunds) last = r; }
+        if (count > 0) Refused.Enqueue((new(CommandKind.BuildShip, _human, -1, ship), last));
+    });
+
+    private void Start(World world, int human, Duties duties, Policy policy, int budget)
+    {
+        if (human >= world.Empires.Count) throw new InvalidDataException("Damaged save: unknown player.");
+        _world = world; _human = human; _duties = duties; _newPolicy = policy; _newBudget = budget; MakeBots();
+        _game++; _news.Clear(); Alerts.Clear(); Refused.Clear(); _focus = human < 0 ? -1 : world.SystemOf(world.Empires[human].Capital); _lossDay = -Year;
+        _lanes = world.Systems.SelectMany((s, i) => s.Lanes.Where(v => v > i).Select(v => (i, v))).ToArray();
+    }
+
+    private void MakeBots() => _bots = Enumerable.Range(0, _world.Empires.Count).Select(i => new Bot(i, new Style(), i == _human ? _duties : Duties.All)).ToArray();
+
+    private void Write(string path)
+    {
+        string temp = path + ".tmp";
+        using (var file = File.Create(temp))
+        {
+            using (var w = new BinaryWriter(file, System.Text.Encoding.UTF8, leaveOpen: true)) { w.Write(Magic); w.Write(FormatVersion); w.Write(_human); w.Write((int)_duties); w.Write((int)_newPolicy); w.Write(_newBudget); }
+            SaveGame.Write(file, _world);
+        }
+        File.Move(temp, path, overwrite: true); _savedAt = Stopwatch.GetTimestamp();
+    }
+
+    private void Read(string path)
+    {
+        using var file = File.OpenRead(path); using var r = new BinaryReader(file);
+        if (r.ReadUInt32() != Magic || r.ReadInt32() != FormatVersion) throw new InvalidDataException("Not a save file of this version.");
+        int human = r.ReadInt32(); var duties = (Duties)r.ReadInt32() & Duties.All; int policy = r.ReadInt32(), budget = r.ReadInt32();
+        if (human < -1 || !Enum.IsDefined((Policy)policy)) throw new InvalidDataException("Damaged save.");
+        Start(SaveGame.Read(file, Content), human, duties, (Policy)policy, budget);
     }
 
     private void Loop()
@@ -78,20 +145,59 @@ public sealed class SimHost : IDisposable
             int rate = Speeds[_speed]; owed = rate == 0 ? 0 : owed + seconds * Math.Min(rate, 1_000_000);
             try
             {
-                while (owed >= 1 && !_stop && Stopwatch.GetElapsedTime(now).TotalMilliseconds < 25)
+                while (owed >= 1 && !_stop && _speed > 0 && Stopwatch.GetElapsedTime(now).TotalMilliseconds < 25)
                 {
                     foreach (var b in _bots) b.Act(_world);
                     _world.Step(); owed--; changed = true;
-                    foreach (var e in _world.Events) if (e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.TechDone)) _news.Add(e);
+                    foreach (var e in _world.Events) Report(e);
                     if (_news.Count > MaxNews) _news.RemoveRange(0, _news.Count - MaxNews);
                     _world.Events.Clear(); _world.Log.Clear();
                 }
                 if (owed > 1000) owed = 1000; // a slow computer runs slower; it does not fall behind for ever
+                if (_human >= 0 && _autosave is not null && changed && _speed > 0 && Stopwatch.GetElapsedTime(_savedAt).TotalSeconds > 20) Write(_autosave);
             }
-            catch (Exception e) { _error = e.Message; _speed = 0; owed = 0; }
+            catch (Exception e) { _error = e.Message; _speed = 0; owed = 0; _savedAt = now; }
             if (changed) _current = Take();
             if (_speed < Speeds.Length - 1) Thread.Sleep(8);
         }
+        if (_human >= 0 && _autosave is not null) try { Write(_autosave); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    private void Report(WorldEvent e)
+    {
+        bool mine = e.Empire == _human;
+        if (e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.TechDone) || (e.Kind == EventKind.TechDone && mine)) _news.Add(e);
+        if (_human < 0) return;
+        if (e.Kind is EventKind.Colonized or EventKind.SystemTaken && mine && _newPolicy != Policy.Direct && (_duties & Duties.Colonies) == 0)
+            for (int i = 0; i < _world.Colonies.Count; i++) if (_world.Colonies[i].Owner == _human && _world.Colonies[i].Policy == (int)Policy.Direct && (e.Kind == EventKind.Colonized ? _world.Colonies[i].Planet == e.A : _world.SystemOf(i) == e.A))
+                _world.Submit(new(CommandKind.SetGovernor, _human, i, (int)_newPolicy, _newBudget));
+        bool alert = e.Kind switch
+        {
+            EventKind.WarDeclared => e.A == _human, EventKind.EmpireFell => mine, EventKind.Victory => true,
+            EventKind.SystemTaken => e.B == _human && e.Day - _lossDay >= Year, // once a year is enough in a bad war
+            _ => false,
+        };
+        if (!alert) return;
+        if (e.Kind == EventKind.SystemTaken) _lossDay = e.Day;
+        Alerts.Enqueue(e); if (AutoPause) _speed = 0;
+    }
+
+    private Dictionary<Command, Refusal> Options()
+    {
+        var o = new Dictionary<Command, Refusal>(); if (_human < 0) return o;
+        void Ask(CommandKind k, int a, int b = 0) { var c = new Command(k, _human, a, b); o[c] = _world.Check(c); }
+        for (int t = 0; t < Content.Techs.Length; t++) Ask(CommandKind.Research, t);
+        for (int e = 0; e < _world.Empires.Count; e++) if (e != _human) { Ask(CommandKind.DeclareWar, e); Ask(CommandKind.OfferPeace, e); }
+        if (_focus < 0 || _focus >= _world.Systems.Count) return o;
+        Ask(CommandKind.Survey, _focus); Ask(CommandKind.Claim, _focus);
+        foreach (int p in _world.Systems[_focus].Planets)
+        {
+            Ask(CommandKind.Colonize, p); int c = _world.Planets[p].Colony;
+            if (c < 0) continue;
+            for (int f = 0; f < Content.Facilities.Length; f++) Ask(CommandKind.BuildFacility, c, f);
+            for (int s = 0; s < Content.Ships.Length; s++) Ask(CommandKind.BuildShip, c, s);
+        }
+        return o;
     }
 
     private Snapshot Take()
@@ -99,25 +205,29 @@ public sealed class SimHost : IDisposable
         var w = _world;
         var systems = w.Systems.Select((s, i) =>
         {
-            var c = s.Planets.Where(p => w.Planets[p].Colony >= 0).Select(p => w.Colonies[w.Planets[p].Colony]).ToArray();
-            return new SystemView(s.X, s.Y, s.Owner, s.SiegeBy, s.Siege == 0 ? 0 : (int)(s.Siege * 100 / w.SiegeNeeded(i)), c.Length, c.Sum(x => x.Population));
+            int n = 0; long people = 0; foreach (int p in s.Planets) if (w.Planets[p].Colony >= 0) { n++; people += w.Colonies[w.Planets[p].Colony].Population; }
+            return new SystemView(s.X, s.Y, s.Owner, s.SiegeBy, s.Siege == 0 ? 0 : (int)(s.Siege * 100 / w.SiegeNeeded(i)), n, people, [.. s.Planets]);
         }).ToArray();
-        var colonies = w.Colonies.Select(c =>
+        var planets = w.Planets.Select(p => new PlanetView(p.System, p.Size, p.Habitability, p.Richness, p.Colony)).ToArray();
+        var colonies = w.Colonies.Select((c, i) =>
         {
             var p = w.Planets[c.Planet]; long all = c.Population;
-            return new ColonyView(p.System, c.Owner, c.Pops.MaxBy(g => g.Amount)!.Species, p.Size, p.Habitability, all, c.Stability,
-                (int)(c.Pops.Where(g => g.Leaning == (int)Leaning.Autonomist).Sum(g => g.Amount) * 100 / all), [.. c.Facilities], (Policy)c.Policy, (GovernorReason)c.LastReason);
+            return new ColonyView(i, c.Planet, p.System, c.Owner, c.Pops.MaxBy(g => g.Amount)!.Species, p.Size, p.Habitability, all, w.Housing(c), c.Stability,
+                (int)(c.Pops.Where(g => g.Leaning == (int)Leaning.Autonomist).Sum(g => g.Amount) * 100 / all), c.Unemployed, [.. c.Facilities], [.. c.LastOutput],
+                c.Queue.Select(q => new OrderView(q.Ship, q.Def, q.DaysLeft)).ToArray(), (Policy)c.Policy, c.Budget, c.Funds, (GovernorReason)c.LastReason);
         }).ToArray();
         var empires = w.Empires.Select((e, i) => new EmpireView(i, e.Species, e.Alive, systems.Count(s => s.Owner == i), colonies.Count(c => c.Owner == i),
-            colonies.Where(c => c.Owner == i).Sum(c => c.Population), e.Techs.Sum(), Bot.Strength(w, i), [.. e.Stock], [.. e.Income], w.SystemOf(e.Capital),
-            Enumerable.Range(0, w.Empires.Count).Where(o => e.AtWar[o]).ToArray())).ToArray();
+            colonies.Where(c => c.Owner == i).Sum(c => c.Population), e.Techs.Sum(), Bot.Strength(w, i), [.. e.Stock], [.. e.Income], w.Storage(i), w.SystemOf(e.Capital),
+            Enumerable.Range(0, w.Empires.Count).Where(o => e.AtWar[o]).ToArray(), [.. e.Techs], e.Research, e.Progress, e.Research < 0 ? 0 : w.TechCost(i, e.Research),
+            e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1)).ToArray();
         var fleets = w.Fleets.Select(f =>
         {
             int to = f.Moving && f.DaysToNext > 0 ? f.Path[0] : f.System;
-            return new FleetView(f.Id, f.Owner, f.System, to, f.DaysToNext, to == f.System ? 0 : w.TravelDays(f, f.System, to), [.. f.Ships], w.FleetSize(f), f.Supply);
+            return new FleetView(f.Id, f.Owner, f.System, to, f.DaysToNext, to == f.System ? 0 : w.TravelDays(f, f.System, to), [.. f.Ships], w.FleetSize(f), f.Supply, [.. f.Path]);
         }).ToArray();
-        return new Snapshot(_game, w.Seed, w.Day, w.Winner, systems, _lanes, colonies, empires, fleets, [.. _news]);
+        var costs = _human < 0 ? [] : Enumerable.Range(0, Content.Techs.Length).Select(t => w.TechCost(_human, t)).ToArray();
+        return new Snapshot(_game, w.Seed, w.Day, w.Winner, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], costs, Options());
     }
 
-    public void Dispose() { _stop = true; _thread.Join(2000); }
+    public void Dispose() { _stop = true; _thread.Join(5000); }
 }

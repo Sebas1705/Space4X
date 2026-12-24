@@ -13,14 +13,18 @@ public sealed partial class World
     public Refusal Submit(Command c)
     {
         if (c.Empire < 0 || c.Empire >= Empires.Count || !Empires[c.Empire].Alive) return Refusal.NotYours;
-        var r = Apply(c, Empires[c.Empire]);
+        var r = Apply(c, Empires[c.Empire], dry: false);
         if (r == Refusal.None) Log.Add((Day, c));
         return r;
     }
 
+    /// <summary>What <see cref="Submit"/> would answer right now, without doing it.</summary>
+    public Refusal Check(Command c) => c.Empire < 0 || c.Empire >= Empires.Count || !Empires[c.Empire].Alive ? Refusal.NotYours : Apply(c, Empires[c.Empire], dry: true);
+
     public Fleet? FindFleet(int id) { foreach (var f in Fleets) if (f.Id == id) return f; return null; }
 
-    private Refusal Apply(Command c, Empire e)
+    /// <summary>Every case checks everything first; with <paramref name="dry"/> it stops there.</summary>
+    private Refusal Apply(Command c, Empire e, bool dry)
     {
         int me = c.Empire;
         switch (c.Kind)
@@ -29,6 +33,7 @@ public sealed partial class World
             {
                 if (OwnColony(c.A, me, out var colony) is var no && no != Refusal.None) return no;
                 if (c.B < 0 || c.B > (int)Policy.Science || c.C is < 0 or > 1_000_000) return Refusal.BadTarget;
+                if (dry) return Refusal.None;
                 colony.Policy = c.B; colony.Budget = c.C;
                 if (c.B == (int)Policy.Direct) { e.Stock[(int)Res.Ore] += colony.Funds; colony.Funds = 0; colony.Budget = 0; }
                 return Refusal.None;
@@ -40,7 +45,8 @@ public sealed partial class World
                 if (colony.Policy != (int)Policy.Direct) return Refusal.NotAllowed; // the governor decides here
                 if (colony.Queue.Count >= MaxQueue) return Refusal.Busy;
                 if (FreeSites(colony) <= 0) return Refusal.Full;
-                if (!Pay(e, Content.Facilities[c.B].Cost)) return Refusal.NoFunds;
+                if (!Pay(e, Content.Facilities[c.B].Cost, dry)) return Refusal.NoFunds;
+                if (dry) return Refusal.None;
                 Enqueue(colony, ship: false, c.B); return Refusal.None;
             }
             case CommandKind.BuildShip:
@@ -49,29 +55,31 @@ public sealed partial class World
                 if (c.B < 0 || c.B >= Content.Ships.Length) return Refusal.BadTarget;
                 if (colony.Built < 3) return Refusal.NotAllowed;
                 if (colony.Queue.Count >= MaxQueue) return Refusal.Busy;
-                if (!Pay(e, Content.Ships[c.B].Cost)) return Refusal.NoFunds;
+                if (!Pay(e, Content.Ships[c.B].Cost, dry)) return Refusal.NoFunds;
+                if (dry) return Refusal.None;
                 Enqueue(colony, ship: true, c.B); return Refusal.None;
             }
             case CommandKind.Survey:
                 if (c.A < 0 || c.A >= Systems.Count || e.Surveyed[c.A]) return Refusal.BadTarget;
                 if (Has(e, ProjectKind.Survey, c.A) || Count(e, ProjectKind.Survey) >= MaxSurveys) return Refusal.Busy;
                 if (!Systems[c.A].Lanes.Exists(v => e.Surveyed[v])) return Refusal.OutOfReach;
-                return Start(e, ProjectKind.Survey, c.A, R.SurveyDays);
+                return dry ? Refusal.None : Start(e, ProjectKind.Survey, c.A, R.SurveyDays);
             case CommandKind.Claim:
                 if (c.A < 0 || c.A >= Systems.Count || Systems[c.A].Owner >= 0 || !e.Surveyed[c.A]) return Refusal.BadTarget;
                 if (Has(e, ProjectKind.Claim, c.A) || Count(e, ProjectKind.Claim) >= MaxClaims) return Refusal.Busy;
                 if (!Systems[c.A].Lanes.Exists(v => Systems[v].Owner == me)) return Refusal.OutOfReach;
-                if (!Pay(e, R.ClaimCost)) return Refusal.NoFunds;
-                return Start(e, ProjectKind.Claim, c.A, R.ClaimDays);
+                if (!Pay(e, R.ClaimCost, dry)) return Refusal.NoFunds;
+                return dry ? Refusal.None : Start(e, ProjectKind.Claim, c.A, R.ClaimDays);
             case CommandKind.Colonize:
                 if (c.A < 0 || c.A >= Planets.Count || Planets[c.A].Colony >= 0 || Planets[c.A].Habitability < R.MinHabitability) return Refusal.BadTarget;
                 if (Systems[Planets[c.A].System].Owner != me) return Refusal.NotYours;
                 if (Has(e, ProjectKind.Colonize, c.A) || Count(e, ProjectKind.Colonize) >= MaxColonizations) return Refusal.Busy;
-                if (!Pay(e, R.ColonizeCost)) return Refusal.NoFunds;
-                return Start(e, ProjectKind.Colonize, c.A, R.ColonizeDays);
+                if (!Pay(e, R.ColonizeCost, dry)) return Refusal.NoFunds;
+                return dry ? Refusal.None : Start(e, ProjectKind.Colonize, c.A, R.ColonizeDays);
             case CommandKind.Research:
                 if (c.A < 0 || c.A >= Content.Techs.Length || !CanResearch(me, c.A)) return Refusal.BadTarget;
-                e.Research = c.A; return Refusal.None;
+                if (!dry) e.Research = c.A;
+                return Refusal.None;
             case CommandKind.Move:
             {
                 if (OwnFleet(c.A, me, out var f) is var no && no != Refusal.None) return no;
@@ -80,6 +88,7 @@ public sealed partial class World
                 bool under = f.Moving && f.DaysToNext > 0; int from = under ? f.Path[0] : f.System;
                 var way = Route(me, from, c.B);
                 if (way is null) return Refusal.OutOfReach;
+                if (dry) return Refusal.None;
                 if (under) way.Insert(0, from); else f.DaysToNext = 0;
                 f.Path = way; return Refusal.None;
             }
@@ -91,6 +100,7 @@ public sealed partial class World
                 var part = new int[f.Ships.Length]; int moved = 0, all = 0;
                 for (int i = 0; i < part.Length; i++) { part[i] = f.Ships[i] * c.B / 100; moved += part[i]; all += f.Ships[i]; }
                 if (moved == 0 || moved == all) return Refusal.BadTarget;
+                if (dry) return Refusal.None;
                 for (int i = 0; i < part.Length; i++) f.Ships[i] -= part[i];
                 for (int i = 0; i < part.Length; i++) if (f.Ships[i] == 0) f.Damage[i] = 0;
                 Fleets.Add(new Fleet { Id = NextFleet++, Owner = me, System = f.System, Supply = f.Supply, Ships = part, Damage = new long[part.Length] });
@@ -101,6 +111,7 @@ public sealed partial class World
                 if (OwnFleet(c.A, me, out var a) is var no && no != Refusal.None) return no;
                 if (OwnFleet(c.B, me, out var b) is var no2 && no2 != Refusal.None) return no2;
                 if (a == b || a.System != b.System || a.Moving || b.Moving) return Refusal.BadTarget;
+                if (dry) return Refusal.None;
                 int sizeA = FleetSize(a), sizeB = FleetSize(b);
                 a.Supply = (a.Supply * sizeA + b.Supply * sizeB) / (sizeA + sizeB);
                 for (int i = 0; i < a.Ships.Length; i++) { a.Ships[i] += b.Ships[i]; Hurt(a, i, b.Damage[i]); }
@@ -109,9 +120,11 @@ public sealed partial class World
             case CommandKind.DeclareWar:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || e.AtWar[c.A]) return Refusal.BadTarget;
                 if (Day - e.Since[c.A] < R.TruceDays) return Refusal.NotAllowed;
+                if (dry) return Refusal.None;
                 SetWar(me, c.A, true); Events.Add(new(Day, EventKind.WarDeclared, me, c.A)); return Refusal.None;
             case CommandKind.OfferPeace:
                 if (c.A < 0 || c.A >= Empires.Count || !AtWar(me, c.A)) return Refusal.BadTarget;
+                if (dry) return Refusal.None;
                 e.PeaceOffer[c.A] = 1;
                 if (Empires[c.A].PeaceOffer[me] == 1) MakePeace(me, c.A);
                 return Refusal.None;
@@ -124,7 +137,7 @@ public sealed partial class World
     private static bool Has(Empire e, ProjectKind k, int target) => e.Projects.Exists(p => p.Kind == (int)k && p.Target == target);
     public static int Count(Empire e, ProjectKind k) { int n = 0; foreach (var p in e.Projects) if (p.Kind == (int)k) n++; return n; }
     private static Refusal Start(Empire e, ProjectKind k, int target, int days) { e.Projects.Add(new Project { Kind = (int)k, Target = target, DaysLeft = days }); return Refusal.None; }
-    private static bool Pay(Empire e, long ore) { if (e.Stock[(int)Res.Ore] < ore) return false; e.Stock[(int)Res.Ore] -= ore; return true; }
+    private static bool Pay(Empire e, long ore, bool dry) { if (e.Stock[(int)Res.Ore] < ore) return false; if (!dry) e.Stock[(int)Res.Ore] -= ore; return true; }
 
     /// <summary>Building sites left, counting what is already in the queue.</summary>
     public int FreeSites(Colony c) { int n = Planets[c.Planet].Size - c.Built; foreach (var o in c.Queue) if (!o.Ship) n--; return n; }

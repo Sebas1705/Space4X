@@ -1,6 +1,7 @@
 namespace Space4X.Sim;
 
-public sealed record Setup(ulong Seed, int Systems = 100, int Empires = 4);
+/// <param name="FirstSpecies">Species of empire 0; the others follow in the order of the content.</param>
+public sealed record Setup(ulong Seed, int Systems = 100, int Empires = 4, int FirstSpecies = 0);
 
 internal static class Galaxy
 {
@@ -28,7 +29,7 @@ internal static class Galaxy
                 w.Systems[i].Planets.Add(w.Planets.Count); w.Planets.Add(p);
             }
         }
-        for (int e = 0; e < setup.Empires; e++) w.FoundEmpire(e, homes[e], setup.Empires);
+        for (int e = 0; e < setup.Empires; e++) w.FoundEmpire(e, homes[e], setup.Empires, (e + setup.FirstSpecies) % w.Content.Species.Length);
     }
 
     private static long Dist2(StarSystem s, int x, int y) { long dx = s.X - x, dy = s.Y - y; return dx * dx + dy * dy; }

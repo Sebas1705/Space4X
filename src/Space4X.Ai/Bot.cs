@@ -7,12 +7,18 @@ namespace Space4X.Ai;
 /// <param name="Peaceful">Never declares a war (for measuring economies).</param>
 public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false);
 
+/// <summary>The areas of an empire that a bot can run. A player can hand over any of them.</summary>
+[Flags]
+public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 8, Shipyards = 16, Diplomacy = 32, Fleets = 64, All = 127 }
+
 /// <summary>
 /// Plays one empire through the same commands as a person, with no hidden information or bonus. It keeps no memory of its own: every decision
 /// comes from the state of the world, so a loaded game goes on exactly like the original.
 /// </summary>
-public sealed class Bot(int me, Style style)
+public sealed class Bot(int me, Style style, Duties duties = Duties.All)
 {
+    private bool On(Duties d) => (duties & d) != 0;
+
     private const int Economy = 10, Strategy = 90;
     private static readonly int[] Balanced = [3, 4, 3, 3];
 
@@ -20,9 +26,9 @@ public sealed class Bot(int me, Style style)
     {
         if (!w.Empires[me].Alive) return;
         int turn = w.Day + me; // empires think on different days
-        if (turn % Economy == 0) { Research(w); Expand(w); Build(w); }
-        if (turn % Strategy == 0) Diplomacy(w);
-        if (turn % 5 == 0) Command(w);
+        if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
+        if (turn % Strategy == 0 && On(Duties.Diplomacy)) Diplomacy(w);
+        if (turn % 5 == 0 && On(Duties.Fleets)) Command(w);
     }
 
     private void Do(World w, CommandKind k, int a, int b = 0, int c = 0) => w.Submit(new Command(k, me, a, b, c));
@@ -36,9 +42,9 @@ public sealed class Bot(int me, Style style)
         if (best >= 0) Do(w, CommandKind.Research, best);
     }
 
-    private void Expand(World w)
+    private void Survey(World w)
     {
-        var e = w.Empires[me]; var r = w.Content.Rules;
+        var e = w.Empires[me];
         if (World.Count(e, ProjectKind.Survey) < World.MaxSurveys)
         {
             int best = -1;
@@ -47,6 +53,11 @@ public sealed class Bot(int me, Style style)
                     && (best < 0 || w.JumpsFromCapital(me, s) < w.JumpsFromCapital(me, best))) best = s;
             if (best >= 0) Do(w, CommandKind.Survey, best);
         }
+    }
+
+    private void Expand(World w)
+    {
+        var e = w.Empires[me]; var r = w.Content.Rules;
         long ore = e.Stock[(int)Res.Ore];
         if (ore >= r.ColonizeCost && e.Stock[(int)Res.Food] > 20_000 && World.Count(e, ProjectKind.Colonize) == 0)
         {
@@ -79,7 +90,7 @@ public sealed class Bot(int me, Style style)
         for (int i = 0; i < w.Colonies.Count; i++)
         {
             var c = w.Colonies[i];
-            if (c.Owner != me) continue;
+            if (c.Owner != me || !On(Duties.Colonies)) continue;
             if (style.Delegate)
             {
                 // One policy for each colony, by what its planet is good at; the budget follows the income.
@@ -96,7 +107,7 @@ public sealed class Bot(int me, Style style)
                     Do(w, CommandKind.BuildFacility, i, w.Content.FacilityFor[(int)w.Wanted(me, Balanced, c).Resource]);
             }
         }
-        Shipyards(w, colonies);
+        if (On(Duties.Shipyards)) Shipyards(w, colonies);
     }
 
     private void Shipyards(World w, int colonies)

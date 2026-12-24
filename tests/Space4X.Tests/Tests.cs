@@ -155,6 +155,18 @@ public class CommandTests
         Assert.Equal(Refusal.BadTarget, w.Submit(new((CommandKind)99, 0)));
     }
 
+    [Fact] public void Checking_an_order_gives_the_answer_of_giving_it_and_changes_nothing()
+    {
+        var w = Env.Played(9000); int[] values = [-1, 0, 1, 2, 3, 5, 8, 13, 21, 34, 50, 59, 99]; int accepted = 0;
+        foreach (var kind in Enum.GetValues<CommandKind>()) for (int e = 0; e < 3; e++)
+            foreach (int a in values.Concat(w.Fleets.Select(f => f.Id)).ToArray()) foreach (int b in values)
+            {
+                var c = new Command(kind, e, a, b, 10); ulong before = w.Checksum(); var answer = w.Check(c); Assert.Equal(before, w.Checksum());
+                Assert.Equal(answer, w.Submit(c)); if (answer == Refusal.None) accepted++;
+            }
+        Assert.True(accepted > 100, $"only {accepted}"); Assert.Empty(w.Problems());
+    }
+
     [Fact] public void Nobody_commands_what_belongs_to_others()
     {
         var w = Env.New(); int theirs = w.Empires[1].Capital; var f = w.AddFleet(1, w.CapitalSystem(1), 5, 0, 0);
@@ -389,6 +401,55 @@ public class HostTests
 {
     private static void Wait(Func<bool> ready) { var t = System.Diagnostics.Stopwatch.StartNew(); while (!ready()) { Assert.True(t.Elapsed.TotalSeconds < 20, "timed out"); Thread.Sleep(5); } }
 
+    private static World Inside(string path) { using var f = File.OpenRead(path); f.Position = 24; return SaveGame.Read(f, Env.Content); } // after the header of the host
+
+    [Fact] public void A_player_who_delegates_everything_plays_like_a_bot()
+    {
+        string path = Path.GetTempFileName(); File.Delete(path);
+        try
+        {
+            using var h = new Host.SimHost(new Setup(3, 60, 3), 0, Duties.All) { AutoPause = false };
+            h.Speed = 4; Wait(() => h.Current.Day > 12000); h.Speed = 0; h.Save(path); Wait(() => File.Exists(path));
+            var w = Inside(path); Assert.Equal(Env.Played(w.Day, 3).Checksum(), w.Checksum());
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact] public void An_idle_player_survives_the_program_and_the_game_goes_on_after_a_defeat()
+    {
+        using var h = new Host.SimHost(new Setup(2, 60, 4), 0); h.Speed = 4;
+        Wait(() => { h.Speed = 4; return h.Current.Day > 60 * 360; });
+        Assert.Null(h.Error); Assert.Contains(h.Alerts, a => a.Kind == EventKind.WarDeclared && a.A == 0);
+    }
+
+    [Fact] public void Orders_of_the_player_work_while_paused_and_refusals_are_reported()
+    {
+        using var h = new Host.SimHost(new Setup(5, 60, 3), 0); int next = h.Current.Lanes.Select(l => l.A == h.Current.Me!.Capital ? l.B : l.B == h.Current.Me.Capital ? l.A : -1).First(x => x >= 0);
+        var claim = new Command(CommandKind.Claim, 0, next); h.Focus(next); Wait(() => h.Current.Options.ContainsKey(claim)); Assert.Equal(Refusal.None, h.Current.Can(claim));
+        h.Submit(claim); Wait(() => h.Current.Me!.Projects.Length == 1); Assert.Equal(Refusal.Busy, h.Current.Can(claim));
+        h.Submit(claim); Wait(() => !h.Refused.IsEmpty); Assert.True(h.Refused.TryDequeue(out var r)); Assert.Equal(Refusal.Busy, r.Refusal);
+        h.OrderShips(0, 2); Wait(() => h.Current.Colonies[0].Queue.Length == 2);
+        h.GovernAll(Policy.Industry, 20_000); Wait(() => h.Current.Colonies[0].Policy == Policy.Industry); Assert.Equal(0, h.Current.Day);
+    }
+
+    [Fact] public void The_game_of_a_player_is_kept_on_exit_with_its_settings()
+    {
+        string dir = Directory.CreateTempSubdirectory("space4x").FullName, path = Path.Combine(dir, "auto.sav");
+        try
+        {
+            using (var h = new Host.SimHost(new Setup(5, 60, 3, 2), 0, Duties.Survey, path)) { Assert.Equal(2, h.Current.Me!.Species); h.Speed = 4; Wait(() => h.Current.Day > 200); }
+            using (var watch = new Host.SimHost(new Setup(9), -1, Duties.None, Path.Combine(dir, "none.sav"))) { watch.Load(path); Wait(() => watch.Current.Human == 0); Assert.Equal(Duties.Survey, watch.Current.Duties); Assert.True(watch.Current.Day > 200); }
+            Assert.True(File.Exists(path));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact] public void New_colonies_get_the_governor_of_the_rest()
+    {
+        using var h = new Host.SimHost(new Setup(3, 60, 3), 0, Duties.Survey | Duties.Expand) { AutoPause = false }; h.GovernAll(Policy.Science, 30_000); h.Speed = 4;
+        Wait(() => h.Current.Me!.Colonies >= 3 || !h.Current.Me.Alive); Assert.All(h.Current.Colonies.Where(c => c.Owner == 0), c => Assert.Equal(Policy.Science, c.Policy));
+    }
+
     [Fact] public void The_host_plays_the_same_game_as_the_runner_and_saves_it()
     {
         string path = Path.GetTempFileName();
@@ -396,11 +457,11 @@ public class HostTests
         {
             using var h = new Host.SimHost(new Setup(1, 60, 3)); Assert.Equal(0, h.Current.Day);
             h.Speed = 4; Wait(() => h.Current.Day > 3000); h.Speed = 0; h.Save(path); Wait(() => new FileInfo(path).Length > 0);
-            var saved = SaveGame.Read(path, h.Content); Assert.Equal(Env.Played(saved.Day).Checksum(), saved.Checksum());
+            int saved = h.Current.Day; Assert.Equal(Env.Played(saved).Checksum(), Inside(path).Checksum());
             h.NewGame(new Setup(9)); Wait(() => h.Current.Seed == 9); Assert.Equal(100, h.Current.Systems.Length); Assert.Empty(h.Current.News);
-            h.Load(path); Wait(() => h.Current.Seed == 1); Assert.Equal(saved.Day, h.Current.Day);
-            File.WriteAllText(path, "nonsense"); h.Load(path); Wait(() => h.Error is not null); Assert.Equal(saved.Day, h.Current.Day);
-            h.Speed = 4; Wait(() => h.Current.Day > saved.Day + 100); Assert.Null(Record.Exception(() => h.Current.Empires.Length));
+            h.Load(path); Wait(() => h.Current.Seed == 1); Assert.Equal(saved, h.Current.Day);
+            File.WriteAllText(path, "nonsense"); h.Load(path); Wait(() => h.Error is not null); Assert.Equal(saved, h.Current.Day);
+            h.Speed = 4; Wait(() => h.Current.Day > saved + 100); Assert.Null(Record.Exception(() => h.Current.Empires.Length));
         }
         finally { File.Delete(path); }
     }
@@ -408,7 +469,7 @@ public class HostTests
     [Fact] public void Pause_stops_time_and_speed_is_respected()
     {
         using var h = new Host.SimHost(new Setup(1, 60, 3)); Thread.Sleep(150); Assert.Equal(0, h.Current.Day);
-        h.Speed = 2; Thread.Sleep(1000); Assert.InRange(h.Current.Day, 20, 90); h.Speed = -5; Thread.Sleep(80); int d = h.Current.Day; Thread.Sleep(150); Assert.Equal(d, h.Current.Day);
+        h.Speed = 2; Thread.Sleep(1000); Assert.InRange(h.Current.Day, 6, 25); h.Speed = -5; Thread.Sleep(80); int d = h.Current.Day; Thread.Sleep(150); Assert.Equal(d, h.Current.Day);
     }
 
     [Fact] public void Every_text_exists_in_both_languages_with_the_same_gaps()
