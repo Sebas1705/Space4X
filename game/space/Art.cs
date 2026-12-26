@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Space4X.Host;
+
+namespace Space4X.Game;
+
+public enum WorldKind { Ocean, Jungle, Desert, Ice, Barren, Lava, Toxic, Gas, ColdGas }
+
+/// <summary>How things look. It follows from the number of the galaxy and from what the snapshot says, so nothing has to be saved and the rules never see it.</summary>
+public static class Looks
+{
+    // Colours that stay apart for colour-blind players; each empire also has its own mark, so colour is never the only clue.
+    public static readonly Color[] Empires = [new("56b4e9"), new("e69f00"), new("2fc49a"), new("e889c0"), new("f0e442"), new("7a9cff"), new("ff7f50"), new("b9b9c8")];
+    public static Color Of(int empire) => empire < 0 ? new Color("77809a") : Empires[empire % Empires.Length];
+    public static string Mark(int empire) => ((char)('A' + empire)).ToString();
+
+    private static readonly (Color Tint, float Size)[] Stars = [(new("ff8a5c"), .75f), (new("ffb56b"), .9f), (new("ffe0a3"), 1f), (new("fff4e0"), 1.1f), (new("cfe0ff"), 1.25f), (new("9dbbff"), 1.4f)];
+    private static readonly int[] Chance = [28, 52, 74, 88, 96, 100];
+
+    public static uint Hash(ulong seed, int a, int b = 0) { ulong h = seed * 0x9E3779B97F4A7C15 + (ulong)(a + 1) * 0xC2B2AE3D27D4EB4F + (ulong)(b + 1) * 0x165667B19E3779F9; h ^= h >> 29; h *= 0xBF58476D1CE4E5B9; h ^= h >> 32; return (uint)h; }
+    /// <summary>A number from 0 to 1.</summary>
+    public static float Roll(ulong seed, int a, int b = 0) => Hash(seed, a, b) % 100_000 / 100_000f;
+
+    public static int StarClass(ulong seed, int system) { uint r = Hash(seed, system, 77) % 100; return Array.FindIndex(Chance, c => r < c); }
+    public static Color StarTint(ulong seed, int system) => Stars[StarClass(seed, system)].Tint;
+    public static float StarSize(ulong seed, int system) => Stars[StarClass(seed, system)].Size;
+
+    /// <summary>A world that people like looks green; the others follow their size and riches.</summary>
+    public static WorldKind Kind(ulong seed, int planet, PlanetView p)
+    {
+        float r = Roll(seed, planet, 5);
+        if (p.Habitability >= 78) return r < .7f ? WorldKind.Ocean : WorldKind.Jungle;
+        if (p.Habitability >= 55) return r < .35f ? WorldKind.Jungle : r < .65f ? WorldKind.Desert : r < .85f ? WorldKind.Ocean : WorldKind.Ice;
+        if (p.Habitability >= 40) return r < .5f ? WorldKind.Desert : WorldKind.Ice;
+        if (p.Size >= 14 && r < .75f) return r < .4f ? WorldKind.Gas : WorldKind.ColdGas;
+        if (p.Richness[0] >= 110 && r < .7f) return WorldKind.Lava;
+        return r < .45f ? WorldKind.Barren : r < .7f ? WorldKind.Toxic : WorldKind.Ice;
+    }
+
+    public static bool IsGas(WorldKind k) => k >= WorldKind.Gas;
+    public static readonly Color[] Plain = [new("2c4f63"), new("36502f"), new("9a6d47"), new("a4b2ba"), new("6d665f"), new("33251f"), new("8f7a3b"), new("a98a62"), new("5f8ba3")];
+    public static readonly Color[] Air = [new(.10f, .25f, .62f), new(.10f, .32f, .50f), new(.42f, .24f, .13f), new(.20f, .32f, .50f), new(0, 0, 0), new(.45f, .12f, .04f), new(.42f, .38f, .10f), new(.40f, .30f, .17f), new(.12f, .32f, .50f)];
+}
+
+/// <summary>Models, materials and textures that the views share.</summary>
+public static class Art
+{
+    private static readonly Dictionary<string, Shader> Shaders = [];
+    private static readonly Dictionary<(string, int), StandardMaterial3D> Metals = [];
+    private static readonly Dictionary<string, PackedScene> Scenes = [];
+    private static readonly Dictionary<(string, int), ArrayMesh> Far = [];
+    public static readonly string[] Ships = ["needle", "arc", "aegis"];
+
+    public static ShaderMaterial Shade(string name, params (string Key, Variant Value)[] values)
+    {
+        if (!Shaders.TryGetValue(name, out var s)) Shaders[name] = s = GD.Load<Shader>($"res://shaders/{name}.gdshader");
+        var m = new ShaderMaterial { Shader = s }; foreach (var (k, v) in values) m.SetShaderParameter(k, v); return m;
+    }
+
+    private static StandardMaterial3D Plate(Color c, float metal, float scale) => new()
+    {
+        AlbedoColor = c, AlbedoTexture = GD.Load<Texture2D>("res://models/panels_colour.png"), VertexColorUseAsAlbedo = true, Metallic = metal, Roughness = 1, RoughnessTexture = GD.Load<Texture2D>("res://models/panels_rough.png"),
+        RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Red, NormalEnabled = true, NormalTexture = GD.Load<Texture2D>("res://models/panels_normal.png"), NormalScale = .8f, Uv1Triplanar = true, Uv1Scale = Vector3.One * scale,
+        TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+    };
+
+    /// <summary>The colour of an empire glows a little, so that its ships are known in the dark too.</summary>
+    private static StandardMaterial3D Livery(int empire) { var m = Plate(Looks.Of(empire), .1f, .7f); m.EmissionEnabled = true; m.Emission = Looks.Of(empire); m.EmissionEnergyMultiplier = .35f; return m; }
+
+    private static StandardMaterial3D Light(Color c) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = c };
+
+    /// <summary>One of the five materials of the models. Each empire paints its ships in its own colour.</summary>
+    private static StandardMaterial3D Metal(string part, int empire)
+    {
+        var key = (part, part == "paint" ? empire : 0); if (Metals.TryGetValue(key, out var m)) return m;
+        return Metals[key] = part switch
+        {
+            "hull" => Plate(new Color(.78f, .80f, .84f), .35f, .55f), "dark" => Plate(new Color(.20f, .21f, .25f), .5f, .8f), "paint" => Livery(empire),
+            "glow" => Light(new Color(1.6f, 3.2f, 5.5f)), _ => Light(new Color(2.0f, 1.45f, .85f)),
+        };
+    }
+
+    private static void Paint(MeshInstance3D m, int empire, float shadow = 1)
+    {
+        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++) m.SetSurfaceOverrideMaterial(i, Metal(m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0], empire));
+    }
+
+    /// <summary>A whole model with its turning parts and flames.</summary>
+    public static Craft Model(string name, int empire)
+    {
+        if (!Scenes.TryGetValue(name, out var scene)) Scenes[name] = scene = GD.Load<PackedScene>($"res://models/{name}.glb");
+        var body = scene.Instantiate<Node3D>(); foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire);
+        return new Craft(name, body);
+    }
+
+    /// <summary>From far away only the colour and the outline of a ship can be read.</summary>
+    private static StandardMaterial3D Sign(int empire, float much) { var c = new Color(.80f, .83f, .88f).Lerp(Looks.Of(empire), much); return new StandardMaterial3D { AlbedoColor = much < .3f ? c * .5f : c, VertexColorUseAsAlbedo = true, Metallic = .2f, Roughness = .5f, EmissionEnabled = true, Emission = Looks.Of(empire), EmissionEnergyMultiplier = much * .45f }; }
+
+    /// <summary>One light mesh with its materials, for maps with hundreds of them.</summary>
+    public static ArrayMesh FarMesh(string name, int empire)
+    {
+        if (Far.TryGetValue((name, empire), out var mesh)) return mesh;
+        var body = GD.Load<PackedScene>($"res://models/{name}_far.glb").Instantiate<Node3D>(); mesh = (ArrayMesh)Find<MeshInstance3D>(body).First().Mesh.Duplicate(); body.Free();
+        for (int i = 0; i < mesh.GetSurfaceCount(); i++) { string part = mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0]; mesh.SurfaceSetMaterial(i, part == "glow" ? Metal(part, empire) : Sign(empire, part == "paint" ? 1 : part == "hull" ? .45f : .2f)); }
+        return Far[(name, empire)] = mesh;
+    }
+
+    public static IEnumerable<T> Find<T>(Node at) where T : Node => (at is T t ? [t] : Enumerable.Empty<T>()).Concat(at.GetChildren().SelectMany(Find<T>));
+
+    public static MeshInstance3D Put(this Node3D parent, Mesh mesh, Material? material = null, Vector3 at = default)
+    {
+        var m = new MeshInstance3D { Mesh = mesh, Position = at, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }; if (material is not null) m.MaterialOverride = material; parent.AddChild(m); return m;
+    }
+
+    public static MultiMeshInstance3D Many(this Node3D parent, Mesh mesh, Material? material, int count, bool custom = true)
+    {
+        var m = new MultiMeshInstance3D { Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = custom, UseCustomData = custom, Mesh = mesh, InstanceCount = count, VisibleInstanceCount = 0 }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 16000 };
+        if (material is not null) m.MaterialOverride = material; parent.AddChild(m); return m;
+    }
+
+    public static SphereMesh Ball(float r, int detail = 96) => new() { Radius = r, Height = 2 * r, RadialSegments = detail, Rings = detail / 2 };
+}
+
+/// <summary>A ship or a station on the screen: flames that follow its thrust and parts that turn.</summary>
+public partial class Craft : Node3D
+{
+    private readonly List<(Node3D Node, string Kind, Basis Still, float Phase)> _turning = []; private readonly List<MeshInstance3D> _flames = [];
+    private static readonly CylinderMesh Cone = new() { TopRadius = .12f, BottomRadius = .82f, Height = 4, CapTop = false, CapBottom = false, RadialSegments = 20, Rings = 1 };
+    public float Thrust = 1, Work = 1; private float _time = GD.Randf() * 100;
+    public Vector3? Aim; // where its guns point, in the space of the world
+
+    public Craft(string name, Node3D body)
+    {
+        Name = name; AddChild(body);
+        foreach (var n in Art.Find<Node3D>(body).ToArray())
+        {
+            string s = n.Name;
+            if (s.StartsWith("turn_")) _turning.Add((n, s.Split('_')[1].TrimEnd("0123456789".ToCharArray()), n.Basis, GD.Randf() * 6));
+            if (!s.StartsWith("flame")) continue;
+            var f = n.Put(Cone, Art.Shade("flame")); f.RotationDegrees = new Vector3(90, 0, 0); f.Position = new Vector3(0, 0, 2); _flames.Add(f);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        _time += (float)delta;
+        foreach (var f in _flames) { f.Visible = Thrust > .02f; ((ShaderMaterial)f.MaterialOverride).SetShaderParameter("power", Mathf.Min(1.3f, .4f + Thrust)); float l = Mathf.Max(.05f, Thrust); f.Scale = new Vector3(1, l, 1); f.Position = new Vector3(0, 0, 2 * l); }
+        foreach (var (n, kind, rest, phase) in _turning)
+        {
+            if (kind == "ring") n.Basis = rest * new Basis(Name == "station" ? Vector3.Up : Vector3.Back, _time * .22f * Work);
+            else if (kind == "crane") n.Position = new Vector3(0, n.Position.Y, 2.6f * Mathf.Sin(_time * .5f * Work + phase));
+            else if (kind == "dish") n.Basis = rest * new Basis(Vector3.Up, Mathf.Sin(_time * .4f + phase) * 1.1f);
+            else if (Aim is { } a)
+            {
+                var to = n.GetParentNode3D().GlobalTransform.AffineInverse() * a - n.Position; to = rest.Inverse() * to; // guns turn on their own deck
+                float want = Mathf.Atan2(-to.X, -to.Z), now = (rest.Inverse() * n.Basis).GetEuler().Y; n.Basis = rest * new Basis(Vector3.Up, Mathf.LerpAngle(now, want, 1 - Mathf.Exp(-3 * (float)delta)));
+            }
+            else n.Basis = rest * new Basis(Vector3.Up, Mathf.Sin(_time * .35f + phase) * .6f);
+        }
+    }
+}
+
+/// <summary>Paints flat maps of worlds and skies with a shader, one at a time, so that opening a system never stalls.</summary>
+public partial class Baker : Node
+{
+    private readonly Queue<(Material Paint, Vector2I Size, Action<Texture2D> Done)> _queue = new();
+    private SubViewport? _view; private int _wait; private (Material Paint, Vector2I Size, Action<Texture2D> Done) _now;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(Image Image, Action<Texture2D> Done)> _ready = new();
+    private int _busy;
+    public bool Idle => _queue.Count == 0 && _view is null && _busy == 0;
+
+    public void Paint(Material paint, Vector2I size, Action<Texture2D> done) => _queue.Enqueue((paint, size, done));
+
+    public override void _Process(double delta)
+    {
+        if (_ready.TryDequeue(out var r)) { _busy--; r.Done(ImageTexture.CreateFromImage(r.Image)); return; }
+        if (_view is not null)
+        {
+            if (++_wait < 3) return; var image = _view.GetTexture().GetImage(); _view.QueueFree(); _view = null; var done = _now.Done; _busy++;
+            System.Threading.Tasks.Task.Run(() => { image.GenerateMipmaps(); _ready.Enqueue((image, done)); }); return;
+        }
+        if (!_queue.TryDequeue(out _now)) return;
+        _view = new SubViewport { Size = _now.Size, Disable3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once }; _view.AddChild(new ColorRect { Size = _now.Size, Material = _now.Paint }); AddChild(_view); _wait = 0;
+    }
+}

@@ -60,7 +60,7 @@ public partial class Main
     {
         int id = _map.Selected; if (id < 0) { p.Title(T("system")); p.Note(T("hint")); return; }
         var s = v.Systems[id]; var me = v.Me; bool mine = me is not null && s.Owner == v.Human, known = me is null || me.Surveyed[id];
-        p.Title(SystemName(v.Seed, id)); p.Text(s.Owner < 0 ? T("free") : T("owner", Empire(v, s.Owner)), GalaxyMap.ColorOf(s.Owner));
+        p.Title(SystemName(v.Seed, id)); p.Text(s.Owner < 0 ? T("free") : T("owner", Empire(v, s.Owner)), Looks.Of(s.Owner));
         if (s.SiegePercent > 0 && s.SiegeBy >= 0) p.Text(T("siege", Empire(v, s.SiegeBy), s.SiegePercent), Bad);
         if (me is { Alive: true }) foreach (var x in me.Projects) if (x.Kind != ProjectKind.Colonize && x.Target == id) p.Text(T("proj." + x.Kind, x.DaysLeft), Good);
         if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", C.Rules.SurveyDays), CommandKind.Survey, id)); }
@@ -68,7 +68,7 @@ public partial class Main
 
         foreach (var f in v.Fleets.Where(f => f.From == id && f.To == id))
         {
-            p.Text(T("fleet", Empire(v, f.Owner), f.Ships[0], f.Ships[1], f.Ships[2], f.Supply), GalaxyMap.ColorOf(f.Owner));
+            p.Text(T("fleet", Empire(v, f.Owner), f.Ships[0], f.Ships[1], f.Ships[2], f.Supply), Looks.Of(f.Owner));
             if (f.Owner == v.Human) p.Buttons(ChooseFleet(f));
         }
         if (!known) return;
@@ -200,7 +200,7 @@ public partial class Main
         p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) p.Text(T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent));
         foreach (var e in v.Empires)
         {
-            p.Line(); p.Text($"{GalaxyMap.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? GalaxyMap.ColorOf(e.Id) : new Color("6c7489"), 16);
+            p.Line(); p.Text($"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? Looks.Of(e.Id) : new Color("6c7489"), 16);
             if (!e.Alive) continue;
             p.Note($"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}");
             if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }

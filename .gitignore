@@ -1,7 +1,6 @@
 bin/
 obj/
 .godot/
-*.import
 artifacts/
 .vs/
 .idea/

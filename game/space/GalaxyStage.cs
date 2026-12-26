@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Space4X.Host;
+using Space4X.Sim;
+
+namespace Space4X.Game;
+
+/// <summary>The galaxy in 3D: burning stars, lanes with traffic, the space of each empire and fleets under way.</summary>
+public partial class GalaxyStage : Node3D
+{
+    public const float Radius = 100;
+    private const int MapSize = 384; private const float Half = 125;
+
+    private sealed class Mark { public Vector3 At, Way = Vector3.Forward; public int Type, Owner, Count, Size; public bool Seen, Fresh = true; public int[] Fleets = []; public Vector3 Goal, GoalWay; }
+
+    private Vector3[] _at = []; private int _game = -1, _owners; private Snapshot? _view; private double _time;
+    private MultiMeshInstance3D _stars = null!, _marks = null!, _flashes = null!; private MeshInstance3D _lanes = null!, _haze = null!, _area = null!;
+    private readonly Dictionary<(int Type, int Owner), MultiMeshInstance3D> _ships = []; private readonly Dictionary<int, Mark> _fleets = [];
+    private readonly List<(int System, int A, int B)> _battles = []; private readonly List<(Vector3 At, float Born, float Size, float Seed)> _sparks = [];
+    private Task<byte[]>? _painting; private ShaderMaterial _areaPaint = null!; private Texture2D? _areaNow; private float _change = 1; private bool _again;
+
+    /// <summary>Mean distance between stars: everything on the map is sized by it.</summary>
+    public float Unit { get; private set; } = 17;
+    public Vector3 At(int system) => _at[system];
+
+    public override void _Ready()
+    {
+        _haze = this.Put(new PlaneMesh { Size = Vector2.One * 420, SubdivideWidth = 1 }, Art.Shade("haze"), new Vector3(0, -9, 0));
+        _areaPaint = Art.Shade("territory"); _area = this.Put(new PlaneMesh { Size = Vector2.One * Half * 2 }, _areaPaint, new Vector3(0, -2.2f, 0));
+        _lanes = this.Put(new ArrayMesh(), Art.Shade("lane"));
+        _stars = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("sun_sprite"), 0);
+        _marks = this.Many(new PlaneMesh { Size = Vector2.One * 2 }, Art.Shade("mark"), 160);
+        _flashes = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("flash"), 64);
+        AddChild(new DirectionalLight3D { LightEnergy = 1.0f, LightColor = new Color(1, .95f, .88f), RotationDegrees = new Vector3(-48, 35, 0) });
+        AddChild(new DirectionalLight3D { LightEnergy = .3f, LightColor = new Color(.5f, .65f, 1), RotationDegrees = new Vector3(20, 200, 0) });
+    }
+
+    private void Build(Snapshot v)
+    {
+        _game = v.Game; int n = v.Systems.Length; float far = v.Systems.Max(s => Mathf.Sqrt((float)s.X * s.X + (float)s.Y * s.Y)); Unit = 177 / Mathf.Sqrt(n);
+        _at = [.. v.Systems.Select((s, i) => new Vector3(s.X * Radius / far, (Looks.Roll(v.Seed, i, 9) - .5f) * Unit * .35f, s.Y * Radius / far))];
+        _stars.Multimesh.InstanceCount = n; _stars.Multimesh.VisibleInstanceCount = n; _fleets.Clear(); _sparks.Clear(); _owners = 0; _change = 1; _areaNow = null; _painting = null;
+        ((ShaderMaterial)_haze.MaterialOverride).SetShaderParameter("seed", Looks.Roll(v.Seed, 1) * 20);
+    }
+
+    public void Show(Snapshot v)
+    {
+        if (ReferenceEquals(v, _view)) return; bool other = v.Game != _game; if (other) Build(v); _view = v;
+        var m = _stars.Multimesh; var me = v.Me;
+        for (int i = 0; i < _at.Length; i++)
+        {
+            var s = v.Systems[i]; bool known = me is not { Alive: true } || me.Surveyed[i] || s.Owner >= 0; float size = Unit * (.62f + .16f * Looks.StarSize(v.Seed, i) + Mathf.Min(.16f, s.Population / 260_000f)) * (known ? 1 : .72f);
+            m.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * size), _at[i])); m.SetInstanceColor(i, Looks.StarTint(v.Seed, i)); m.SetInstanceCustomData(i, new Color(Looks.Roll(v.Seed, i, 3), known ? 1 : 0, 0, 0));
+        }
+        var h = new HashCode(); h.Add(v.Game); foreach (var s in v.Systems) h.Add(s.Owner); int key = h.ToHashCode(); if (key != _owners) { _owners = key; Lanes(v); _again = true; }
+
+        foreach (var f in _fleets.Values) f.Seen = false;
+        foreach (var g in v.Fleets.GroupBy(f => (f.Owner, f.From, f.To, f.DaysLeft)))
+        {
+            var first = g.First(); if (!_fleets.TryGetValue(first.Id, out var k)) _fleets[first.Id] = k = new Mark();
+            k.Seen = true; k.Owner = first.Owner; k.Size = g.Sum(f => f.Size); k.Fleets = [.. g.Select(f => f.Id)]; k.Count = Mathf.Clamp(1 + k.Size / 30, 1, 5); int best = 0; for (int t = 1; t < 3; t++) if (g.Sum(f => f.Ships[t] * (t + 1)) > g.Sum(f => f.Ships[best] * (best + 1))) best = t; k.Type = best;
+        }
+        foreach (int id in _fleets.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) _fleets.Remove(id);
+
+        _battles.Clear(); foreach (var g in v.Fleets.Where(f => f.From == f.To).GroupBy(f => f.From)) { var who = g.Select(f => f.Owner).Distinct().ToArray(); if (who.Length > 1 && who.Any(a => v.Empires[a].Enemies.Intersect(who).Any())) _battles.Add((g.Key, who[0], who[1])); }
+    }
+
+    private void Lanes(Snapshot v)
+    {
+        var mesh = new ArrayMesh(); var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (var (a, b) in v.Lanes)
+        {
+            Vector3 p = _at[a], q = _at[b], way = (q - p).Normalized(), side = way.Cross(Vector3.Up).Normalized(); p += way * Unit * .11f; q -= way * Unit * .11f; float l = (q - p).Length();
+            bool same = v.Systems[a].Owner >= 0 && v.Systems[a].Owner == v.Systems[b].Owner; var c = same ? new Color(Looks.Of(v.Systems[a].Owner), 1) : new Color(.45f, .55f, .8f, 0); side *= Unit * (same ? .035f : .022f);
+            foreach (var (at, uv) in new[] { (p - side, new Vector2(0, 0)), (p + side, new Vector2(1, 0)), (q + side, new Vector2(1, l)), (p - side, new Vector2(0, 0)), (q + side, new Vector2(1, l)), (q - side, new Vector2(0, l)) }) { st.SetColor(c); st.SetUV(uv); st.AddVertex(at); }
+        }
+        st.Commit(mesh); _lanes.Mesh = mesh;
+    }
+
+    /// <summary>For every point, whose space it is and how far the nearest border is.</summary>
+    private static byte[] PaintArea(Vector3[] at, int[] owner, float reach)
+    {
+        const int n = MapSize; var near = new float[n * n]; var other = new float[n * n]; var who = new int[n * n]; Array.Fill(near, 1e9f); Array.Fill(other, 1e9f); Array.Fill(who, -2); float cell = Half * 2 / n;
+        for (int i = 0; i < at.Length; i++)
+        {
+            int cx = (int)((at[i].X + Half) / cell), cy = (int)((at[i].Z + Half) / cell), r = (int)(reach * 1.6f / cell) + 1;
+            for (int y = Math.Max(0, cy - r); y < Math.Min(n, cy + r); y++) for (int x = Math.Max(0, cx - r); x < Math.Min(n, cx + r); x++)
+            {
+                float px = (x + .5f) * cell - Half, py = (y + .5f) * cell - Half, dx = px + 1.7f * MathF.Sin(py * .19f + px * .05f) + .8f * MathF.Sin(py * .47f) - at[i].X, dy = py + 1.7f * MathF.Sin(px * .21f - py * .04f) + .8f * MathF.Sin(px * .43f) - at[i].Z, d = MathF.Sqrt(dx * dx + dy * dy); int k = y * n + x, o = owner[i];
+                if (o == who[k]) near[k] = Math.Min(near[k], d); else if (d < near[k]) { other[k] = near[k]; near[k] = d; who[k] = o; } else other[k] = Math.Min(other[k], d);
+            }
+        }
+        var data = new byte[n * n * 4];
+        for (int k = 0; k < n * n; k++)
+        {
+            if (who[k] < 0) continue; float f = Math.Min(reach - near[k], (other[k] - near[k]) / 2) / reach; if (f <= 0) continue; var c = Looks.Of(who[k]);
+            data[k * 4] = (byte)c.R8; data[k * 4 + 1] = (byte)c.G8; data[k * 4 + 2] = (byte)c.B8; data[k * 4 + 3] = (byte)Math.Min(255, f * 255);
+        }
+        return data;
+    }
+
+    private void Area(float delta)
+    {
+        if (_change < 1) { _change = Mathf.Min(1, _change + delta * 2.5f); _areaPaint.SetShaderParameter("change", _change); }
+        if (_painting is { IsCompleted: true } done && _change >= 1)
+        {
+            var next = ImageTexture.CreateFromImage(Image.CreateFromData(MapSize, MapSize, false, Image.Format.Rgba8, done.Result)); _painting = null;
+            _areaPaint.SetShaderParameter("before", _areaNow ?? next); _areaPaint.SetShaderParameter("area", next); _change = _areaNow is null ? 1 : 0; _areaPaint.SetShaderParameter("change", _change); _areaNow = next;
+        }
+        if (_again && _painting is null) { _again = false; var at = _at; var own = _view!.Systems.Select(s => s.Owner).ToArray(); float reach = Unit * 1.06f; _painting = Task.Run(() => PaintArea(at, own, reach)); }
+    }
+
+    /// <summary>Moves everything that moves. <paramref name="snap"/> puts it in its place at once.</summary>
+    public void Animate(float delta, int selected, int hover, IReadOnlySet<int> chosen, bool snap)
+    {
+        if (_view is not { } v) return; _time += delta; Area(delta);
+        foreach (var (id, k) in _fleets)
+        {
+            var f = v.Fleets.First(x => x.Id == id); Goal(f, k); float s = snap || k.Fresh ? 1 : 1 - Mathf.Exp(-7 * delta); k.Fresh = false;
+            k.At = k.At.Lerp(k.Goal, s); k.Way = k.Way.Slerp(k.GoalWay, snap ? 1 : 1 - Mathf.Exp(-5 * delta)).Normalized();
+        }
+        foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
+        foreach (var k in _fleets.Values)
+        {
+            if (!_ships.TryGetValue((k.Type, k.Owner), out var m)) _ships[(k.Type, k.Owner)] = m = this.Many(Art.FarMesh(Art.Ships[k.Type], k.Owner), null, 512, custom: false);
+            var basis = Basis.LookingAt(k.Way, Vector3.Up).Scaled(Vector3.One * Unit * .062f);
+            for (int i = 0; i < k.Count && m.Multimesh.VisibleInstanceCount < 512; i++)
+            {
+                var wing = new Vector3((i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * 3.4f, (i % 3 - 1) * .4f * Mathf.Sin((float)_time + i), (i + 1) / 2 * 3.2f); int at = m.Multimesh.VisibleInstanceCount++;
+                m.Multimesh.SetInstanceTransform(at, new Transform3D(basis, k.At + basis * wing));
+            }
+        }
+
+        var marks = _marks.Multimesh; int n = 0;
+        void Ring(Vector3 at, float size, Color c, int kind, float progress = 0) { if (n >= marks.InstanceCount) return; marks.SetInstanceTransform(n, new Transform3D(Basis.FromScale(Vector3.One * size * Unit), at)); marks.SetInstanceColor(n, c); marks.SetInstanceCustomData(n++, new Color(kind, progress, 0, 0)); }
+        foreach (var e in v.Empires) if (e.Alive) Ring(_at[e.Capital], .55f, Looks.Of(e.Id), 0);
+        if (selected >= 0) Ring(_at[selected], .52f, new Color(.9f, .95f, 1), 1); if (hover >= 0 && hover != selected) Ring(_at[hover], .46f, new Color(.7f, .8f, 1), 2);
+        if (v.Me is { Alive: true } me) foreach (var p in me.Projects)
+        {
+            float all = p.Kind switch { ProjectKind.Survey => 60, ProjectKind.Claim => 150, _ => 300 }; Ring(_at[p.Kind == ProjectKind.Colonize ? v.Planets[p.Target].System : p.Target], .42f, p.Kind == ProjectKind.Survey ? new Color(.4f, .95f, 1) : new Color(1, 1, 1), 3, Mathf.Clamp(1 - p.DaysLeft / all, .02f, 1));
+        }
+        for (int i = 0; i < v.Systems.Length; i++) if (v.Systems[i] is { SiegePercent: > 0, SiegeBy: >= 0 } s) Ring(_at[i], .48f, Looks.Of(s.SiegeBy), 4, Mathf.Min(1, s.SiegePercent / 100f));
+        foreach (var k in _fleets.Values) if (k.Fleets.Any(chosen.Contains)) Ring(k.At, .26f, new Color(1, 1, 1), 1);
+        marks.VisibleInstanceCount = n;
+
+        if (_battles.Count > 0 && GD.Randf() < delta * 10) { var b = _battles[(int)(GD.Randi() % (uint)_battles.Count)]; _sparks.Add((_at[b.System] + new Vector3(GD.Randf() - .5f, GD.Randf() * .3f, GD.Randf() - .5f) * Unit * .9f, (float)_time, Unit * (.05f + .12f * GD.Randf()), GD.Randf())); }
+        _sparks.RemoveAll(x => _time - x.Born > .8 || x.Born > _time); var fl = _flashes.Multimesh; int c = Math.Min(64, _sparks.Count);
+        for (int i = 0; i < c; i++) { var x = _sparks[i]; fl.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * x.Size), x.At)); fl.SetInstanceColor(i, new Color(1, 1, 1)); fl.SetInstanceCustomData(i, new Color((float)(_time - x.Born) / .8f, x.Seed, 0, 0)); }
+        fl.VisibleInstanceCount = c;
+    }
+
+    private void Goal(FleetView f, Mark k)
+    {
+        if (f.From != f.To && f.Days > 0)
+        {
+            Vector3 a = _at[f.From], b = _at[f.To]; k.Goal = a.Lerp(b, 1 - (float)f.DaysLeft / f.Days) + Vector3.Up * Unit * .07f; k.GoalWay = (b - a).Normalized(); return;
+        }
+        float turn = f.Owner * 2.1f + (float)_time * .12f; var out_ = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)); k.Goal = _at[f.From] + out_ * Unit * .33f + Vector3.Up * Unit * .05f; k.GoalWay = new Vector3(-out_.Z, 0, out_.X);
+    }
+
+    public Vector3 At(FleetView f) { foreach (var k in _fleets.Values) if (k.Fleets.Contains(f.Id)) return k.At; return _at[f.From]; }
+    public IEnumerable<(Vector3 At, int Owner, int Size, int[] Fleets)> Fleets => _fleets.Values.Select(k => (k.At, k.Owner, k.Size, k.Fleets));
+}

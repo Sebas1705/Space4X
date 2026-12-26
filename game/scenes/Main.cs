@@ -18,7 +18,7 @@ public partial class Main : Control
 
     private SimHost _host = null!;
     private Snapshot? _shown;
-    private GalaxyMap _map = null!;
+    private SpaceView _map = null!;
     private readonly Label[] _stock = new Label[4];
     private Label _date = null!, _status = null!, _alertText = null!;
     private ButtonRow _speeds = null!, _tabs = null!, _warnings = null!, _menuButton = null!;
@@ -33,12 +33,12 @@ public partial class Main : Control
 
     public override void _Ready()
     {
-        bool check = OS.GetCmdlineUserArgs().Contains("--check");
-        _folder = check ? System.IO.Directory.CreateTempSubdirectory("space4x-check").FullName : ProjectSettings.GlobalizePath("user://");
+        bool check = OS.GetCmdlineUserArgs().Contains("--check"), tour = OS.GetCmdlineUserArgs().Contains("--tour");
+        _folder = check || tour ? System.IO.Directory.CreateTempSubdirectory("space4x-check").FullName : ProjectSettings.GlobalizePath("user://");
         Texts.Language = OS.GetLocaleLanguage() == "es" ? "es" : "en";
         _host = new SimHost(new Setup(1), autosave: AutosavePath);
         Build(); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
-        if (check) _ = Check();
+        if (check) _ = Check(); else if (tour) _ = Tour();
     }
 
     public override void _ExitTree() => _host.Dispose();
@@ -55,7 +55,7 @@ public partial class Main : Control
         bar.AddChild(_menuButton = new ButtonRow { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(80, 0) });
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 0); root.AddChild(body);
-        body.AddChild(_map = new GalaxyMap { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill });
+        body.AddChild(_map = new SpaceView(_host.Content) { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill });
         _warnings = new ButtonRow { Position = new Vector2(10, 10), MouseFilter = MouseFilterEnum.Ignore }; _map.AddChild(_warnings); _map.Resized += () => _warnings.Size = new Vector2(_map.Size.X - 20, 0);
         // Messages lie over the map, so that nothing moves under the mouse when one appears.
         _status = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center, GrowVertical = GrowDirection.Begin, MouseFilter = MouseFilterEnum.Ignore };
@@ -182,7 +182,7 @@ public partial class Main : Control
         if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _alert.Visible = false; _askWar = -1; _treeKey = ""; }
         if (_map.Chosen.Count > 0) _map.Chosen.IntersectWith(now.Fleets.Where(f => f.Owner == now.Human).Select(f => f.Id));
         if (!_alert.Visible && !_shade.Visible && _host.Alerts.TryDequeue(out var alert)) ShowAlert(alert);
-        _map.Refresh();
+        _map.Speed = _host.Speed;
         // Nobody can read numbers that change sixty times a second. While paused, an order shows its effect at once.
         if (other || (news && (_sinceText > 0.2 || _host.Speed == 0))) WriteTexts(); else WriteSpeeds();
     }
