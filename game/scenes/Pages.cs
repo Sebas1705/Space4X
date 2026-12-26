@@ -145,7 +145,7 @@ public partial class Main
     private string ShipTip(int i)
     {
         var x = C.Ships[i];
-        return T("cost", _shown!.Terms!.Ships[i] / 1000, x.Days) + "\n" + T("ship.tip", x.Attack, x.Hull, x.Size, x.Speed, C.Prey[i] < 0 ? "–" : T("ship." + C.Ships[C.Prey[i]].Id));
+        return T("cost", _shown!.Terms!.Ships[i] / 1000, x.Days) + "\n" + T("ship.tip", x.Attack, x.Hull, x.Size, x.Speed, C.Prey[i] < 0 ? "–" : T("ship." + C.Ships[C.Prey[i]].Id), x.Siege) + (x.Cover > 0 ? "\n" + T("ship.cover", x.Cover / x.Size, C.Rules.CoverPercent) : "");
     }
 
     // ---- colonies ------------------------------------------------------------------------------------------------------------
@@ -209,13 +209,16 @@ public partial class Main
     /// <summary>A few ships that stand for all of them, in the right proportion.</summary>
     private int[] Few(int[] mix, int size) { int ships = Math.Clamp(size / 8 + 2, 3, 12); double all = mix.Select((m, i) => m / (double)C.Ships[i].Size).Sum(); return [.. mix.Select((m, i) => (int)Math.Round(ships * m / (double)C.Ships[i].Size / Math.Max(.01, all)))]; }
 
+    /// <summary>How much of a fleet its aegis shelter; the light is that of their skin.</summary>
+    private void Shelter(Page p, int size, int[] ships) { int part = C.Sheltered(size, ships); p.Bar(T("shelter"), part == 0 ? T("shelter.none") : T("shelter.part", part / 10), part / 1000.0, Calm); }
+
     private void BannerCard(Page p, Snapshot v, EmpireView me, BannerView b)
     {
         int[] plan = Few(b.Mix, b.Size); double part = Math.Min(1, b.With / (double)b.Size); int full = plan.Sum(), here = b.With == 0 ? 0 : Math.Max(1, (int)Math.Round(full * part)), sum = Math.Max(1, b.Have.Sum()); var have = b.Have.Select(n => (int)Math.Round(here * n / (double)sum)).ToArray();
         var want = plan; plan = [.. have]; while (plan.Sum() < full) { int t = Enumerable.Range(0, plan.Length).MaxBy(i => want[i] - plan[i]); plan[t]++; } // lights only for what is really missing
         p.Line(); p.Wing(have, plan, v.Human, 118); p.Text(BannerTexts.Name(b.Id), Looks.Of(v.Human).Lightened(.3f), 18); p.Text(BannerTexts.Doing(v, b), Colors.White);
         string more = (b.Coming > 0 ? " · " + T("banner.coming", b.Coming) : "") + (b.Building > 0 ? " · " + T("banner.building", b.Building) : ""); p.Bar(T("banner.strength"), T("m.of", b.With, b.Size) + more, part, part < .3 ? Bad : part < .8 ? Warm : Good);
-        var f = v.Fleets.FirstOrDefault(x => x.Id == b.Fleet); if (f is not null) p.Bar(T("m.supply"), T("m.days", f.Supply), f.Supply / 120.0, f.Supply < 30 ? Bad : f.Supply < 60 ? Warm : Calm);
+        var f = v.Fleets.FirstOrDefault(x => x.Id == b.Fleet); if (f is not null) p.Bar(T("m.supply"), T("m.days", f.Supply), f.Supply / 120.0, f.Supply < 30 ? Bad : f.Supply < 60 ? Warm : Calm); if (f is not null) Shelter(p, f.Size, f.Ships);
         if (b.Muster is Muster.Ore or Muster.Power or Muster.Yards) p.Text(b.Muster == Muster.Ore && me.Enemies.Length == 0 ? T("muster.Ore.peace", Amount(C.Rules.MusterReserve)) : T("muster." + b.Muster), Warm);
         p.Buttons([.. Enum.GetValues<Stance>().Select(s => new Act(T("stance." + s), () => Order(CommandKind.OrderBanner, b.Id, (int)s, b.Base), On: b.Stance == s, Tip: T("stance." + s + ".tip")))]);
         var acts = new List<Act>(); if (f is not null) { acts.Add(new(T("banner.see"), () => See(f.From), Icon: "enter")); acts.Add(new(T("select"), () => { if (!_map.Chosen.Remove(f.Id)) _map.Chosen.Add(f.Id); WriteTexts(); }, On: _map.Chosen.Contains(f.Id), Tip: T("banner.byhand"))); }
@@ -246,7 +249,7 @@ public partial class Main
         }
         p.Line(); if (C.Species[me.Species].Trait == Trait.Shipborn) { RuleNow(p, v, me); p.Line(); } int feed = v.Terms!.Supply;
         p.Text(T("loose"), Colors.White, 18); p.Note(T("order.ships"));
-        p.Ships(v.Human, [.. C.Ships.Select((x, i) => (x.Id, T("ship." + x.Id), new[] { 1, 5, 20 }.Select(n => new Act($"+{n}", () => _host.OrderShips(i, n), me.Stock[1] >= v.Terms!.Ships[i], Tip: ShipTip(i))).ToArray()))]);
+        p.Ships(v.Human, [.. C.Ships.Select((x, i) => (x.Id, T("ship." + x.Id), T("ship." + x.Id + ".role"), new[] { 1, 5, 20 }.Select(n => new Act($"+{n}", () => _host.OrderShips(i, n), me.Stock[1] >= v.Terms!.Ships[i], Tip: ShipTip(i))).ToArray()))]);
         p.Note(T("width", C.Rules.CommandWidth, feed, feed * 4));
         var mine = v.Fleets.Where(f => f.Owner == v.Human && f.Banner == 0).OrderByDescending(f => f.Size).ThenBy(f => f.Id).ToArray(); if (mine.Length == 0) { p.Note(T(v.Fleets.Any(f => f.Owner == v.Human) ? "loose.none" : "nofleets")); return; }
         string? tip = locked ? T("locked") : null; p.Note(locked ? tip! : T("fleethint"));
@@ -255,7 +258,7 @@ public partial class Main
         foreach (var f in mine.Take(40)) // the rest are smaller; joining them is the answer
         {
             p.Line(); p.Text(f.Path.Length == 0 ? T("fleet.at", SystemName(v.Seed, f.From)) : T("fleet.to", SystemName(v.Seed, f.Path[^1])), Colors.White); int size = Math.Clamp((f.Size + 9) / 10 * 10, 20, World.MaxBanner);
-            p.Note(T("fleet.line", f.Size, f.Ships[0], f.Ships[1], f.Ships[2])); p.Bar(T("m.supply"), T("m.days", f.Supply), f.Supply / 120.0, f.Supply < 30 ? Bad : f.Supply < 60 ? Warm : Calm);
+            p.Note(T("fleet.line", f.Size, f.Ships[0], f.Ships[1], f.Ships[2])); p.Bar(T("m.supply"), T("m.days", f.Supply), f.Supply / 120.0, f.Supply < 30 ? Bad : f.Supply < 60 ? Warm : Calm); Shelter(p, f.Size, f.Ships);
             p.Buttons(ChooseFleet(f), new(T("banner.give"), () => Order(CommandKind.RaiseBanner, f.Id, _template, size), me.Banners.Length < World.MaxBanners, Tip: T("banner.give.tip", size)), new(T("tab.System"), () => { Choose(f.From); _map.Centre(f.From); }), new(T("split"), () => Order(CommandKind.Split, f.Id, 50), !locked && f.Path.Length == 0 && f.Ships.Any(n => n > 1), Tip: tip));
         }
     }

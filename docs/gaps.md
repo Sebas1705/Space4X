@@ -14,11 +14,11 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 7 | Regions that ask, bargain and leave (our own idea) | Far regions ask for something, take promises, warn and become states of their own | One inner crisis in every long game | Done in 0.8.0: a crisis in 95 to 100 % of the games, the first around year 45, and a secession in 56 % of 280. To refuse everything costs 16 % of the output; to grant everything costs nothing measurable, so generosity is still too cheap. No person has played it yet |
 | 8 | Your own empire | 4 species, each with a rule, a living body and a port of its own | Each species has a rule of its own and wins 15 to 35 % | Done in 0.9.0: each wins 21 to 26 % of 200 games that start from the same places. There is no way to design an own species or government |
 | 9 | Fewer clicks in war | Banners: fleets with a template, a size and a standing order | Fleet templates; fewer than 10 a year | Done in 0.10.0: 0.8 orders in a year of war against 58 by hand, and as many wars won (48 % of 253). Measured between bots |
-| 10 | Useful aegis ships | Aegis only: leads 1 % | No single type leads more than 30 % or less than 20 % | **Next** |
-| 11 | Sound and music | None | Every order and event can be heard | Open |
+| 10 | Useful aegis ships | Each ship has a job: needles arrive first, arcs hit hardest, aegis shelter and besiege | No single type leads more than 30 % or less than 20 % | Done in 0.11.0: needles only lead 21 %, arcs 27 %, aegis 22 % and a mix 28 % of 480 games. Measured between bots |
+| 11 | Sound and music | None | Every order and event can be heard | **Next** |
 | 12 | Tutorial | One help page | A new player ends a game without help | Open |
 | 13 | A late crisis | The leader of year 100 wins 86 % | The leader of year 50 wins less than half | Open |
 
 Not planned: ship designer, espionage, tactical combat, multiplayer.
 
-The figures of the column "Today" were measured on 0.2.0, except rows 1 to 9.
+The figures of the column "Today" were measured on 0.2.0, except rows 1 to 10.

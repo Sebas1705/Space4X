@@ -6,9 +6,9 @@
     { "id": "institute", "output": "insight", "perWorker": 1500, "jobs": 2000, "cost": 140000, "days": 240, "upkeep": 1500 }
   ],
   "ships": [
-    { "id": "needle", "attack": 5, "hull": 40, "cost": 40000, "days": 40, "upkeep": 400, "size": 1, "speed": 6, "strongAgainst": "arc" },
-    { "id": "arc", "attack": 12, "hull": 70, "cost": 80000, "days": 60, "upkeep": 800, "size": 2, "speed": 5, "strongAgainst": "aegis" },
-    { "id": "aegis", "attack": 11, "hull": 130, "cost": 120000, "days": 90, "upkeep": 1200, "size": 3, "speed": 4, "strongAgainst": "needle" }
+    { "id": "needle", "attack": 5, "hull": 41, "cost": 40000, "days": 40, "upkeep": 400, "size": 1, "speed": 8, "strongAgainst": "arc", "siege": 5 },
+    { "id": "arc", "attack": 12, "hull": 70, "cost": 80000, "days": 60, "upkeep": 800, "size": 2, "speed": 5, "strongAgainst": "aegis", "siege": 10 },
+    { "id": "aegis", "attack": 11, "hull": 130, "cost": 120000, "days": 90, "upkeep": 1200, "size": 3, "speed": 4, "strongAgainst": "needle", "siege": 18, "cover": 9 }
   ],
   "species": [
     { "id": "sedari", "growth": 98, "food": 100, "ore": 100, "power": 100, "insight": 105, "trait": "oneMind", "amount": 20 },
@@ -87,7 +87,7 @@
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
     "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
     "systemUpkeep": 800, "colonyBaseOre": 3000, "storageBase": 1000000, "storagePerColony": 150000, "foodPerPop": 1000, "growthPerMille": 6, "minHabitability": 40, "techCostPerColonyPercent": 6,
-    "commandWidth": 40, "firePercent": 25, "systemSupply": 40, "supplyDays": 120, "siegeBase": 30000, "truceDays": 3600, "maxWarDays": 1800, "defenderPercent": 125, "hungerPerMille": 3,
+    "commandWidth": 40, "firePercent": 25, "coverPercent": 25, "systemSupply": 40, "supplyDays": 120, "siegeBase": 30000, "truceDays": 3600, "maxWarDays": 1800, "defenderPercent": 125, "hungerPerMille": 3,
     "dominationPercent": 60,
     "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13,
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,

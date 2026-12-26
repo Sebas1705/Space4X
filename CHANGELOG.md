@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 - 2026-12-26
+
+- Each ship has a job now: needles get there first, arcs hit hardest, and aegis shelter the fleet and break sieges.
+- An aegis covers three times its size, and covered ships take 25 % less damage. A third of a fleet is enough to cover it all.
+- In danger the aegis open a skin of light that stops shots and ripples where it is hit.
+- Needles fly loops through a battle, and besieging aegis throw charges at the world.
+- The page of fleets tells the job of each ship and how much of each fleet is sheltered.
+- Saves of earlier versions cannot be opened.
+
 ## 0.10.0 - 2026-12-26
 
 - Raise a banner: choose one of four templates and a size, and your yards build the fleet, replace its losses and send every new ship to it.

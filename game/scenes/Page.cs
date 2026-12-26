@@ -62,7 +62,7 @@ public partial class Page : VBoxContainer
     public void Wing(int[] have, int[] plan, int empire, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Fly(have, plan, empire); }
     /// <summary>Formations to choose from.</summary>
     public void Wings(int empire, (int[] Plan, string Name)[] all, int chosen, Action<int> choose) => Next<WingRow>().Set(empire, all, chosen, choose);
-    public void Ships(int empire, params (string Model, string Name, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
+    public void Ships(int empire, params (string Model, string Name, string Role, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
 }
 
 /// <summary>Ships side by side, each with its name and buttons.</summary>
@@ -70,10 +70,10 @@ public partial class ShipRow : HBoxContainer
 {
     public ShipRow() { SizeFlagsHorizontal = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 6); }
 
-    public void Set(int empire, (string Model, string Name, Act[] Acts)[] ships)
+    public void Set(int empire, (string Model, string Name, string Role, Act[] Acts)[] ships)
     {
-        while (GetChildCount() < ships.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; c.AddChild(new Showcase()); c.AddChild(new Label { HorizontalAlignment = HorizontalAlignment.Center }); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center }); AddChild(c); }
-        for (int i = 0; i < ships.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(ships[i].Model, empire); c.GetChild<Label>(1).Text = ships[i].Name; c.GetChild<ButtonRow>(2).Set(ships[i].Acts); }
+        while (GetChildCount() < ships.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; c.AddChild(new Showcase()); c.AddChild(new Label { HorizontalAlignment = HorizontalAlignment.Center }); var l = new Label { HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsVertical = SizeFlags.ExpandFill }; l.AddThemeFontSizeOverride("font_size", 13); l.AddThemeColorOverride("font_color", new Color("a7b2ca")); c.AddChild(l); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center }); AddChild(c); }
+        for (int i = 0; i < ships.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(ships[i].Model, empire); c.GetChild<Label>(1).Text = ships[i].Name; c.GetChild<Label>(2).Text = ships[i].Role; c.GetChild<ButtonRow>(3).Set(ships[i].Acts); }
     }
 }
 

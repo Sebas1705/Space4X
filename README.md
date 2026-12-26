@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.10.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
+**State: 0.11.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
 
 ## Run it
 
@@ -50,6 +50,7 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 | `schools` | Are both schools of every pair chosen in at least 15 % of the cases? |
 | `regions` | Do at least 90 % of long games have an inner crisis? It also compares who listens and who does not |
 | `banners` | Are banners as good in a war as orders by hand, with fewer than 10 orders a year? |
+| `ships` | Is every type of ship worth building, and who beats whom? |
 | `species` | Does each species win 15 to 35 % of the games when all start from the same places? Does its rule show? |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 

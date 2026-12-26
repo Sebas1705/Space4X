@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "banners,species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
+            string only = Arg("--only", "roles,banners,species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
             foreach (var (name, part) in parts) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
@@ -181,6 +181,30 @@ public partial class Main
     }
 
     /// <summary>A region from its first question to its own flag.</summary>
+    /// <summary>Changes the game that is being played, through a save: to set a scene that would take years to happen.</summary>
+    private async Task Stage(Action<World> change)
+    {
+        const int Header = 24; string file = System.IO.Path.Combine(_folder, "stage.sav"); System.IO.File.Delete(file); _host.Speed = 0; _host.Save(file); await Until(() => System.IO.File.Exists(file), "a scene is saved"); byte[] all = await System.IO.File.ReadAllBytesAsync(file);
+        World w; using (var from = new System.IO.MemoryStream(all, Header, all.Length - Header)) w = SaveGame.Read(from, C); change(w); using (var to = System.IO.File.Create(file)) { to.Write(all, 0, Header); SaveGame.Write(to, w); }
+        int fleets = w.Fleets.Count; _host.Load(file); await Until(() => Now.Day == w.Day && Now.Fleets.Length == fleets, "and set"); await Frames(6);
+    }
+
+    private static void Enemies(World w, int other) { foreach (var (a, b) in new[] { (0, other), (other, 0) }) { var e = w.Empires[a]; e.AtWar[b] = true; e.Since[b] = w.Day; e.Lost[b] = 0; e.Stake[b] = w.Holds(a); } }
+    private static Fleet Put(World w, int owner, int system, params int[] ships) { var f = new Fleet { Id = w.NextFleet++, Owner = owner, System = system, Supply = w.Content.Rules.SupplyDays, Ships = ships, Damage = new long[ships.Length] }; w.Fleets.Add(f); return f; }
+
+    /// <summary>Each ship has a job, and it is told and seen.</summary>
+    private async Task Roles()
+    {
+        bool Reads(string text) => All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == text); SystemStage Stand() => All<SystemStage>(_map).First();
+        _host.AutoPause = false; StartGame(new Setup(15), true); await Until(() => Now.Human == 0 && Now.Day < 60, "a game"); _host.Delegate(Duties.Fleets, false); await Until(() => (Now.Duties & Duties.Fleets) == 0, "fleets are ours"); SetTab(Tab.Fleets); int home = Now.Me!.Capital;
+        foreach (string language in new[] { "en", "es" }) { Texts.Language = language; WriteTexts(); await Frames(3); Expect(C.Ships.All(s => Reads(Texts.Get("ship." + s.Id + ".role"))), $"the job of each ship is told in {language}"); Expect(ShipTip(2).Contains(Texts.Get("ship.cover", 3, C.Rules.CoverPercent)) && !ShipTip(0).Contains(Texts.Get("ship.cover", 3, C.Rules.CoverPercent)), "and only the aegis shelters"); }
+        await Stage(w => { w.Fleets.Clear(); Put(w, 0, home, 12, 7, 5); Put(w, 0, home, 9, 0, 1); Put(w, 0, home, 4, 0, 0); }); WriteTexts(); await Frames(4); Expect(Reads(Texts.Get("shelter.part", 100)) && Reads(Texts.Get("shelter.part", 75)) && Reads(Texts.Get("shelter.none")), "a fleet tells how much of it is sheltered");
+        await Visit(home); Expect(Stand().Sheltering == 0, "in peace the shelters are closed");
+        await Stage(w => { w.Fleets.Clear(); Enemies(w, 1); Put(w, 0, home, 24, 14, 10); Put(w, 1, home, 24, 14, 0); }); await Visit(home); _host.Speed = 1; await Until(() => Stand().Sheltering == 3, "in a battle three of them open", 10); await Picture("battle"); _host.Speed = 0;
+        await Stage(w => { w.Fleets.Clear(); Enemies(w, 1); Put(w, 1, home, 8, 4, 6); w.Systems[home].SiegeBy = 1; }); await Visit(home); _host.Speed = 1; await Until(() => Stand().Falling > 0, "besieging aegis throw at the world", 15); await Until(() => Now.Systems[home].SiegePercent > 0 || Now.Systems[home].Owner != 0, "and the siege goes on", 15); await Picture("siege"); _host.Speed = 0;
+        await Stage(w => { w.Fleets.Clear(); }); await Visit(home); Expect(Stand().Sheltering == 0, "nothing is left behind"); _map.Leave();
+    }
+
     /// <summary>A navy led by banners: raised, adjusted, sent and retired with the mouse, and seen on the map.</summary>
     private async Task Standing()
     {

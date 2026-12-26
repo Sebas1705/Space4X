@@ -84,6 +84,8 @@ public sealed partial class World
         f.Damage[ship] = f.Ships[ship] == 0 ? 0 : total % hull; return lost;
     }
 
+    private static int[] Row(int[,] of, int row) { var r = new int[of.GetLength(1)]; for (int i = 0; i < r.Length; i++) r[i] = of[row, i]; return r; }
+
     private void RemoveEmptyFleets() => Fleets.RemoveAll(f => f.Empty);
 
     // Damage and hull are both kept in hundredths, so the percentages of technology never round away.
@@ -127,6 +129,7 @@ public sealed partial class World
                         damage[d, t] += fire * (ships[d, t] * HullOf(d, t)) / hull * (Content.Prey[s] == t ? 150 : 100) / 100 * R.FirePercent / 100;
                 }
             }
+            for (int d = 0; d < n; d++) if (size[d] > 0 && Content.Sheltered(size[d], Row(ships, d)) is > 0 and var cover) for (int t = 0; t < types; t++) damage[d, t] = damage[d, t] * (1000 - cover * R.CoverPercent / 100) / 1000;
             long wrecks = 0;
             for (int d = 0; d < n; d++) for (int t = 0; t < types; t++)
             {
@@ -169,7 +172,7 @@ public sealed partial class World
             if (by < 0 || defended) { if (s.Siege > 0) { s.Siege = Math.Max(0, s.Siege - 50); if (s.Siege == 0) s.SiegeBy = -1; } continue; }
             if (s.SiegeBy != by) { s.SiegeBy = by; s.Siege = 0; }
             long fire = 0; int size = 0;
-            foreach (var f in Fleets) if (!f.Moving && f.System == i && f.Owner == by) { size += FleetSize(f); for (int t = 0; t < f.Ships.Length; t++) fire += f.Ships[t] * Content.Ships[t].Attack; }
+            foreach (var f in Fleets) if (!f.Moving && f.System == i && f.Owner == by) { size += FleetSize(f); for (int t = 0; t < f.Ships.Length; t++) fire += f.Ships[t] * Content.Ships[t].Siege; }
             s.Siege += Math.Max(1, fire * Math.Min(size, R.CommandWidth) / size);
             if (s.Siege >= SiegeNeeded(i)) Take(i, by);
         }

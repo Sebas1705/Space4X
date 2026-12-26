@@ -23,6 +23,7 @@ public static class Program
             case "delegation": return Delegation();
             case "fleets": return FleetTest();
             case "banners": return BannerTest();
+            case "ships": return ShipTest();
             case "finds": return Finds();
             case "peace": return Peace();
             case "research": return Research();
@@ -30,7 +31,7 @@ public static class Program
             case "regions": return Regions();
             case "species": return Species();
             case "bench": return Bench();
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, finds, peace, research, schools, regions, species, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, ships, finds, peace, research, schools, regions, species, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
         }
 
         int Run()
@@ -132,6 +133,39 @@ public static class Program
             Console.WriteLine($"one war of five years: banners won {banners}, orders by hand won {hand}, even {even}: banners win {share} % of the decided wars");
             Console.WriteLine($"orders to ships in a year of war: {per:0.0} with banners, {by:0.0} by hand; in a year of peace {calm[0] / 40.0 / n:0.0} and {calm[1] / 40.0 / n:0.0}");
             Console.WriteLine($"navy when the war begins: {value * 100 / Math.Max(1, other)} % of the other one"); return share is >= 40 and <= 65 && per < 10 ? 0 : 1;
+        }
+
+        // Four empires that differ only in the ships they build: one type each, and one that answers its enemies with all of them.
+        // First, equal prices meet in open space, to see who beats whom.
+        int ShipTest()
+        {
+            int kinds = content.Ships.Length; string Name(int k) => k < kinds ? content.Ships[k].Id : "all";
+            int[] Navy(int kind, int size) => Enumerable.Range(0, kinds).Select(t => (kind == t ? size : kind == kinds ? size / kinds : 0) / content.Ships[t].Size).ToArray();
+            foreach (int size in new[] { 36, 120 }) for (int a = 0; a <= kinds; a++) for (int b = a + 1; b <= kinds; b++)
+            {
+                int won = 0, left = 0, days = 0; const int Duels = 40;
+                for (int d = 0; d < Duels; d++)
+                {
+                    var w = new World(content, new Setup((ulong)(seed + d), 40, 2)); int place = w.Systems.FindIndex(s => s.Owner < 0 && s.Lanes.All(l => w.Systems[l].Owner < 0)), first = d % 2;
+                    foreach (var (owner, kind) in new[] { (first, a), (1 - first, b) }) w.Fleets.Add(new Fleet { Id = w.NextFleet++, Owner = owner, System = place, Supply = 120, Ships = Navy(kind, size), Damage = new long[kinds] });
+                    int day = 0; void Fight() { w.Empires[0].AtWar[1] = w.Empires[1].AtWar[0] = true; foreach (var f in w.Fleets) f.Supply = 120; } // to the end, without hunger or a truce
+                    for (Fight(); w.Fleets.Count == 2 && day < 400; day++) { w.Step(); Fight(); }
+                    days += day;
+                    if (w.Fleets.Count == 1) { bool win = w.Fleets[0].Owner == first; if (win) won++; left += w.FleetSize(w.Fleets[0]) * (win ? 100 : -100) / size; }
+                }
+                Console.WriteLine($"size {size,3}: {Name(a),-6} against {Name(b),-6} wins {won * 100 / Duels,3} %, keeps {left / Duels,4} % of its ships (below zero: the other one does), {days / Duels} days");
+            }
+            var wins = new int[kinds + 1]; int[] half = new int[kinds + 1], lead = new int[kinds + 1], alive = new int[kinds + 1], sum = new int[kinds + 1];
+            Parallel.For(0, games, many, g =>
+            {
+                int Kind(int e) => (e + g) % (kinds + 1); var w = new World(content, new Setup((ulong)(seed + g / (kinds + 1)), systems, kinds + 1));
+                int Best() => Enumerable.Range(0, kinds + 1).MaxBy(e => w.Systems.Count(s => s.Owner == e));
+                Game.Play(w, Enumerable.Range(0, kinds + 1).Select(e => new Bot(e, new Style(Only: Kind(e) < kinds ? Kind(e) : -1))).ToArray(), years * Year, x => { if (x.Day == years * Year / 2) Interlocked.Increment(ref half[Kind(Best())]); });
+                if (w.Winner >= 0) Interlocked.Increment(ref wins[Kind(w.Winner)]); Interlocked.Increment(ref lead[Kind(Best())]);
+                for (int e = 0; e <= kinds; e++) { if (w.Empires[e].Alive) Interlocked.Increment(ref alive[Kind(e)]); Interlocked.Add(ref sum[Kind(e)], w.Systems.Count(s => s.Owner == e)); }
+            });
+            for (int k = 0; k <= kinds; k++) Console.WriteLine($"{Name(k),-6} wins {wins[k] * 100 / games,3} %, leads {half[k] * 100 / games,3} % in year {years / 2} and {lead[k] * 100 / games,3} % in year {years}; alive {alive[k] * 100 / games,3} %, systems {sum[k] / (double)games:0.0}");
+            return Enumerable.Range(0, kinds).All(k => lead[k] * 100 / games is >= 20 and <= 30) ? 0 : 1;
         }
 
         int Finds()

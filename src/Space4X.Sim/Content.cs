@@ -11,7 +11,7 @@ public enum Effect { Power, Ore, Food, Insight, Growth, Housing, Build, Attack, 
 public enum Practice { None, Hunger, Mines, Plants, Archives, YoungWorlds, Crowding, Building, War, Menace, FarFleets, Unrest, Exploring }
 
 public sealed record FacilityDef(string Id, Res Output, int PerWorker, int Jobs, int Cost, int Days, int Upkeep);
-public sealed record ShipDef(string Id, int Attack, int Hull, int Cost, int Days, int Upkeep, int Size, int Speed, string StrongAgainst);
+public sealed record ShipDef(string Id, int Attack, int Hull, int Cost, int Days, int Upkeep, int Size, int Speed, string StrongAgainst, int Siege, int Cover = 0);
 public sealed record SpeciesDef(string Id, int Growth, int Food, int Ore, int Power, int Insight, Trait Trait, int Amount)
 {
     public int Percent(Res r) => r switch { Res.Power => Power, Res.Ore => Ore, Res.Food => Food, _ => Insight };
@@ -24,7 +24,7 @@ public sealed record TechDef(string Id, int Cost, int Levels, string[] Requires,
 public sealed record RulesDef(
     int DaysPerMonth, int StartOre, int StartPower, int StartFood, int StartPops, int SurveyDays, int ClaimDays, int ClaimCost, int ColonizeDays,
     int ColonizeCost, int ColonyPops, int SystemUpkeep, int ColonyBaseOre, int StorageBase, int StoragePerColony, int FoodPerPop, int GrowthPerMille, int MinHabitability, int TechCostPerColonyPercent,
-    int CommandWidth, int FirePercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent,
+    int CommandWidth, int FirePercent, int CoverPercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent,
     int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent,
     int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin,
     int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent,
@@ -51,6 +51,13 @@ public sealed class Content
     public int[] FacilityFor { get; private set; } = [];
     /// <summary>For each ship, the ship it is strong against, or -1.</summary>
     public int[] Prey { get; private set; } = [];
+
+    /// <summary>How much of a force its own ships shelter, in thousandths: each ship covers a number of sizes, itself among them.</summary>
+    public int Sheltered(int size, int[] ships)
+    {
+        long covered = 0; for (int t = 0; t < Ships.Length; t++) covered += (long)ships[t] * Ships[t].Cover;
+        return size <= 0 ? 0 : (int)(Math.Min(size, covered) * 1000 / size);
+    }
     public int[][] TechRequires { get; private set; } = [];
     /// <summary>For each school, its technology and the school it excludes; -1 for anything else.</summary>
     public int[] SchoolOf { get; private set; } = [];
@@ -86,7 +93,8 @@ public sealed class Content
         FacilityFor = Enum.GetValues<Res>().Select(r => Array.FindIndex(Facilities, f => f.Output == r)).ToArray();
         Need(FacilityFor.All(i => i >= 0), "every resource needs a facility");
         Need(Facilities.All(f => f is { PerWorker: > 0, Jobs: > 0, Cost: > 0, Days: > 0, Upkeep: >= 0 }), "facility values must be positive");
-        Need(Ships.Length > 0 && Ships.All(s => s is { Attack: > 0, Hull: > 0, Cost: > 0, Days: > 0, Size: > 0, Speed: > 0, Upkeep: >= 0 }), "ship values must be positive");
+        Need(Rules.CoverPercent < 100, "sheltered ships must still take damage");
+        Need(Ships.Length > 0 && Ships.All(s => s is { Attack: > 0, Hull: > 0, Cost: > 0, Days: > 0, Size: > 0, Speed: > 0, Upkeep: >= 0, Siege: > 0, Cover: >= 0 }), "ship values must be positive");
         Need(Species.Length > 0 && Species.All(s => s is { Growth: > 0, Food: > 0, Ore: > 0, Power: > 0, Insight: > 0 } && (s.Trait == Trait.None) == (s.Amount == 0) && s.Amount is >= 0 and < 5000 && (s.Trait != Trait.AnyWorld || s.Amount < Rules.MinHabitability) && (s.Trait != Trait.OneMind || s.Amount <= 100)), "species values must be positive, and a trait needs an amount");
         Need(Techs.All(t => t is { Cost: > 0, Levels: > 0, Percent: > 0 }), "tech values must be positive");
         Unique(Finds.Select(f => f.Id), "find"); Need(Finds.Any(f => f is { Chain: false, World: false }), "some find must fit everywhere");

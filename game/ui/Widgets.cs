@@ -133,7 +133,7 @@ public partial class Showcase : SubViewportContainer
         {
             int row = 0, left = n++; while (left > row * 2) { left -= row * 2 + 1; row++; } var c = Art.Model(Art.Ships[s.Type], empire); c.Scale = Vector3.One * (.42f + .06f * s.Type); c.Thrust = s.Here ? .8f : 0;
             if (!s.Here) foreach (var m in Art.Find<MeshInstance3D>(c)) { if (m.MaterialOverride is null) m.MaterialOverride = Art.Shade("ghost", ("tint", Looks.Of(Mathf.Max(0, empire)).Lightened(.35f))); }
-            var at = new Vector3((left - row) * 2.9f, .16f * ((n % 3) - 1), row * 2.6f); rest.Add(at); c.Position = at; _wing.AddChild(c);
+            var at = new Vector3((left - row) * 2.9f, .16f * ((n % 3) - 1), row * 2.6f); rest.Add(at); c.Position = at; _wing.AddChild(c); if (s.Type == 2 && s.Here) { var shell = c.Put(Art.Ball(1, 32), Art.Shade("shell", ("tint", Looks.Of(Mathf.Max(0, empire)).Lightened(.3f)), ("alone", true), ("power", 1.3f))); shell.Scale = new Vector3(3.4f, 2.1f, 3.4f); }
         }
         float deep = rest.Max(r => r.Z) / 2, wide = rest.Max(r => Mathf.Abs(r.X)); _rest = [.. rest.Select(r => r - new Vector3(0, 0, deep))]; _camera.Fov = 26; _camera.KeepAspect = narrow ? Camera3D.KeepAspectEnum.Width : Camera3D.KeepAspectEnum.Height;
         float reach = narrow ? Mathf.Max(wide, deep) * .95f + 1.5f : deep * .50f + wide * .16f + .80f; _camera.LookAtFromPosition(new Vector3(-.50f, .42f, -.76f).Normalized() * reach / Mathf.Tan(Mathf.DegToRad(13)), Vector3.Zero);

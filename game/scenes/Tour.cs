@@ -79,6 +79,14 @@ public partial class Main
                 _host.Speed = 3; await Until(() => { _alert.Visible = false; return Now.Me!.Banners.Any(b => Now.Fleets.Any(f => f.Id == b.Fleet && f.Path.Length == 0 && Now.Systems[f.From].SiegeBy == 0)); }, "a siege", 60); _host.Speed = 1; int siege = Now.Fleets.First(f => Now.Me!.Banners.Any(b => b.Fleet == f.Id) && f.Path.Length == 0 && Now.Systems[f.From].SiegeBy == 0).From; await Visit(siege); _map.Approach(); await Settle(2.5); await Picture("banners-siege");
                 if (only == "banners") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
             }
+            if (Want("roles"))
+            {
+                // The three jobs: aegis shelter a fleet in a battle and break a siege, needles fly through the lines, and arcs hit.
+                int ours = Now.Me!.Capital; SetTab(Tab.Fleets);
+                await Stage(w => { Enemies(w, 1); Put(w, 0, ours, 12, 7, 5); Put(w, 1, ours, 14, 8, 3); }); Say(""); await Visit(ours); _map.Approach(); _host.Speed = 1; await Settle(2.2); await Picture("roles-battle"); await Settle(1.2); await Picture("roles-battle2"); _host.Speed = 0;
+                await Stage(w => { w.Fleets.Clear(); Enemies(w, 1); Put(w, 1, ours, 8, 4, 6); w.Systems[ours].SiegeBy = 1; }); Say(""); await Visit(ours); _map.Approach(); _host.Speed = 1; await Settle(3.4); await Picture("roles-siege"); _host.Speed = 0;
+                if (only == "roles") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+            }
             if (Want("regions"))
             {
                 // Everything is refused, so that all of it happens: the asking, the last warning and the leaving.

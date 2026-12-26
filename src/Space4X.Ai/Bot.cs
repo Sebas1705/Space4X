@@ -12,7 +12,7 @@ namespace Space4X.Ai;
 /// <param name="Regions">How it answers its regions (for measuring whether the answers matter).</param>
 /// <param name="Avoid">A school it never takes (for measuring whether its rival is as good).</param>
 /// <param name="Standing">Leads its navy with banners and hardly any other order (for measuring whether they are as good as orders by hand).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false);
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1);
 public enum Answers { Best, Random, Last }
 /// <summary>How a bot treats its regions: by what they are worth, always giving in, or never listening.</summary>
 public enum Ears { Best, Open, Deaf }
@@ -205,6 +205,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         foreach (var f in w.Fleets) for (int t = 0; t < types; t++) { if (w.AtWar(me, f.Owner)) seen[t] += (long)f.Ships[t] * w.Content.Ships[t].Cost; if (f.Owner == me) mine[t] += (long)f.Ships[t] * w.Content.Ships[t].Cost; }
         int best = 0; long bestScore = long.MinValue;
         for (int t = 0; t < types; t++) { long score = (w.Content.Prey[t] >= 0 ? seen[w.Content.Prey[t]] : 0) - mine[t]; if (score > bestScore) { best = t; bestScore = score; } }
+        if (style.Only >= 0) best = style.Only;
         // The most crowded colonies have the best yards; a richer empire uses more of them.
         var yards = new List<int>();
         for (int i = 0; i < w.Colonies.Count; i++)

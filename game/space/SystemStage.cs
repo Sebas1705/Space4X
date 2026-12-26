@@ -15,7 +15,7 @@ public partial class SystemStage : Node3D
         public int Planet; public Node3D Root = null!; public MeshInstance3D Ball = null!; public MeshInstance3D? Clouds, Path; public ShaderMaterial Paint = null!; public WorldKind Kind;
         public float Radius, Orbit, Angle, Speed, Spin, People, Fire, Shown; public Craft? Port, Yard; public Craft? Hull; public ShaderMaterial? Work; public int HullType = -1, HullDays; public Texture2D? Colour;
     }
-    private sealed class Boat { public Craft Craft = null!; public Vector3 Goal, Way = Vector3.Forward; public bool Seen, Fresh = true; public int Owner; }
+    private sealed class Boat { public Craft Craft = null!; public Vector3 Goal, Way = Vector3.Forward; public bool Seen, Fresh = true; public int Owner, Type, Fleet; public float Shell, Hit = 1; public Vector3 Side = Vector3.Up; }
     private sealed class Trader { public Craft Craft = null!; public int From, To; public float T, Speed; }
 
     private const float First = 17, Step = 9.5f; public float Edge { get; private set; } = 60;
@@ -33,7 +33,7 @@ public partial class SystemStage : Node3D
     public Vector3? Thing => _thing is null ? null : Place();
     /// <summary>The find, or null while it is only a signal.</summary>
     public string? ThingName => _found?.Id;
-    private OmniLight3D _light = null!; private MultiMeshInstance3D _beams = null!, _flashes = null!; private readonly List<(Vector3 A, Vector3 B, float Born, Color C)> _shots = []; private readonly List<(Vector3 At, float Born, float Size, float Life, float Kind, Color C)> _bursts = [];
+    private OmniLight3D _light = null!; private MultiMeshInstance3D _beams = null!, _flashes = null!, _shells = null!; private readonly List<(Boat From, Vector3 Start, Vector3 Off, float Born)> _bolts = []; private readonly List<(Vector3 A, Vector3 B, float Born, Color C)> _shots = []; private readonly List<(Vector3 At, float Born, float Size, float Life, float Kind, Color C)> _bursts = [];
     private static ArrayMesh? _rock; private static readonly SphereMesh Unit = Art.Ball(1, 128), Small = Art.Ball(1, 32);
 
     public SystemStage(Content content, Baker baker) { _content = content; _baker = baker; }
@@ -48,6 +48,7 @@ public partial class SystemStage : Node3D
     {
         AddChild(_light = new OmniLight3D { OmniRange = 260, OmniAttenuation = 0, LightEnergy = 2.1f, LightSpecular = .8f });
         _beams = this.Many(new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 8, Rings = 1, CapTop = false, CapBottom = false }, Art.Shade("beam"), 96);
+        _shells = this.Many(Art.Ball(1, 48), Art.Shade("shell"), 48);
         _flashes = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("flash"), 96);
     }
 
@@ -55,7 +56,7 @@ public partial class SystemStage : Node3D
 
     public void Open(Snapshot v, int system)
     {
-        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _shots.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
+        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
         _all.Put(Unit, Art.Shade("star", ("tint", tint))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("corona", ("tint", tint), ("core", .19f))).Scale = Vector3.One * size / .19f;
@@ -223,7 +224,7 @@ public partial class SystemStage : Node3D
             int all = f.Ships.Sum(), show = Math.Min(Math.Min(all, 20), room), n = 0;
             for (int type = 2; type >= 0; type--) for (int i = 0; i < (f.Ships[type] * show + all - 1) / Math.Max(1, all) && n < show; i++, n++)
             {
-                room--; if (!_boats.TryGetValue((f.Id, type, i), out var b)) { _boats[(f.Id, type, i)] = b = new Boat { Craft = Art.Model(Art.Ships[type], f.Owner), Owner = f.Owner }; b.Craft.Scale = Vector3.One * (.13f + .035f * type); _all.AddChild(b.Craft); }
+                room--; if (!_boats.TryGetValue((f.Id, type, i), out var b)) { _boats[(f.Id, type, i)] = b = new Boat { Craft = Art.Model(Art.Ships[type], f.Owner), Owner = f.Owner, Type = type, Fleet = f.Id }; b.Craft.Scale = Vector3.One * (.13f + .035f * type); _all.AddChild(b.Craft); }
                 b.Seen = true; Vector3 way; b.Goal = Slot(v, f, n, t, out way); b.Way = way;
             }
         }
@@ -232,6 +233,9 @@ public partial class SystemStage : Node3D
         foreach (var (owner, b, enemy) in signs) { if (!_signs.TryGetValue(b.Fleet, out var s)) _all.AddChild(_signs[b.Fleet] = s = new Standard(b.Id, owner, .85f)); s.War = enemy; }
         foreach (var k in _boats.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) { var c = _boats[k].Craft; if (Fighting(v)) Burst(c.Position, 1.6f, 1.1f, 0, Colors.White); c.QueueFree(); _boats.Remove(k); }
     }
+
+    /// <summary>What was thrown at the world and has not landed yet.</summary>
+    public int Falling => _bolts.Count;
 
     private int[] Sides(Snapshot v) => [.. v.Fleets.Where(f => f.From == _system && f.To == _system).Select(f => f.Owner).Distinct().Order()];
     private bool Fighting(Snapshot v) { var who = Sides(v); return who.Any(a => v.Empires[a].Enemies.Intersect(who).Any()); }
@@ -315,10 +319,10 @@ public partial class SystemStage : Node3D
         bool fight = Fighting(v); var boats = _boats.Values.ToArray();
         foreach (var b in boats)
         {
-            float s = snap || b.Fresh ? 1 : 1 - Mathf.Exp(-1.6f * delta); var sway = new Vector3(Mathf.Sin((float)_time * .5f + b.Goal.X), Mathf.Sin((float)_time * .37f + b.Goal.Z), Mathf.Cos((float)_time * .43f + b.Goal.Y)) * (fight ? .35f : .07f); var before = b.Craft.Position;
+            float s = snap || b.Fresh ? 1 : 1 - Mathf.Exp(-1.6f * delta); var sway = new Vector3(Mathf.Sin((float)_time * .5f + b.Goal.X), Mathf.Sin((float)_time * .37f + b.Goal.Z), Mathf.Cos((float)_time * .43f + b.Goal.Y)) * (fight ? .35f : .07f); if (fight) sway = b.Type switch { 0 => Weave(b), 2 => sway * .3f, _ => sway }; var before = b.Craft.Position;
             b.Craft.Position = b.Craft.Position.Lerp(b.Goal + sway, s); float moved = b.Craft.Position.DistanceTo(before) / Mathf.Max(delta, .001f); if (b.Fresh) { b.Craft.Basis = Basis.LookingAt(b.Way, Vector3.Up).Scaled(b.Craft.Scale); b.Fresh = false; } else Face(b.Craft, b.Way, delta * 1.5f); b.Craft.Thrust = Mathf.Clamp(.25f + moved * .3f, 0, 1.2f);
         }
-        Fight(v, boats, fight, delta); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); Draw();
+        Shells(v, boats, fight, delta); Fight(v, boats, fight, delta); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); Draw();
     }
 
     private MeshInstance3D? _lode; private float _cut;
@@ -336,6 +340,32 @@ public partial class SystemStage : Node3D
 
     private static void Face(Node3D n, Vector3 way, float s) { var k = n.Scale; var to = Basis.LookingAt(way.Normalized(), Vector3.Up).GetRotationQuaternion(); n.Basis = new Basis(n.Basis.GetRotationQuaternion().Slerp(to, Mathf.Clamp(s, 0, 1))).Scaled(k); }
 
+    /// <summary>Needles never hold still in a battle: they fly loops through it.</summary>
+    private Vector3 Weave(Boat b) { float s = b.Goal.X * 3.1f + b.Goal.Z * 1.7f, t = (float)_time * 1.15f + s; var way = b.Way.Normalized(); return way * (1.3f + 1.7f * Mathf.Sin(t)) + way.Cross(Vector3.Up) * 1.1f * Mathf.Sin(t * 2 + s) + Vector3.Up * .8f * Mathf.Cos(t * 1.4f); }
+
+    /// <summary>Whether there is somebody here to fear.</summary>
+    private bool Alarm(Snapshot v, int owner) => v.Systems[_system].SiegeBy == owner || v.Fleets.Any(f => (f.From == _system || f.To == _system) && v.Empires[owner].Enemies.Contains(f.Owner));
+
+    /// <summary>The aegis open their shelter when there is danger, and close it after.</summary>
+    private void Shells(Snapshot v, Boat[] boats, bool fight, float delta)
+    {
+        var alarm = boats.Select(b => b.Owner).Distinct().ToDictionary(o => o, o => fight || Alarm(v, o));
+        foreach (var (key, b) in _boats) if (b.Type == 2) { b.Shell = Mathf.MoveToward(b.Shell, alarm[b.Owner] && key.Item3 < 3 ? 1 : 0, delta * .8f); b.Hit = Mathf.Min(1, b.Hit + delta * 1.3f); } // three of each fleet: enough to see, and never a wall of bubbles
+    }
+
+    private const float ShellWide = 1.55f;
+    /// <summary>How many shelters can be seen.</summary>
+    public int Sheltering => _shells.Multimesh.VisibleInstanceCount;
+
+    /// <summary>A shot stops at the shelter of the nearest aegis, if the fleet has one that covers it.</summary>
+    private bool Stopped(Snapshot v, Boat[] boats, Vector3 from, Boat to, out Vector3 at)
+    {
+        at = default; var f = v.Fleets.FirstOrDefault(x => x.Id == to.Fleet); if (f is null || GD.Randf() * 1000 > _content.Sheltered(f.Size, f.Ships)) return false;
+        var by = boats.Where(b => b.Type == 2 && b.Owner == to.Owner && b.Shell > .5f).MinBy(b => b.Craft.Position.DistanceSquaredTo(to.Craft.Position)); if (by is null) return false;
+        var mid = by.Craft.Position; var side = ((from - mid).Normalized() + new Vector3(GD.Randf() - .5f, GD.Randf() - .5f, GD.Randf() - .5f) * .9f).Normalized(); at = mid + side * new Vector3(ShellWide, ShellWide * .62f, ShellWide);
+        by.Side = by.Craft.Basis.Orthonormalized().Inverse() * side; by.Hit = 0; return true;
+    }
+
     private void Fight(Snapshot v, Boat[] boats, bool fight, float delta)
     {
         var s = v.Systems[_system]; if (boats.Length == 0) return;
@@ -343,12 +373,15 @@ public partial class SystemStage : Node3D
         {
             foreach (var b in boats) if (b.Craft.Aim is null || GD.Randf() < delta * .4f) { var foes = boats.Where(o => v.Empires[b.Owner].Enemies.Contains(o.Owner)).ToArray(); if (foes.Length > 0) b.Craft.Aim = foes[GD.Randi() % foes.Length].Craft.Position; }
             if (GD.Randf() > delta * Mathf.Min(22, 4 + boats.Length) * Mathf.Min(1, _rate)) return; var from = boats[GD.Randi() % boats.Length]; var enemies = boats.Where(o => v.Empires[from.Owner].Enemies.Contains(o.Owner)).ToArray(); if (enemies.Length == 0) return; var to = enemies[GD.Randi() % enemies.Length];
-            var hit = to.Craft.Position + new Vector3(GD.Randf() - .5f, GD.Randf() * .3f - .1f, GD.Randf() - .5f) * .6f; _shots.Add((from.Craft.Position, hit, (float)_time, Looks.Of(from.Owner))); if (GD.Randf() < .5f) Burst(hit, .5f, .5f, 1, Looks.Of(to.Owner)); else Burst(hit, .35f + .5f * GD.Randf(), .7f, 0, Colors.White);
+            var hit = to.Craft.Position + new Vector3(GD.Randf() - .5f, GD.Randf() * .3f - .1f, GD.Randf() - .5f) * .6f; if (Stopped(v, boats, from.Craft.Position, to, out var skin)) { _shots.Add((from.Craft.Position, skin, (float)_time, Looks.Of(from.Owner))); Burst(skin, .28f, .4f, 1, Looks.Of(to.Owner).Lightened(.4f)); return; }
+            _shots.Add((from.Craft.Position, hit, (float)_time, Looks.Of(from.Owner))); if (GD.Randf() < .5f) Burst(hit, .5f, .5f, 1, Looks.Of(to.Owner)); else Burst(hit, .35f + .5f * GD.Randf(), .7f, 0, Colors.White);
         }
         else
         {
             var siege = boats.Where(b => s.SiegeBy == b.Owner).ToArray(); if (siege.Length == 0) { foreach (var b in boats) b.Craft.Aim = null; return; }
-            var main = Main(v); if (main is null || GD.Randf() > delta * 5 * Mathf.Min(1, _rate)) return; var from = siege[GD.Randi() % siege.Length]; var at = main.Root.Position; from.Craft.Aim = at; var hit = at + ((from.Craft.Position - at).Normalized() + new Vector3(GD.Randf() - .5f, GD.Randf() - .5f, GD.Randf() - .5f) * .8f).Normalized() * main.Radius; _shots.Add((from.Craft.Position, hit, (float)_time, Looks.Of(from.Owner))); Burst(hit, .5f, .9f, 0, Colors.White);
+            var main = Main(v); if (main is null || GD.Randf() > delta * 5 * Mathf.Min(1, _rate)) return; var from = siege[GD.Randi() % siege.Length]; if (GD.Randf() < .5f && siege.FirstOrDefault(b => b.Type == 2) is not null) { var heavy = siege.Where(b => b.Type == 2).ToArray(); from = heavy[GD.Randi() % heavy.Length]; }
+            var at = main.Root.Position; from.Craft.Aim = at; var hit = at + ((from.Craft.Position - at).Normalized() + new Vector3(GD.Randf() - .5f, GD.Randf() - .5f, GD.Randf() - .5f) * .8f).Normalized() * main.Radius; if (from.Type == 2) { if (_bolts.Count < 24) _bolts.Add((from, from.Craft.Position, hit - at, (float)_time)); return; } // an aegis does not shoot at a world: it throws
+            _shots.Add((from.Craft.Position, hit, (float)_time, Looks.Of(from.Owner))); Burst(hit, .5f, .9f, 0, Colors.White);
         }
     }
 
@@ -379,6 +412,19 @@ public partial class SystemStage : Node3D
     {
         _shots.RemoveAll(x => _time - x.Born > .28); _bursts.RemoveAll(x => _time - x.Born > x.Life); var m = _beams.Multimesh; int n = Math.Min(96, _shots.Count);
         for (int i = 0; i < n; i++) { var x = _shots[i]; var to = x.B - x.A; float l = Mathf.Max(.01f, to.Length()), w = .012f; m.SetInstanceTransform(i, new Transform3D(new Basis(new Quaternion(Vector3.Up, to / l)) * Basis.FromScale(new Vector3(w, l, w)), (x.A + x.B) / 2)); m.SetInstanceColor(i, x.C); m.SetInstanceCustomData(i, new Color(1 - (float)(_time - x.Born) / .28f, 0, 0, 0)); }
+        const float Fall = 1.5f; var main = _bolts.Count > 0 && _view is { } v ? Main(v) : null; if (main is null) _bolts.Clear();
+        for (int i = _bolts.Count - 1; i >= 0; i--)
+        {
+            var x = _bolts[i]; float t = (float)(_time - x.Born) / Fall; var end = main!.Root.Position + x.Off; if (t >= 1) { Burst(end, 1.15f, 1.3f, 0, Colors.White); _bolts.RemoveAt(i); continue; } if (n >= 96) continue;
+            Vector3 Way(float k) => x.Start.Lerp(end, k * k) + (x.Off.Normalized() + Vector3.Up * .5f) * 1.5f * Mathf.Sin(k * Mathf.Pi); Vector3 a = Way(Mathf.Max(0, t - .07f)), b = Way(t), to = b - a; float l = to.Length(); if (l < .01f) continue; // only just thrown
+            m.SetInstanceTransform(n, new Transform3D(new Basis(new Quaternion(Vector3.Up, to / l)) * Basis.FromScale(new Vector3(.016f, l, .016f)), (a + b) / 2)); m.SetInstanceColor(n, new Color(1, .30f, .06f)); m.SetInstanceCustomData(n++, new Color(.75f, 0, 0, 0)); if (_bursts.Count < 80 && GD.Randf() < .5f) Burst(a, .10f + .08f * GD.Randf(), .45f, 0, Colors.White); // it leaves sparks behind
+        }
+        m.VisibleInstanceCount = n; m = _shells.Multimesh; n = 0;
+        foreach (var b in _boats.Values.Where(b => b.Shell > 0))
+        {
+            if (n >= 48) break; float s = Mathf.SmoothStep(0, 1, b.Shell) * ShellWide; m.SetInstanceTransform(n, new Transform3D(b.Craft.Basis.Orthonormalized() * Basis.FromScale(new Vector3(s, s * .62f, s)), b.Craft.Position));
+            m.SetInstanceColor(n, new Color(Looks.Of(b.Owner), b.Shell)); m.SetInstanceCustomData(n++, new Color(b.Side.X, b.Side.Y, b.Side.Z, b.Hit));
+        }
         m.VisibleInstanceCount = n; m = _flashes.Multimesh; n = Math.Min(96, _bursts.Count);
         for (int i = 0; i < n; i++) { var x = _bursts[i]; m.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * x.Size), x.At)); m.SetInstanceColor(i, x.C); m.SetInstanceCustomData(i, new Color((float)(_time - x.Born) / x.Life, x.Born % 1, x.Kind, 0)); }
         m.VisibleInstanceCount = n;
