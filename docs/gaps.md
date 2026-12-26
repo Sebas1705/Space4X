@@ -10,9 +10,9 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 3 | Peaceful play | Pacts, trade and wars that end | A good peaceful empire leads 15 to 25 % | Done in 0.5.0: leads 26 % of 200 games in year 200, one point over the target and as much as its fair share (25 %). Alive in 92 % in year 100 (27 % before) and in 75 % in year 200 |
 | 4 | Pacts and trade | Pacts with trade and defence | Alliances against the strongest happen by themselves | Done with row 3 in 0.5.0. There is one kind of treaty and no bargaining |
 | 5 | A second way to win | Domination, or the Threshold: a ring around a star that rivals see and can take | Each way wins at least 20 % of the games, and 80 of 100 games have a winner | Done in 0.6.0: 200 of 200 games have a winner, 37 % by domination and 63 % by the Threshold. A peaceful empire wins 26 of 100. The Threshold never wins before year 138 |
-| 6 | Technology worth choosing | 12 technologies that cost less while you live through them, and 8 forks between two schools | Random research is clearly worse in year 50 | Done in 0.7.0: random has about 81 % of the output of the best choice in year 50 and is behind in 3 of 4 of 180 games. The difference fades by year 200, when almost everything is known. No person has played it yet |
-| 7 | Regions that ask, bargain and leave (our own idea) | Autonomists only lower stability | One inner crisis in every long game | **Next** |
-| 8 | Your own empire | 4 species that differ by 10 % | Each species has a rule of its own | Open |
+| 6 | Technology worth choosing | 12 technologies that cost less while you live through them, and 8 forks between two schools | Random research is clearly worse in year 50 | Done in 0.7.0: random has about 81 % of the output of the best choice in year 50 and is behind in 3 of 4 of 180 games. The difference fades by year 200, when almost everything is known. **Weaker since 0.8.0:** median 93, 92 and 78 % in three groups, over the limit of 90 % in two. No person has played it yet |
+| 7 | Regions that ask, bargain and leave (our own idea) | Far regions ask for something, take promises, warn and become states of their own | One inner crisis in every long game | Done in 0.8.0: a crisis in 95 to 100 % of the games, the first around year 45, and a secession in 56 % of 280. To refuse everything costs 16 % of the output; to grant everything costs nothing measurable, so generosity is still too cheap. No person has played it yet |
+| 8 | Your own empire | 4 species that differ by 10 % | Each species has a rule of its own | **Next** |
 | 9 | Fewer clicks in war | 40 to 60 ship orders a year | Fleet templates; fewer than 10 a year | Open |
 | 10 | Useful aegis ships | Aegis only: leads 1 % | No single type leads more than 30 % or less than 20 % | Open |
 | 11 | Sound and music | None | Every order and event can be heard | Open |
@@ -21,4 +21,4 @@ How to use this page: take the first open row, write how it will be measured, bu
 
 Not planned: ship designer, espionage, tactical combat, multiplayer.
 
-The figures of the column "Today" were measured on 0.2.0, except rows 1 to 6.
+The figures of the column "Today" were measured on 0.2.0, except rows 1 to 7.

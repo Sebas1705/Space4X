@@ -71,6 +71,12 @@
     {"id": "callers", "look": "probe", "chain": true, "choices": [{"id": "welcome", "good": {"people": 8000, "unrest": 8}}, {"id": "trade", "good": {"insight": 300000}, "cost": 110000}, {"id": "part", "good": {"reveal": 7}}]},
     {"id": "ring_heart", "look": "rift", "chain": true, "choices": [{"id": "light", "good": {"effect": "power", "percent": 15}, "bad": {"effect": "power", "percent": -10, "days": 1800}, "odds": 65, "cost": 160000}, {"id": "sleep", "good": {"insight": 300000}}]}
   ],
+  "demands": [
+    { "id": "works", "answers": [ { "id": "build", "relief": 25, "cost": 60000, "facilities": 1 }, { "id": "promise", "relief": 10, "promise": "works", "days": 1080 }, { "id": "refuse", "relief": -20, "calm": -4 } ] },
+    { "id": "shield", "answers": [ { "id": "ships", "relief": 25, "ships": 6 }, { "id": "promise", "relief": 10, "promise": "guard", "days": 1080 }, { "id": "refuse", "relief": -20, "calm": -4 } ] },
+    { "id": "levy", "answers": [ { "id": "lighter", "relief": 25, "share": 25, "days": 3600, "calm": 4 }, { "id": "half", "relief": 14, "share": 12, "days": 3600 }, { "id": "refuse", "relief": -20, "calm": -4 } ] },
+    { "id": "voice", "answers": [ { "id": "charter", "relief": 40, "share": 25, "calm": 25 }, { "id": "council", "relief": 25, "calm": 12, "council": 8 }, { "id": "refuse", "relief": -25, "calm": -6 } ] }
+  ],
   "rules": {
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
     "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
@@ -79,6 +85,8 @@
     "dominationPercent": 60,
     "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13,
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
-    "workTechs": 34, "workStages": 5, "workInsight": 74000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35
+    "workTechs": 34, "workStages": 5, "workInsight": 62000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35,
+    "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30,
+    "promiseKept": 20, "promiseBroken": 30
   }
 }

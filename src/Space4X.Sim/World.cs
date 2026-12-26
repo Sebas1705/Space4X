@@ -1,7 +1,8 @@
 namespace Space4X.Sim;
 
-public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided, PactOffered, PactSigned, PactEnded, Joined, WorkBegun, WorkStage, WorkLost }
-/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Events are not part of the state: they never influence the simulation.</summary>
+public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided, PactOffered, PactSigned, PactEnded, Joined, WorkBegun, WorkStage, WorkLost,
+    RegionAsked, RegionWarned, RegionAnswered, PromiseKept, PromiseBroken, Seceded }
+/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
 /// <summary>
@@ -114,6 +115,7 @@ public sealed partial class World
         int sum = 0; var levels = Empires[empire].Techs;
         for (int i = 0; i < levels.Length; i++) if (levels[i] > 0 && Content.Techs[i].Effect == effect) sum += levels[i] * Content.Techs[i].Percent;
         foreach (var b in Empires[empire].Boons) if (b.Effect == (int)effect && (b.Until == 0 || b.Until > Day)) sum += b.Percent;
+        if (effect == Effect.Insight) foreach (var r in Empires[empire].Regions) sum -= r.Council;
         return sum;
     }
 
@@ -191,6 +193,8 @@ public sealed partial class World
             if (e.Research == WorkResearch && !e.Work.Paid) p.Add($"empire {i} works on nothing");
             for (int j = 0; j < Empires.Count; j++) if (e.AtWar[j] != Empires[j].AtWar[i]) p.Add($"war between {i} and {j} is one-sided");
             for (int j = 0; j < Empires.Count; j++) if (e.Pact[j] != Empires[j].Pact[i] || (e.Pact[j] > 0 && (e.AtWar[j] || !e.Alive))) p.Add($"the pact between {i} and {j} is broken");
+            if (new[] { e.AtWar.Length, e.PeaceOffer.Length, e.Pact.Length, e.PactOffer.Length, e.Stake.Length, e.Lost.Length, e.Helping.Length, e.Since.Length }.Any(n => n != Empires.Count)) p.Add($"empire {i} does not know everybody");
+            if (e.Regions.Any(r => r.Tension is < 0 or > 1000 || r.Asks >= Content.Demands.Length) || e.Regions.Select(r => r.Seat).Distinct().Count() < e.Regions.Count || (!e.Alive && e.Regions.Count > 0)) p.Add($"empire {i} has impossible regions");
             if (Pacts(i) > MaxPacts) p.Add($"empire {i} has too many pacts");
         }
         foreach (var c in Colonies)

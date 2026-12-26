@@ -113,8 +113,8 @@ public static class Texts
         ["out.reveal"] = ("{0} systems added to your charts", "{0} sistemas más en tus cartas"), ["out.people"] = ("{0} people join your capital", "{0} habitantes se unen a tu capital"), ["out.unrest"] = ("{0} % of your capital turns autonomist", "el {0} % de tu capital se vuelve autonomista"), ["out.next"] = ("a trail to follow", "una pista que seguir"),
         ["ev.Signal"] = ("A signal comes from {1}", "Llega una señal de {1}"), ["ev.Found"] = ("Found at {1}: {2}", "Hallazgo en {1}: {2}"), ["ev.Decided"] = ("{2}: {3}", "{2}: {3}"),
         ["nonews"] = ("Nothing to tell yet.", "Aún no hay nada que contar."), ["ev.TechDone"] = ("New level of {1}", "Nuevo nivel de {1}"),
-        ["help"] = ("1. Choose a technology in Research.\n2. Click a system next to yours: survey it and then claim it. A surveyed world that is at least {0} % habitable can become a colony. Explorers also find things and signals: decide what to do with each one.\n3. In your capital, build facilities or appoint a governor with a budget.\n4. Each system and ship costs power every month: build reactors before you grow.\n5. Order ships before your neighbours are stronger than you: they notice. Look for partners in Empires: they trade with you and defend you.\n6. In a war, right-click an enemy system next to your border. Several fleets of size {1} do more than one large one.\n7. Late in the game, the Threshold in Research is another way to win: everybody sees it, so defend its star.\n8. Hand over in Advisors whatever you do not enjoy.\n\nTwo clicks or the wheel take you into a system, and Esc takes you out.\nSpace: pause. 1 to 4: speed. C: your capital. Esc: menu.",
-            "1. Elige una tecnología en Investigación.\n2. Pulsa un sistema vecino al tuyo: explóralo y después reclámalo. Un mundo explorado y habitable al {0} % como mínimo puede ser una colonia. Las exploradoras también encuentran cosas y señales: decide qué hacer con cada una.\n3. En tu capital, construye instalaciones o nombra un gobernador con presupuesto.\n4. Cada sistema y cada nave cuestan energía todos los meses: construye reactores antes de crecer.\n5. Encarga naves antes de que tus vecinos sean más fuertes que tú: se dan cuenta. Busca socios en Imperios: comercian contigo y te defienden.\n6. En una guerra, pulsa con el botón derecho un sistema enemigo junto a tu frontera. Varias flotas de tamaño {1} hacen más que una enorme.\n7. Al final de la partida, el Umbral, en Investigación, es otra forma de ganar: todos lo ven, así que defiende su estrella.\n8. Delega en Asesores lo que no te divierta.\n\nCon dos clics o con la rueda entras en un sistema, y con Esc sales.\nEspacio: pausa. 1 a 4: velocidad. C: tu capital. Esc: menú."),
+        ["help"] = ("1. Choose a technology in Research.\n2. Click a system next to yours: survey it and then claim it. A surveyed world that is at least {0} % habitable can become a colony. Explorers also find things and signals: decide what to do with each one.\n3. In your capital, build facilities or appoint a governor with a budget.\n4. Each system and ship costs power every month: build reactors before you grow.\n5. Order ships before your neighbours are stronger than you: they notice. Look for partners in Empires: they trade with you and defend you.\n6. In a war, right-click an enemy system next to your border. Several fleets of size {1} do more than one large one.\n7. Late in the game, the Threshold in Research is another way to win: everybody sees it, so defend its star.\n8. Far colonies form regions with a voice. Hear them in time, or they leave.\n9. Hand over in Advisors whatever you do not enjoy.\n\nTwo clicks or the wheel take you into a system, and Esc takes you out.\nSpace: pause. 1 to 4: speed. C: your capital. Esc: menu.",
+            "1. Elige una tecnología en Investigación.\n2. Pulsa un sistema vecino al tuyo: explóralo y después reclámalo. Un mundo explorado y habitable al {0} % como mínimo puede ser una colonia. Las exploradoras también encuentran cosas y señales: decide qué hacer con cada una.\n3. En tu capital, construye instalaciones o nombra un gobernador con presupuesto.\n4. Cada sistema y cada nave cuestan energía todos los meses: construye reactores antes de crecer.\n5. Encarga naves antes de que tus vecinos sean más fuertes que tú: se dan cuenta. Busca socios en Imperios: comercian contigo y te defienden.\n6. En una guerra, pulsa con el botón derecho un sistema enemigo junto a tu frontera. Varias flotas de tamaño {1} hacen más que una enorme.\n7. Al final de la partida, el Umbral, en Investigación, es otra forma de ganar: todos lo ven, así que defiende su estrella.\n8. Las colonias lejanas forman regiones con voz propia. Escúchalas a tiempo o se irán.\n9. Delega en Asesores lo que no te divierta.\n\nCon dos clics o con la rueda entras en un sistema, y con Esc sales.\nEspacio: pausa. 1 a 4: velocidad. C: tu capital. Esc: menú."),
         // Menu
         ["title"] = ("Space4X", "Space4X"), ["menu"] = ("Menu", "Menú"), ["choose"] = ("Choose your empire", "Elige tu imperio"), ["size"] = ("Systems", "Sistemas"), ["rivals"] = ("Rivals", "Rivales"), ["seed.label"] = ("Galaxy number", "Número de galaxia"), ["start"] = ("Start", "Empezar"), ["watch"] = ("Watch the bots", "Ver a los bots"),
         ["continue"] = ("Continue", "Continuar"), ["back"] = ("Back to the game", "Volver a la partida"), ["quit"] = ("Quit", "Salir"), ["autosaved"] = ("Your game is saved by itself. A new game replaces it.", "Tu partida se guarda sola. Una partida nueva la sustituye."),
@@ -143,7 +143,7 @@ public static class Texts
         ["saved"] = ("Game saved", "Partida guardada"), ["loaded"] = ("Game loaded", "Partida cargada"), ["error"] = ("It did not work: {0}", "No ha funcionado: {0}"),
     };
 
-    static Texts() { foreach (var (k, t) in FindTexts.All) All.Add(k, t); }
+    static Texts() { foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); }
 
     public static string Get(string key, params object[] args) { var (en, es) = All[key]; string s = Language == "es" ? es : en; return args.Length == 0 ? s : string.Format(System.Globalization.CultureInfo.InvariantCulture, s, args); }
 
@@ -158,7 +158,7 @@ public static class Texts
         return $"{sign}{v / 1_000_000}{point}{v / 100_000 % 10}M";
     }
 
-    public static string Empire(Snapshot s, int id) { if (id < 0) return Get("free"); int n = id / 4; return Get("empire." + s.Empires[id].Species) + (n > 0 ? " " + (n + 1) : ""); }
+    public static string Empire(Snapshot s, int id) { if (id < 0) return Get("free"); if (s.Empires[id].Parent >= 0) return Get("empire.free", SystemName(s.Seed, s.Empires[id].Seat)); int n = id / 4; return Get("empire." + s.Empires[id].Species) + (n > 0 ? " " + (n + 1) : ""); }
 
     private static readonly string[] Heads = ["Ka", "Ve", "Or", "Thu", "Mi", "Sar", "Ne", "Dro", "Il", "Pha", "Ru", "Zel", "Bo", "Ash", "Cy", "Tol"], Tails = ["ra", "dune", "lis", "mar", "vek", "non", "thys", "gal", "rion", "bor", "sha", "quil", "den", "pos", "wyn", "ket"];
     /// <summary>A made-up name for each system, different inside a galaxy of up to 256; larger ones add a number.</summary>
@@ -181,6 +181,7 @@ public static class Texts
         return string.Join(" · ", s);
     }
 
+    private static readonly DemandDef[] Demands = SimHost.LoadContent().Demands;
     private static readonly FindDef[] Finds = SimHost.LoadContent().Finds;
 
     public static string? News(Snapshot s, WorldEvent e)
@@ -190,7 +191,8 @@ public static class Texts
         {
             var f = Finds[e.Kind == EventKind.Decided ? e.B / 100 : e.B]; return Get(key, "", SystemName(s.Seed, e.A), Get("find." + f.Id), e.Kind == EventKind.Decided ? Get($"find.{f.Id}.{f.Choices[e.B % 100 / 2].Id}") : "");
         }
-        string system = e.Kind == EventKind.TechDone ? Get("tech." + TechIds[e.A]) : e.Kind is EventKind.Claimed or EventKind.SystemTaken or EventKind.WorkBegun or EventKind.WorkStage or EventKind.WorkLost ? SystemName(s.Seed, e.A) : "";
+        if (e.Kind == EventKind.RegionAnswered) { var d = Demands[e.B / 100]; return Get(key, "", SystemName(s.Seed, e.A), Get($"demand.{d.Id}.{d.Answers[e.B % 100].Id}")); }
+        string system = e.Kind == EventKind.TechDone ? Get("tech." + TechIds[e.A]) : e.Kind is EventKind.Claimed or EventKind.SystemTaken or EventKind.WorkBegun or EventKind.WorkStage or EventKind.WorkLost or EventKind.RegionAsked or EventKind.RegionWarned or EventKind.PromiseKept or EventKind.PromiseBroken or EventKind.Seceded ? SystemName(s.Seed, e.A) : "";
         if (e.Kind == EventKind.TechDone && e.Empire == s.Human && e.B == SchoolLevel && Forks.Contains(e.A)) return Get(key, Empire(s, e.Empire), system, "", "", e.B) + " " + Get("school.new");
         return Get(key, Empire(s, e.Empire), system, e.Kind is EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.PactSigned or EventKind.PactEnded or EventKind.Joined ? Empire(s, e.A) : "", e.B >= 0 && e.B < s.Empires.Length ? Empire(s, e.B) : "", e.B);
     }

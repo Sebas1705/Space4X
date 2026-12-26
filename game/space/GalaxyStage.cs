@@ -17,7 +17,7 @@ public partial class GalaxyStage : Node3D
     private sealed class Mark { public Vector3 At, Way = Vector3.Forward; public int Type, Owner, Count, Size; public bool Seen, Fresh = true; public int[] Fleets = []; public Vector3 Goal, GoalWay; }
 
     private Vector3[] _at = []; private int _game = -1, _owners; private Snapshot? _view; private double _time;
-    private MultiMeshInstance3D _stars = null!, _marks = null!, _flashes = null!; private MeshInstance3D _routes = null!, _lanes = null!, _haze = null!, _area = null!;
+    private MultiMeshInstance3D _stars = null!, _marks = null!, _flashes = null!; private MeshInstance3D _routes = null!, _lanes = null!, _bonds = null!, _haze = null!, _area = null!;
     private readonly Dictionary<(int Type, int Owner), MultiMeshInstance3D> _ships = []; private readonly Dictionary<int, Mark> _fleets = [];
     private readonly List<(int System, int A, int B)> _battles = []; private readonly List<(Vector3 At, float Born, float Size, float Seed)> _sparks = [];
     private Task<byte[]>? _painting; private ShaderMaterial _areaPaint = null!; private Texture2D? _areaNow; private float _change = 1; private bool _again;
@@ -32,6 +32,7 @@ public partial class GalaxyStage : Node3D
         _areaPaint = Art.Shade("territory"); _area = this.Put(new PlaneMesh { Size = Vector2.One * Half * 2 }, _areaPaint, new Vector3(0, -2.2f, 0));
         _lanes = this.Put(new ArrayMesh(), Art.Shade("lane"));
         _routes = this.Put(new ArrayMesh(), Art.Shade("route"));
+        _bonds = this.Put(new ArrayMesh(), Art.Shade("bond"));
         _stars = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("sun_sprite"), 0);
         _marks = this.Many(new PlaneMesh { Size = Vector2.One * 2 }, Art.Shade("mark"), 160);
         _flashes = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("flash"), 64);
@@ -60,6 +61,8 @@ public partial class GalaxyStage : Node3D
 
         var r = new HashCode(); r.Add(v.Game); foreach (var x in v.Routes) { r.Add(x.A); r.Add(x.B); foreach (int s in x.Way) r.Add(s); } int ways = r.ToHashCode(); if (ways != _ways) { _ways = ways; Routes(v); }
 
+        var ties = new HashCode(); ties.Add(v.Game); foreach (var (e, x) in Voices(v)) { ties.Add(e.Id); ties.Add(x.Seat); ties.Add(x.Tension / 4); foreach (int s in x.Systems) ties.Add(s); } int bonds = ties.ToHashCode(); if (bonds != _tied) { _tied = bonds; Bonds(v); }
+
         foreach (var f in _fleets.Values) f.Seen = false;
         foreach (var g in v.Fleets.GroupBy(f => (f.Owner, f.From, f.To, f.DaysLeft)))
         {
@@ -81,6 +84,31 @@ public partial class GalaxyStage : Node3D
             foreach (var (at, uv) in new[] { (p - side, new Vector2(0, 0)), (p + side, new Vector2(1, 0)), (q + side, new Vector2(1, l)), (p - side, new Vector2(0, 0)), (q + side, new Vector2(1, l)), (q - side, new Vector2(0, l)) }) { st.SetColor(c); st.SetUV(uv); st.AddVertex(at); }
         }
         st.Commit(mesh); _lanes.Mesh = mesh;
+    }
+
+    private int _tied;
+    /// <summary>The regions that the player hears of: all of the own ones, and those of others once they are restless.</summary>
+    private static IEnumerable<(EmpireView Empire, RegionView Region)> Voices(Snapshot v) => v.Empires.Where(e => e.Alive).SelectMany(e => e.Regions.Where(r => r.Systems.Length > 1 && (v.Human < 0 || e.Id == v.Human || r.Tension >= 40)).Select(r => (e, r)));
+
+    /// <summary>A thread from the seat of each region to everything it speaks for.</summary>
+    private void Bonds(Snapshot v)
+    {
+        var mesh = new ArrayMesh(); var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles); bool any = false;
+        foreach (var (e, r) in Voices(v))
+        {
+            var c = new Color(Looks.Of(e.Id), r.Tension / 100f);
+            foreach (int s in r.Systems)
+            {
+                if (s == r.Seat) continue; any = true; const int steps = 10; Vector3 a = _at[r.Seat], b = _at[s], side = (b - a).Normalized().Cross(Vector3.Up).Normalized(); float l = a.DistanceTo(b), bend = l * .10f * (s % 2 == 0 ? 1 : -1);
+                Vector3 Along(float t) => a.Lerp(b, .06f + .86f * t) + side * bend * 4 * t * (1 - t) + Vector3.Up * Unit * (.02f + .5f * t * (1 - t) * l / Unit * .25f);
+                for (int k = 0; k < steps; k++)
+                {
+                    float t = k / (float)steps, u = (k + 1) / (float)steps; Vector3 p = Along(t), q = Along(u), w = side * Unit * .06f;
+                    foreach (var (at, uv) in new[] { (p - w, new Vector2(0, t * l)), (p + w, new Vector2(1, t * l)), (q + w, new Vector2(1, u * l)), (p - w, new Vector2(0, t * l)), (q + w, new Vector2(1, u * l)), (q - w, new Vector2(0, u * l)) }) { st.SetColor(c); st.SetUV(uv); st.AddVertex(at); }
+                }
+            }
+        }
+        if (any) st.Commit(mesh); _bonds.Mesh = mesh;
     }
 
     private int _ways; private double _sail; private Vector3[][] _tracks = [];
@@ -198,6 +226,7 @@ public partial class GalaxyStage : Node3D
         void Ring(Vector3 at, float size, Color c, int kind, float progress = 0) { if (n >= marks.InstanceCount) return; marks.SetInstanceTransform(n, new Transform3D(Basis.FromScale(Vector3.One * size * Unit), at)); marks.SetInstanceColor(n, c); marks.SetInstanceCustomData(n++, new Color(kind, progress, 0, 0)); }
         foreach (var e in v.Empires) if (e.Alive) Ring(_at[e.Capital], .55f, Looks.Of(e.Id), 0);
         foreach (var e in v.Empires) if (e.Work.At >= 0) Ring(_at[e.Work.At], .80f, Looks.Of(e.Id).Lightened(.2f), 6, Halo.Built(e.Work, _stages) / Halo.Pieces);
+        foreach (var (e, x) in Voices(v)) { float t = x.Tension / 100f; Ring(_at[x.Seat], .74f, Looks.Of(e.Id).Lerp(new Color(1, .24f, .10f), Mathf.SmoothStep(.30f, .75f, t)), x.Asks >= 0 && e.Id == v.Human ? 8 : 7, t); }
         if (selected >= 0) Ring(_at[selected], .52f, new Color(.9f, .95f, 1), 1); if (hover >= 0 && hover != selected) Ring(_at[hover], .46f, new Color(.7f, .8f, 1), 2);
         if (v.Me is { Alive: true } me) foreach (var p in me.Projects)
         {

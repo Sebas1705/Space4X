@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0 - 2026-12-26
+
+- Colonies far from your capital form regions with a voice. They ask for work, a guard, a lighter levy or a say, and you grant it, bargain, promise or refuse.
+- Promises have a date. Keep them and the region calms down; break them and it will not forget.
+- The tenser a region is, the more of its output it holds back. After a last warning it leaves and becomes a state of its own, with its worlds, ships and technologies. Let it go or fight for it.
+- Every seat has a hall over its first world, lit by the mood of its people. Threads on the map tie each region to its seat, and they redden and tear as the tension grows.
+- Four new models show what a region asks for: a round hall, a half-built tower with its crane, a world inside a ring of eyes and a pair of scales.
+- The pages of colonies and systems tell the tension, where it is heading and why, and what you have promised. A new advisor can listen for you.
+- The Threshold costs less insight, because regions slow the leader down.
+- Saves of earlier versions cannot be opened.
+
 ## 0.7.0 - 2026-12-26
 
 - Technology is worth choosing: twelve technologies with three strong levels, each one 35 % cheaper while your empire lives through what it is about.

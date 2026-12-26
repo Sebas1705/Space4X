@@ -28,7 +28,9 @@ public sealed record RulesDef(
     int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent,
     int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin,
     int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent,
-    int SchoolLevel, int PracticePercent);
+    int SchoolLevel, int PracticePercent,
+    int RegionJumps, int RegionVoices, int RegionMonths, int RegionBase, int RegionMood, int RegionApart, int RegionPride, int RegionAsk, int RegionLast, int RegionPause, int RegionDays, int RegionGuard, int RegionMilitia, int RegionExample, int RegionGrudge,
+    int PromiseKept, int PromiseBroken);
 
 /// <summary>The rules as data. Amounts are thousandths; durations are days; everything else is whole numbers or percentages.</summary>
 public sealed class Content
@@ -38,6 +40,7 @@ public sealed class Content
     public required SpeciesDef[] Species { get; init; }
     public required TechDef[] Techs { get; init; }
     public required FindDef[] Finds { get; init; }
+    public required DemandDef[] Demands { get; init; }
     public required RulesDef Rules { get; init; }
     public ulong Hash { get; private set; }
 
@@ -68,7 +71,7 @@ public sealed class Content
         catch (JsonException e) { throw new InvalidDataException("Invalid content: " + e.Message, e); }
         c.Validate();
         // Hash the parsed rules, not the text: line endings and spacing do not matter.
-        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Rules }));
+        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Rules }));
         return c;
     }
 
@@ -95,6 +98,14 @@ public sealed class Content
                         && (o.Next.Length == 0 || Finds.Any(x => x.Id == o.Next && x.Chain)) && (o.Habitability == 0 || f.World), $"answer {f.Id}.{c.Id} has an impossible outcome");
             }
         }
+        Need(Demands.Length == Enum.GetValues<Demand>().Length && Demands.Select((d, i) => (int)d.Id == i).All(x => x), "every demand must be there, in order");
+        foreach (var d in Demands)
+        {
+            Unique(d.Answers.Select(a => a.Id), $"answer to {d.Id}");
+            Need(d.Answers.Length >= 2 && d.Answers[^1] is { Relief: < 0, Cost: 0, Ships: 0, Promise: Promise.None }, $"demand {d.Id} needs two answers, and the last one is a free refusal: it is taken when nobody answers");
+            Need(d.Answers.All(a => a is { Cost: >= 0, Facilities: >= 0, Ships: >= 0, Share: >= 0 and < 100, Days: >= 0, Calm: > -100, Council: >= 0 and < 100 } && (a.Promise == Promise.None || a.Days > 0)), $"demand {d.Id} has an impossible answer");
+        }
+        Need(Rules.RegionAsk < Rules.RegionLast && Rules.RegionLast < 100 && Rules.RegionJumps > 1, "a region asks before it warns, and warns before it leaves");
         Need(typeof(RulesDef).GetProperties().All(p => p.PropertyType != typeof(int) || (int)p.GetValue(Rules)! > 0), "rules must be positive");
         Prey = Ships.Select(s => s.StrongAgainst.Length == 0 ? -1 : Array.FindIndex(Ships, o => o.Id == s.StrongAgainst)).ToArray();
         for (int i = 0; i < Ships.Length; i++) Need(Prey[i] >= 0 || Ships[i].StrongAgainst.Length == 0, $"ship {Ships[i].Id} names an unknown ship");

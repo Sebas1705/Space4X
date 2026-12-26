@@ -73,5 +73,6 @@ public sealed partial class World
     }
 
     /// <summary>Systems an empire can lose to another in the war they are fighting.</summary>
-    public int WarLimit(int loser, int winner) => Math.Max(R.WarLossMin, Empires[loser].Stake[winner] * R.WarLossPercent / 100);
+    public int WarLimit(int loser, int winner) => Empires[loser].Parent == winner ? Systems.Count : // whoever left can be brought back whole
+         Math.Max(R.WarLossMin, Empires[loser].Stake[winner] * R.WarLossPercent / 100);
 }

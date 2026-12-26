@@ -90,6 +90,7 @@ public partial class Main
             var see = new Act(T("find.look"), () => _map.VisitFind(id), Icon: "enter");
             if (find.Open) p.Buttons(new Act(T("find.decide"), () => OpenFind(id), On: true, Icon: "find"), see); else if (me.Projects.Any(x => x.Kind == ProjectKind.Study && x.Target == id)) p.Buttons(see); else p.Buttons(Try(T("do.study", v.Terms!.StudyDays), CommandKind.Study, id, icon: "survey"), see);
         }
+        if (mine && me!.Regions.FirstOrDefault(r => r.Systems.Contains(id)) is { } voice) { p.Line(); RegionBlock(p, v, voice, true); }
         if (v.Empires.FirstOrDefault(e => e.Work.At == id) is { } maker) { p.Line(); WorkBlock(p, v, maker, false); }
         else if (mine && me!.Alive && me.Work.At < 0 && s.Colonies > 0 && me.TechLevels.Sum() >= C.Rules.WorkTechs) { p.Line(); p.Buttons(Begin(v, me, id)); }
         if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", v.Terms!.SurveyDays), CommandKind.Survey, id, icon: "survey")); }
@@ -158,6 +159,11 @@ public partial class Main
             bool locked = Has(Duties.Colonies); string? tip = locked ? T("locked") : null; p.Note(T("all"));
             p.Buttons([.. Enum.GetValues<Policy>().Select(x => new Act(T("policy." + (int)x), () => { _allPolicy = x; _host.GovernAll(x, x == Policy.Direct ? 0 : _allBudget); }, !locked, Tip: tip))]);
             p.Note(T("budget")); p.Buttons(Budgets(_allBudget, b => { _allBudget = b; if (_allPolicy != Policy.Direct) _host.GovernAll(_allPolicy, b); }, !locked, tip));
+        }
+        if (v.Me is { Alive: true } me)
+        {
+            p.Line(); p.Text(T("regions"), Colors.White, 18); if (me.Regions.Length == 0) p.Note(T("regions.none", C.Rules.RegionJumps));
+            foreach (var r in me.Regions.OrderByDescending(r => r.Tension)) RegionBlock(p, v, r, false); p.Line();
         }
         p.Note(T("sort"));
     }
@@ -276,6 +282,7 @@ public partial class Main
         foreach (var e in v.Empires)
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
+            if (e.Parent >= 0) p.Note(T("free.was", Empire(v, e.Parent)));
             if (!e.Alive) continue;
             var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));
             if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : new Color("ffd27a")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
@@ -292,7 +299,7 @@ public partial class Main
             }
             p.Text(war ? T("rel.war", since / 30) : truce > 0 && me.Since[e.Id] > 0 ? T("rel.truce", truce / 30 + 1) : T("rel.peace"), war ? Bad : null);
             int id = e.Id; var show = new Act(T("show"), () => { Choose(e.Capital); _map.Centre(e.Capital); }, Icon: "enter");
-            if (war && me.Wars.First(x => x.With == e.Id) is var mine && e.Wars.First(x => x.With == v.Human) is var theirs) { p.Note(T("war.limits", theirs.Limit - theirs.Lost, mine.Limit - mine.Lost)); if (mine.HelpingWith >= 0) p.Note(T("war.helping", Empire(v, mine.HelpingWith))); }
+            if (war && me.Wars.First(x => x.With == e.Id) is var mine && e.Wars.First(x => x.With == v.Human) is var theirs) { p.Note(e.Parent == v.Human ? T("free.back") : T("war.limits", theirs.Limit - theirs.Lost, mine.Limit - mine.Lost)); if (mine.HelpingWith >= 0) p.Note(T("war.helping", Empire(v, mine.HelpingWith))); }
             if (!war && _askWar == id && e.Pacts.Length > 0) p.Text(T("war.defended", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With)))), Bad);
             bool asks = e.Offers.Contains(v.Human), asked = me.Offers.Contains(id); if (!war && asks) p.Text(T("pact.asks"), Good); else if (!war && asked) p.Note(T("pact.sent"));
             var deal = asked && !asks ? Try(T("pact.undo"), CommandKind.LeavePact, id) : Try(T(asks ? "pact.accept" : "pact"), CommandKind.OfferPact, id, tip: T("pact.tip", World.MaxPacts), icon: "pact") with { On = asks };
@@ -306,7 +313,7 @@ public partial class Main
     private void AdvisorsPage(Page p, Snapshot v)
     {
         p.Title(T("tab.Advisors")); p.Note(T("advisors"));
-        foreach (var d in new[] { Duties.Survey, Duties.Finds, Duties.Research, Duties.Expand, Duties.Colonies, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy })
+        foreach (var d in new[] { Duties.Survey, Duties.Finds, Duties.Research, Duties.Expand, Duties.Colonies, Duties.Regions, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy })
             p.Buttons(new Act((Has(d) ? "✓ " : "") + T("duty." + d), () => { _host.Delegate(d, !Has(d)); if (d == Duties.Fleets) _map.Chosen.Clear(); }, v.Me is { Alive: true }, Has(d)));
         p.Line(); p.Buttons(new Act((_host.AutoPause ? "✓ " : "") + T("autopause"), () => { _host.AutoPause = !_host.AutoPause; WriteTexts(); }, On: _host.AutoPause));
         if (v.Me is { Boons.Length: > 0 } me) { p.Line(); p.Text(T("boons"), new Color("ffd27a"), 17); foreach (var b in me.Boons) p.Note(T(b.DaysLeft > 0 ? "out.for" : "out.ever", (b.Percent > 0 ? "+" : "") + b.Percent, T("effect." + b.Effect), (b.DaysLeft + SimHost.Year - 1) / SimHost.Year)); }

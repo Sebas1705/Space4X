@@ -56,6 +56,27 @@ public partial class Main
                 _host.Speed = 0; SetTab(Tab.Research); foreach (int t in Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf.Contains(t))) { _tech = t; WriteTexts(); await Frames(3); _scroll.ScrollVertical = 9999; await Settle(.8); await Picture("school-" + C.Techs[t].Id); }
                 if (only == "schools") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
             }
+            if (Want("regions"))
+            {
+                // Everything is refused, so that all of it happens: the asking, the last warning and the leaving.
+                _host.Delegate(Duties.Regions, false); _host.AutoPause = true; _map.Leave(); var seen = new System.Collections.Generic.HashSet<Demand>(); bool warned = false, told = false; ulong end = Time.GetTicksMsec() + 80_000; _host.Speed = 4;
+                while (Time.GetTicksMsec() < end && Now.Empires.All(e => e.Parent != 0))
+                {
+                    if (!_find.Visible) { if (_alert.Visible) { if (_host.Current.News.Any(n => n.Kind == EventKind.Seceded && n.B == 0)) break; _alert.Visible = false; } if (_host.Speed == 0 && _host.Alerts.IsEmpty) _host.Speed = 4; await Frames(1); continue; }
+                    if (_regionAt < 0) { CloseFind(false); continue; } if (_regionDone is not null) { if (!told) { told = true; await Settle(.8); await Picture("region-told"); } CloseFind(false); continue; }
+                    int at = _regionAt; var r = RegionAt(at)!; bool first = seen.Add((Demand)r.Asks);
+                    if (first) { await Settle(1); await Picture("region-" + (Demand)r.Asks); }
+                    if (r.Warned && !warned)
+                    {
+                        warned = true; await Settle(1); await Picture("region-last"); _find.Visible = false; SetTab(Tab.Colonies); WriteTexts(); _map.ResetView(); await Settle(2.5); await Picture("region-galaxy"); _map.Centre(at); _map.Closer(4); await Settle(2.5); await Picture("region-closer");
+                        VisitRegion(at); await Frames(30); await Settle(3); await Picture("region-hall"); _map.Leave(); await Settle(1); _find.Visible = true;
+                    }
+                    Order(CommandKind.AnswerRegion, at, C.Demands[r.Asks].Answers.Length - 1); await Until(() => RegionAt(at) is not { Asks: >= 0 }, "an answer"); await Frames(3);
+                }
+                GD.Print($"regions: alive {Now.Me?.Alive}, year {Now.Day / 360}, asked {string.Join(" ", seen)}, warned {warned}, free {Now.Empires.Count(e => e.Parent == 0)}");
+                if (Now.Empires.FirstOrDefault(e => e.Parent == 0) is { } free) { ulong wait = Time.GetTicksMsec() + 3000; while (!_alert.Visible && Time.GetTicksMsec() < wait) await Frames(1); _host.Speed = 0; await Frames(10); await Picture("region-left"); _alert.Visible = false; SetTab(Tab.Empires); WriteTexts(); _map.Centre(free.Seat); _map.Closer(3); await Settle(3); await Picture("region-free"); }
+                CloseFind(false); _host.AutoPause = false; _host.Delegate(Duties.All, true); if (only == "regions") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+            }
             if (Want("work"))
             {
                 async Task At(string name, Func<EmpireView, bool> when) { _map.Leave(); _host.Speed = 4; await Until(() => { _alert.Visible = false; if (!Now.Empires.Any(when)) return false; _host.Speed = 1; return true; }, name, 55); await Frames(4); if (Now.Empires.FirstOrDefault(when) is not { } e) return; GD.Print($"{name}: year {Now.Day / 360}, empire {e.Id}, stage {e.Work.Stage} {e.Work.Percent} %, {Engine.GetFramesPerSecond()} fps"); _tab = Tab.System; Choose(e.Work.At); await Visit(e.Work.At); await Settle(1.5); GD.Print($"inside {Engine.GetFramesPerSecond()} fps"); await Picture(name); }

@@ -26,8 +26,9 @@ public static class Program
             case "peace": return Peace();
             case "research": return Research();
             case "schools": return Schools();
+            case "regions": return Regions();
             case "bench": return Bench();
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, finds, peace, research, schools, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, finds, peace, research, schools, regions, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
         }
 
         int Run()
@@ -57,7 +58,7 @@ public static class Program
                 catch (Exception e) { problems.Add($"day {w?.Day}: {e.GetType().Name}: {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
                 if (w is null) { lines[g] = $"seed {seed + g} FAILED {problems[0]}"; Interlocked.Increment(ref bad); return; }
                 bool ok = problems.Count == 0 && stuck == 0; if (!ok) Interlocked.Increment(ref bad);
-                var own = Enumerable.Range(0, empires).Select(i => w.Systems.Count(s => s.Owner == i));
+                var own = Enumerable.Range(0, w.Empires.Count).Select(i => w.Systems.Count(s => s.Owner == i));
                 lines[g] = $"seed {seed + g,4} {(ok ? "ok    " : "FAILED")} systems {string.Join('/', own),-14} pop {w.Colonies.Sum(c => c.Population) / 1000,5} colonies {w.Colonies.Count,3} techs {string.Join('/', w.Empires.Select(e => e.Techs.Sum())),-12} wars {wars,3} taken {taken,4} (last 50 years {late,3}) winner {w.Winner,2} year {won,3} sum {w.Checksum():X16}"
                     + (stuck > 0 ? $" stuck {stuck}" : "") + (problems.Count > 0 ? $" problems {problems.Count}: {problems[0]}" : "");
             });
@@ -126,14 +127,14 @@ public static class Program
                     }
                     else
                     {
-                        var known = new bool[systems];
+                        var known = new bool[systems]; var all = bots.ToList();
                         void Remember(Empire e) { for (int s = 0; s < systems; s++) known[s] |= e.Surveyed[s]; }
                         foreach (var e in w.Empires) Remember(e);
                         while (w.Day < years * Year)
                         {
                             int d = w.Day / decade;
                             if (w.Day % decade == 0) Interlocked.Add(ref alive[d], w.Empires.Count(e => e.Alive));
-                            foreach (var b in bots) b.Act(w);
+                            Game.Join(w, all); foreach (var b in all) b.Act(w);
                             foreach (var x in w.Events) if (x.Kind == EventKind.Decided) Remember(w.Empires[x.Empire]);
                             w.Step();
                             foreach (var x in w.Events)
@@ -147,7 +148,7 @@ public static class Program
                         }
                     }
                     int Held(int e) => w.Systems.Count(s => s.Owner == e); int mine = Held(me);
-                    if (mine > 0 && Enumerable.Range(0, empires).All(e => Held(e) <= mine)) Interlocked.Increment(ref wins[(int)style]);
+                    if (mine > 0 && Enumerable.Range(0, w.Empires.Count).All(e => Held(e) <= mine)) Interlocked.Increment(ref wins[(int)style]);
                 });
             }
             int share = surveys == 0 ? 0 : found * 100 / surveys; double[] each = [.. opened.Select((n, d) => n / (double)Math.Max(1, alive[d]))];
@@ -171,7 +172,7 @@ public static class Program
                     if (x.Day % (50 * Year) != 0) return;
                     int m = x.Day / (50 * Year) - 1; int Held(int e) => x.Systems.Count(s => s.Owner == e); int mine = Held(me);
                     if (x.Empires[me].Alive) Interlocked.Increment(ref alive[m]); Interlocked.Add(ref share[m], mine * 100 / systems);
-                    if (mine > 0 && Enumerable.Range(0, empires).All(e => Held(e) <= mine)) Interlocked.Increment(ref led[m]);
+                    if (mine > 0 && Enumerable.Range(0, x.Empires.Count).All(e => Held(e) <= mine)) Interlocked.Increment(ref led[m]);
                 });
             });
             for (int m = 0; m < marks; m++) Console.WriteLine($"year {(m + 1) * 50,3}: the peaceful empire is alive in {alive[m] * 100 / games} %, leads in {led[m] * 100 / games} %, holds {share[m] / games} % of the galaxy");
@@ -190,7 +191,7 @@ public static class Program
                 Game.Play(w, bots, mid); if (k == 0) first[g] = string.Join(" > ", w.Log.Where(x => x.Command.Kind == CommandKind.Research && x.Command.Empire == me).Take(3).Select(x => content.Techs[x.Command.A].Id)); output[k, g] = Output(w, me); Interlocked.Add(ref levels[k], w.TechLevels(me)); Interlocked.Add(ref lands[k], w.Holds(me));
                 if (years * Year <= mid) return;
                 Game.Play(w, bots, years * Year); if (w.Winner == me) Interlocked.Increment(ref won[k]); int mine = w.Holds(me);
-                if (mine > 0 && Enumerable.Range(0, empires).All(e => w.Holds(e) <= mine)) Interlocked.Increment(ref led[k]);
+                if (mine > 0 && Enumerable.Range(0, w.Empires.Count).All(e => w.Holds(e) <= mine)) Interlocked.Increment(ref led[k]);
             });
             var openings = first.GroupBy(x => x).OrderByDescending(x => x.Count()).ToArray(); Console.WriteLine($"openings of the best choice (first 3): {openings.Length} kinds in {games} games, the most common {openings[0].Count() * 100 / games} %: {openings[0].Key}");
             Console.WriteLine($"first of all: {string.Join(", ", first.GroupBy(x => x.Split(' ')[0]).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count() * 100 / games} %"))}");
@@ -213,7 +214,7 @@ public static class Program
                     if (x.Day == mid) for (int e = 0; e < empires; e++) { if (e == me) Interlocked.Add(ref output[k], Output(x, e)); Interlocked.Add(ref all[k], Output(x, e)); }
                     if (k == schools.Length && x.Day % Year == 0) foreach (int s in schools) for (int e = 0; e < empires; e++) if (x.Empires[e].Techs[s] > 0 && !had[g * empires + e].Contains(s)) { had[g * empires + e].Add(s); Interlocked.Increment(ref taken[s]); Interlocked.Add(ref year[s], x.Day / Year); }
                 });
-                int mine = w.Holds(me); if (mine > 0 && Enumerable.Range(0, empires).All(e => w.Holds(e) <= mine)) Interlocked.Increment(ref led[k]);
+                int mine = w.Holds(me); if (mine > 0 && Enumerable.Range(0, w.Empires.Count).All(e => w.Holds(e) <= mine)) Interlocked.Increment(ref led[k]);
             });
             int bad = 0;
             for (int k = 0; k < schools.Length; k++)
@@ -224,16 +225,58 @@ public static class Program
             Console.WriteLine($"free to choose: {output[^1] * 100 / Math.Max(1, all[^1])} % of the output, leads {led[^1] * 100 / games} %"); return bad == 0 ? 0 : 1;
         }
 
+        // Does every long game have an inner crisis, what do the bots answer, and does it matter whether anybody listens?
+        int Regions()
+        {
+            var demands = content.Demands; var chosen = demands.Select(d => new int[d.Answers.Length]).ToArray(); var asked = new int[games]; var warned = new int[games]; var left = new int[games]; var first = new int[games]; var length = new int[games];
+            int kept = 0, broken = 0, regions = 0, tension = 0, brought = 0, alive = 0, grown = 0, home = 0, own = 0; var ears = Enum.GetValues<Ears>(); var output = new long[ears.Length]; var gone = new int[ears.Length]; var lands = new long[ears.Length]; var led = new int[ears.Length];
+            Parallel.For(0, games * ears.Length, many, i =>
+            {
+                int g = i / ears.Length, k = i % ears.Length, me = g % empires; var w = new World(content, new Setup((ulong)(seed + g), systems, empires)); var bots = Game.Bots(empires).ToList(); bots[me] = new Bot(me, new Style(Regions: ears[k]));
+                var born = new Dictionary<int, int>(); bool counted = true;
+                while (w.Day < years * Year)
+                {
+                    Game.Join(w, bots); foreach (var b in bots) b.Act(w); w.Step();
+                    if (w.Winner >= 0) counted = false; // a long game ends when somebody wins it
+                    foreach (var x in w.Events)
+                    {
+                        if (x.Kind == EventKind.Seceded && x.B == me) Interlocked.Increment(ref gone[k]);
+                        if (k != 0 || !counted) continue;
+                        switch (x.Kind)
+                        {
+                            case EventKind.RegionAsked: asked[g]++; break;
+                            case EventKind.RegionWarned: warned[g]++; if (first[g] == 0) first[g] = x.Day / Year; if (x.Empire == me) Interlocked.Increment(ref own); break;
+                            case EventKind.RegionAnswered: Interlocked.Increment(ref chosen[x.B / 100][x.B % 100]); break;
+                            case EventKind.PromiseKept: Interlocked.Increment(ref kept); break;
+                            case EventKind.PromiseBroken: Interlocked.Increment(ref broken); break;
+                            case EventKind.Seceded: left[g]++; born[x.Empire] = x.Day; break;
+                        }
+                    }
+                    w.Events.Clear(); w.Log.Clear(); if (counted) length[g] = w.Day / Year;
+                    if (k == 0 && w.Day == Math.Min(100, years) * Year) foreach (var e in w.Empires) { Interlocked.Add(ref regions, e.Regions.Count); Interlocked.Add(ref tension, e.Regions.Sum(r => r.Tension / 10)); if (e.Alive) Interlocked.Increment(ref home); }
+                    if (k == 0) foreach (var (id, day) in born) if (w.Day == day + 20 * Year) { Interlocked.Increment(ref grown); if (w.Empires[id].Alive) Interlocked.Increment(ref alive); else Interlocked.Increment(ref brought); }
+                }
+                Interlocked.Add(ref output[k], Output(w, me)); Interlocked.Add(ref lands[k], w.Holds(me)); int mine = w.Holds(me); if (mine > 0 && Enumerable.Range(0, w.Empires.Count).All(e => w.Holds(e) <= mine)) Interlocked.Increment(ref led[k]);
+            });
+            int share = warned.Count(n => n > 0) * 100 / games; var when = first.Where(y => y > 0).Order().ToArray();
+            Console.WriteLine($"games with an inner crisis before they end: {share} % (the first in year {(when.Length > 0 ? when[when.Length / 2] : 0)}, median); with a secession {left.Count(n => n > 0) * 100 / games} %; the empire under study has {own / (double)games:F1} crises");
+            Console.WriteLine($"each game: {asked.Sum() / (double)games:F1} petitions, {warned.Sum() / (double)games:F1} last warnings, {left.Sum() / (double)games:F1} secessions in {length.Sum() / games} years; year 100: {regions / (double)Math.Max(1, home):F1} regions for each empire, tension {tension / Math.Max(1, regions)}");
+            for (int d = 0; d < demands.Length; d++) { int n = Math.Max(1, chosen[d].Sum()); Console.WriteLine($"  {demands[d].Id,-7}{chosen[d].Sum(),6}  {string.Join("   ", demands[d].Answers.Select((a, j) => $"{a.Id} {chosen[d][j] * 100 / n} %"))}"); }
+            Console.WriteLine($"promises kept {kept}, broken {broken}; new states after twenty years: {alive} of {grown} still there");
+            foreach (var e in ears) Console.WriteLine($"{e,-5} loses {gone[(int)e] / (double)games:F1} regions, ends with {lands[(int)e] / games} systems and {output[(int)e] * 100 / Math.Max(1, output[0])} % of the output, leads in {led[(int)e] * 100 / games} %");
+            return share >= 90 ? 0 : 1;
+        }
+
         static long Output(World w, int empire) { long n = 0; foreach (var c in w.Colonies) if (c.Owner == empire) n += c.LastOutput.Sum(); return n; }
 
         int Bench()
         {
             var w = new World(content, new Setup((ulong)seed, systems, empires)); var bots = Game.Bots(empires);
             Game.Play(new World(content, new Setup(99, systems, empires)), bots, 10 * Year); // warm up
-            var step = new List<double>(); double early = 0, late = 0; long begin = Stopwatch.GetTimestamp();
+            var all = bots.ToList(); var step = new List<double>(); double early = 0, late = 0; long begin = Stopwatch.GetTimestamp();
             while (w.Day < years * Year)
             {
-                long t0 = Stopwatch.GetTimestamp(); foreach (var b in bots) b.Act(w); w.Step(); w.Events.Clear();
+                long t0 = Stopwatch.GetTimestamp(); Game.Join(w, all); foreach (var b in all) b.Act(w); w.Step(); w.Events.Clear();
                 double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds; step.Add(ms);
                 if (w.Day <= years * Year / 4) early += ms; else if (w.Day > years * Year * 3 / 4) late += ms;
             }

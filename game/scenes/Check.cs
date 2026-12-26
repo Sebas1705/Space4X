@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "play,finds,research,pacts,work,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
+            string only = Arg("--only", "play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -107,7 +107,7 @@ public partial class Main
         int wars = Now.Me!.Enemies.Length; await Push(_tabs, Texts.Get("tab.Empires")); await Push(_page, Texts.Get("war")); Expect(Now.Me!.Enemies.Length == wars, "one press on war only asks"); await Push(_page, Texts.Get("war.sure")); await Until(() => Now.Me!.Enemies.Length == wars + 1, "the second one declares it"); await Picture("empires");
         await Push(_page, Texts.Get("peace")); await Frames(10); Expect(_host.Refused.IsEmpty && _host.Error is null, "peace can be offered");
         await Push(_tabs, Texts.Get("tab.Colonies")); await Push(_page, Texts.Get("policy.1")); await Until(() => Now.Colonies.Where(c => c.Owner == 0).All(c => c.Policy == Policy.Growth), "one press governs all colonies"); await Picture("colonies");
-        await Push(_tabs, Texts.Get("tab.Advisors")); foreach (var d in new[] { Duties.Research, Duties.Expand, Duties.Colonies, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy }) await Push(_page, Texts.Get("duty." + d));
+        await Push(_tabs, Texts.Get("tab.Advisors")); foreach (var d in new[] { Duties.Research, Duties.Expand, Duties.Colonies, Duties.Regions, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy }) await Push(_page, Texts.Get("duty." + d));
         await Until(() => Now.Duties == Duties.All, "every area can be handed over"); await Picture("advisors");
         await Push(_page, "✓ " + Texts.Get("duty.Fleets")); await Until(() => (Now.Duties & Duties.Fleets) == 0, "and taken back"); await Push(_page, Texts.Get("duty.Fleets"));
         _host.Speed = 4; end = Time.GetTicksMsec() + 20_000; while (Now.Day < 45 * 360 && Now.Me!.Alive && Time.GetTicksMsec() < end) { _alert.Visible = false; _host.Speed = 4; await Frames(5); }
@@ -177,6 +177,25 @@ public partial class Main
         if (Now.Me!.Finds.FirstOrDefault(f => !f.Open) is not { } signal) { Expect(false, "the signal is gone"); return; }
         await Push(_warnings, Texts.Get("warn.signal", Texts.SystemName(Now.Seed, signal.System))); Expect(_map.Selected == signal.System, "its button shows where"); await Push(_page, Texts.Get("do.study", Now.Terms!.StudyDays)); await Until(() => Now.Me!.Projects.Any(p => p.Kind == ProjectKind.Study), "an explorer goes there");
         _map.VisitFind(signal.System); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Frames(20); await Picture("study"); _host.AutoPause = true; _host.Speed = 3; await Until(() => _find.Visible && _findAt == signal.System, "and finds out what it is"); await Picture("signal"); CloseFind(false); _host.Speed = 0; await Outside();
+    }
+
+    /// <summary>A region from its first question to its own flag.</summary>
+    private async Task Regions()
+    {
+        _host.AutoPause = true; StartGame(new Setup(21), true); await Until(() => Now.Human == 0 && Now.Seed == 21 && Now.Day < 60, "a game that will grow too wide"); _host.Delegate(Duties.All & ~Duties.Regions, true); await Outside();
+        async Task Next(Func<bool> ready, double seconds, string what) { ulong end = Time.GetTicksMsec() + (ulong)(seconds * 1000); while (!ready() && Time.GetTicksMsec() < end) { if (!_find.Visible) { _alert.Visible = false; if (_host.Speed == 0 && _host.Alerts.IsEmpty) _host.Speed = 4; } await Frames(1); } Expect(ready(), what); }
+        await Next(() => _find.Visible && _regionAt >= 0, 45, "a region asks for something"); if (_regionAt < 0) return; await Frames(3); int at = _regionAt; var r = RegionAt(at)!; string name = SystemNameOf(at); var def = C.Demands[r.Asks]; Expect(_host.Speed == 0 && r.Tension >= C.Rules.RegionAsk && r.DaysLeft > C.Rules.RegionDays - 40, "and the game waits for the answer");
+        foreach (string language in new[] { "en", "es" }) { Texts.Language = language; WriteTexts(); await Frames(4); foreach (var a in def.Answers) Expect(All<Button>(_findPage).Any(b => b.IsVisibleInTree() && b.Text == Texts.Get($"demand.{def.Id}.{a.Id}")), $"it can be answered with {a.Id} in {language}"); Expect(_find.GetGlobalRect().End.Y <= GetViewportRect().Size.Y, "and the card fits"); }
+        await Push(_findPage, Texts.Get("find.later")); Expect(!_find.Visible, "it can wait"); _host.Speed = 0; await Frames(4); _host.Alerts.Clear(); await Push(_warnings, Texts.Get("warn.region", name)); Expect(_find.Visible && _regionAt == at, "the button over the map brings it back");
+        await Push(_findPage, Texts.Get("region.see")); await Frames(5); Expect(!_find.Visible && _map.Inside == at && _map.Near.HallAt is { } hall && (_map.GlobalPosition + _map.PositionOf(hall)).DistanceTo(_map.GetGlobalRect().GetCenter()) < 40, "one press goes to its hall"); await Picture("hall");
+        await Push(_page, Texts.Get("region.listen")); int before = RegionAt(at)!.Tension; await Push(_findPage, Texts.Get($"demand.{def.Id}.{def.Answers[^1].Id}")); await Until(() => _regionDone is not null, "the answer is told at once, while paused"); Expect(RegionAt(at) is { Asks: < 0 } now && now.Tension == before - def.Answers[^1].Relief, "and the tension moved as the card had said"); await Picture("told"); await Push(_findPage, Texts.Get("ok")); Expect(!_find.Visible, "the card closes"); await Outside();
+        await Push(_tabs, Texts.Get("tab.Colonies")); Expect(All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == Texts.Get("region", name)), "the page of colonies lists it"); await Picture("page");
+        // From here on everything is refused.
+        bool warned = false; ulong stop = Time.GetTicksMsec() + 60_000; bool Left() => Now.Empires.Any(e => e.Parent == 0);
+        while (!Left() && Time.GetTicksMsec() < stop) { await Next(() => Left() || (_find.Visible && _regionAt >= 0), 45, "the next question"); if (Left()) break; if (_regionDone is not null) { CloseFind(false); continue; } if (RegionAt(_regionAt) is not { Asks: >= 0 } x) { CloseFind(false); continue; } if (x.Warned && !warned) { warned = true; await Picture("last"); } int seat = _regionAt; Order(CommandKind.AnswerRegion, seat, C.Demands[x.Asks].Answers.Length - 1); await Until(() => RegionAt(seat) is not { Asks: >= 0 }, "a refusal"); await Frames(3); CloseFind(false); }
+        Expect(warned && Left(), "a region that is never heard warns and then leaves"); if (!Left()) return; var free = Now.Empires.First(e => e.Parent == 0); for (int i = 0; i < 200 && !_alert.Visible; i++) await Frames(1); Expect(_alert.Visible && _host.Speed == 0, "the game stops to tell it"); await Picture("left");
+        Expect(Texts.Empire(Now, free.Id) == Texts.Get("empire.free", SystemNameOf(free.Seat)) && Now.Me!.Enemies.Contains(free.Id), "it has the name of its seat and is an enemy"); await Push(_alert, Texts.Get("free.let")); await Until(() => !Now.Me!.Enemies.Contains(free.Id), "one press lets it go"); _host.Speed = 0; _host.Alerts.Clear(); _alert.Visible = false; if (_find.Visible) CloseFind(false); await Outside();
+        await Push(_tabs, Texts.Get("tab.Empires")); Expect(All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == Texts.Get("free.was", Texts.Empire(Now, 0))), "the page of empires tells where it came from"); _host.AutoPause = false; _host.Delegate(Duties.All, true);
     }
 
     /// <summary>The Threshold from the first stone to the end of the game.</summary>

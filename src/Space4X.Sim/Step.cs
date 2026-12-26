@@ -195,7 +195,7 @@ public sealed partial class World
         int best = -1;
         for (int i = 0; i < Colonies.Count; i++) if (Colonies[i].Owner == empire && (best < 0 || Colonies[i].Population > Colonies[best].Population)) best = i;
         if (best >= 0) { e.Capital = best; _fromCapital[empire] = Jumps(SystemOf(best)); return; }
-        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Research = -1; DropWork(empire);
+        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Regions.Clear(); e.Research = -1; DropWork(empire);
         foreach (var s in Systems) if (s.Owner == empire) { s.Owner = -1; s.Siege = 0; s.SiegeBy = -1; }
         Fleets.RemoveAll(f => f.Owner == empire);
         for (int o = 0; o < Empires.Count; o++) { if (e.AtWar[o]) SetWar(empire, o, false); if (e.Pact[o] > 0) SetPact(empire, o, false); Empires[o].PactOffer[empire] = 0; }
@@ -294,7 +294,8 @@ public sealed partial class World
                 * (100 + Bonus(c.Owner, (Effect)res)) / 100 * (50 + c.Stability / 2) / 100 * Paid(c.Owner) / 100;
         }
         c.Unemployed = Math.Max(0, people - jobs);
-        for (int r = 0; r < c.LastOutput.Length; r++) Gain(e, (Res)r, c.LastOutput[r]);
+        int kept = KeptAt(planet.System); // what a region keeps for itself
+        for (int r = 0; r < c.LastOutput.Length; r++) Gain(e, (Res)r, c.LastOutput[r] * (100 - kept) / 100);
 
         Gain(e, Res.Ore, R.ColonyBaseOre); // surface gathering: an empire without mines can always save for its first one
 
@@ -415,7 +416,7 @@ public sealed partial class World
             else if (!work && e.Progress >= cost) { e.Progress -= cost; e.Techs[e.Research]++; Events.Add(new(Day, EventKind.TechDone, id, e.Research, e.Techs[e.Research])); e.Research = -1; }
         }
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o] && Day - e.Since[o] >= R.MaxWarDays) MakePeace(id, o);
-        Exchange(id); Harvest(id); Listen(id);
+        Exchange(id); Harvest(id); Listen(id); HearRegions(id);
         long room = Storage(id); for (int r = 0; r < 4; r++) e.Stock[r] = Math.Min(e.Stock[r], room);
         Array.Copy(e.Accumulating, e.Income, 4); Array.Clear(e.Accumulating);
     }

@@ -78,12 +78,14 @@ public sealed class Empire : ISynced
     public int[] Stake = [], Lost = [], Helping = []; // for each war: systems when it began, systems lost to that enemy, and 1 + the partner it is fought for
     public Work Work = new();
     public bool[] Seen = []; // kinds of finds
-    public List<Project> Projects = []; public List<Find> Finds = []; public List<Boon> Boons = [];
+    public List<Project> Projects = []; public List<Find> Finds = []; public List<Boon> Boons = []; public List<Region> Regions = [];
+    public int Parent = -1, Seat = -1; // the empire it left and the seat of the region it was, or -1
     public void Sync(Archive a)
     {
         a.Sync(ref Species); a.Sync(ref Capital); a.Sync(ref Research); a.Sync(ref Alive); a.Sync(ref Progress); a.Sync(ref Stock); a.Sync(ref Income);
         a.Sync(ref Accumulating); a.Sync(ref Techs); a.Sync(ref PeaceOffer); a.Sync(ref Surveyed); a.Sync(ref AtWar); a.Sync(ref Since); a.Sync(Projects);
         a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping); Work.Sync(a);
+        a.Sync(Regions); a.Sync(ref Parent); a.Sync(ref Seat);
     }
 }
 
@@ -98,7 +100,7 @@ public sealed class Fleet : ISynced
     public void Sync(Archive a) { a.Sync(ref Id); a.Sync(ref Owner); a.Sync(ref System); a.Sync(ref DaysToNext); a.Sync(ref Supply); a.Sync(ref Ships); a.Sync(ref Damage); a.Sync(Path); }
 }
 
-public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork }
+public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork, AnswerRegion }
 
 /// <summary>The only way to change the world. The meaning of A, B and C is documented in <see cref="World.Submit"/>.</summary>
 public readonly record struct Command(CommandKind Kind, int Empire, int A = 0, int B = 0, int C = 0);

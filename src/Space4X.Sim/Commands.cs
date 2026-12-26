@@ -130,6 +130,7 @@ public sealed partial class World
                 if (Empires[c.A].PeaceOffer[me] == 1) MakePeace(me, c.A);
                 return Refusal.None;
             case CommandKind.BeginWork: return BeginWork(me, c.A, dry);
+            case CommandKind.AnswerRegion: return AnswerRegion(me, c.A, c.B, dry);
             case CommandKind.RaiseWork: return RaiseWork(me, dry);
             case CommandKind.OfferPact:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || Allied(me, c.A)) return Refusal.BadTarget;

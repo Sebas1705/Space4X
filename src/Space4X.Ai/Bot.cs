@@ -9,14 +9,17 @@ namespace Space4X.Ai;
 /// <param name="Work">Builds the Threshold.</param>
 /// <param name="Finds">How it answers finds (for measuring whether the answers matter).</param>
 /// <param name="Techs">How it chooses what to research (for measuring whether the order matters).</param>
+/// <param name="Regions">How it answers its regions (for measuring whether the answers matter).</param>
 /// <param name="Avoid">A school it never takes (for measuring whether its rival is as good).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1);
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best);
 public enum Answers { Best, Random, Last }
+/// <summary>How a bot treats its regions: by what they are worth, always giving in, or never listening.</summary>
+public enum Ears { Best, Open, Deaf }
 public enum Studies { Best, Random, Cheapest }
 
 /// <summary>The areas of an empire that a bot can run. A player can hand over any of them.</summary>
 [Flags]
-public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 8, Shipyards = 16, Diplomacy = 32, Fleets = 64, Finds = 128, All = 255 }
+public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 8, Shipyards = 16, Diplomacy = 32, Fleets = 64, Finds = 128, Regions = 256, All = 511 }
 
 /// <summary>
 /// Plays one empire through the same commands as a person, with no hidden information or bonus. It keeps no memory of its own: every decision
@@ -24,6 +27,7 @@ public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 
 /// </summary>
 public sealed class Bot(int me, Style style, Duties duties = Duties.All)
 {
+    public Style Style => style;
     private bool On(Duties d) => (duties & d) != 0;
 
     private const int Economy = 10, Strategy = 90;
@@ -33,7 +37,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     {
         if (!w.Empires[me].Alive) return;
         int turn = w.Day + me; // empires think on different days
-        if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
+        if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Regions)) Hear(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
         if (turn % Strategy == 0 && On(Duties.Diplomacy)) Diplomacy(w);
         if (turn % 5 == 0 && On(Duties.Fleets)) Command(w);
     }
@@ -101,6 +105,33 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         if (o.Effect is { } effect) n += new Appraisal(w, me, style).Value(effect, o.Percent) * (o.Days == 0 ? 150 : Math.Min(150, o.Days / 30));
         if (o.Ships > 0) n += Math.Max(1, o.Ships * scale / 100) * (long)w.Content.Ships.First(s => s.Id == o.Ship).Cost * (war ? 3 : 2) / 2;
         return n + o.Habitability * 3000L + o.Reveal * 12_000L + (long)o.People * scale / 100 * 25 - o.Unrest * 1500L * scale / 100 + (o.Next.Length > 0 ? 110_000L * scale / 100 : 0);
+    }
+
+    /// <summary>Weighs what a region costs against what it is worth. Some governments are more patient than others.</summary>
+    private void Hear(World w)
+    {
+        var e = w.Empires[me];
+        foreach (var r in e.Regions.ToArray())
+        {
+            if (r.Asks < 0) continue; var answers = w.Content.Demands[r.Asks].Answers; int best = answers.Length - 1;
+            if (style.Regions == Ears.Open) { for (int a = answers.Length - 1; a >= 0; a--) if (w.Check(new(CommandKind.AnswerRegion, me, r.Seat, a)) == Refusal.None) best = a; }
+            else if (style.Regions == Ears.Best)
+            {
+                long income = 0, idle = 0, people = 0; foreach (var c in w.ColoniesOf(me, r)) { idle += c.Unemployed; people += c.Population; foreach (long n in c.LastOutput) income += n; }
+                long most = long.MinValue, patience = Rng.Range(w.Seed, Rng.Flow.Ai, me, 7, 0, 120);
+                for (int a = 0; a < answers.Length; a++)
+                {
+                    var x = answers[a]; if (w.Check(new(CommandKind.AnswerRegion, me, r.Seat, a)) != Refusal.None) continue;
+                    if (x.Promise == Promise.Guard && (e.AtWar.Contains(true) || !w.Fleets.Exists(f => f.Owner == me && w.FleetSize(f) >= w.Content.Rules.RegionGuard))) continue; // never promise what cannot be kept
+                    if (x.Promise == Promise.Works && idle * 10 < people) continue; // nobody would work there
+                    int after = Math.Clamp(r.Tension / 10 - x.Relief, 0, 100); bool leaves = r.Warned && after >= 100; // the last answer before it goes
+                    long months = x.Days == 0 ? 180 : x.Days / 30, worth = (-income * after * after / 300 + income * x.Calm * 3) * patience / 100 - (leaves ? income * 120 * patience / 100 : 0);
+                    worth -= w.AnswerCost(me, r, x) * (x.Facilities > 0 || x.Ships > 0 ? 8 : 10) / 10 + (x.Promise == Promise.None ? income * x.Share / 100 * months : income / 2) + e.Income[(int)Res.Insight] * x.Council / 100 * 180;
+                    if (worth > most) { best = a; most = worth; }
+                }
+            }
+            Do(w, CommandKind.AnswerRegion, r.Seat, best);
+        }
     }
 
     private void Expand(World w)
@@ -192,7 +223,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             if (!w.AtWar(me, o)) continue;
             war = true;
             int days = w.Day - e.Since[o];
-            if (style.Peaceful || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > 1080) Do(w, CommandKind.OfferPeace, o);
+            if (style.Peaceful || e.Parent == o || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > 1080) Do(w, CommandKind.OfferPeace, o);
         }
         if (style.Pacts) Partners(w, mine);
         if (war || style.Peaceful || mine < Threat || w.Day < 3600) return;
@@ -275,6 +306,11 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
                 if (gather != f.System) Do(w, CommandKind.Move, f.Id, gather);
                 continue;
             }
+            if (!war && f.Supply >= 30 && w.Empires[me].Regions.Find(r => r.Promise == (int)Promise.Guard && w.SupplyLimit(me, r.Seat) >= size && (w.RegionOf(f.System) == r || !w.Guarded(me, r)) && taken.Add(r.Seat)) is { } word)
+            {
+                if (w.RegionOf(f.System) != word) Do(w, CommandKind.Move, f.Id, word.Seat); // a promise is a promise
+                continue;
+            }
             if (f.Supply < 30 || !war)
             {
                 if (own ? Room(w, f.System, f) < size : f.Supply < 30 || w.SupplyLimit(me, f.System) < size)
@@ -346,9 +382,17 @@ public static class Game
     /// <summary>Runs bots until a day. <paramref name="onDay"/> sees the world after every step.</summary>
     public static World Play(World w, IReadOnlyList<Bot> bots, int untilDay, Action<World>? onDay = null)
     {
-        while (w.Day < untilDay) { foreach (var b in bots) b.Act(w); w.Step(); w.Events.Clear(); onDay?.Invoke(w); }
+        var all = bots.ToList();
+        while (w.Day < untilDay)
+        {
+            Join(w, all); foreach (var b in all) b.Act(w);
+            w.Step(); w.Events.Clear(); onDay?.Invoke(w);
+        }
         return w;
     }
+
+    /// <summary>Gives every new empire a bot that plays like the one of the empire it left.</summary>
+    public static void Join(World w, List<Bot> bots) { while (bots.Count > 0 && bots.Count < w.Empires.Count) bots.Add(new Bot(bots.Count, bots[w.Empires[bots.Count].Parent].Style)); }
 
     public static Bot[] Bots(int count, Style? style = null) => Enumerable.Range(0, count).Select(i => new Bot(i, style ?? new Style())).ToArray();
 }
