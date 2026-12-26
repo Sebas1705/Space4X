@@ -55,7 +55,7 @@ public partial class SpaceView : Control
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = _sky, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Incremental }, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.30f, .42f, .66f), AmbientLightEnergy = .55f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky, TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.2f, GlowEnabled = true, GlowIntensity = .5f, GlowBloom = .02f, GlowHdrThreshold = 1.05f,
         };
-        _world.AddChild(new WorldEnvironment { Environment = env }); _world.AddChild(_camera = new Camera3D { Current = true, Far = 1500 }); _world.AddChild(_stars = new GalaxyStage()); _world.AddChild(_near = new SystemStage(_content, _baker) { Visible = false });
+        _world.AddChild(new WorldEnvironment { Environment = env }); _world.AddChild(_camera = new Camera3D { Current = true, Far = 1500 }); _world.AddChild(_stars = new GalaxyStage(_content)); _world.AddChild(_near = new SystemStage(_content, _baker) { Visible = false });
         var under = new CanvasLayer { Layer = -1 }; AddChild(under); under.AddChild(_veil = new ColorRect { Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore, Visible = false });
         MouseExited += () => _hover = -1;
     }
@@ -221,6 +221,7 @@ public partial class SpaceView : Control
             Label(p + new Vector2(0, r + 18), WorldName(v, g.Planet), 14, w.Colony >= 0 ? Looks.Of(o).Lightened(.4f) : new Color("aab4ca"), true); if (w.Colony >= 0) Label(p + new Vector2(0, r + 34), Texts.Short(v.Colonies[w.Colony].Population), 12, new Color("98a2ba"), true);
         }
         if (_near.Thing is { } thing) Label(Screen(thing) + new Vector2(0, 40), _near.ThingName is { } id ? Texts.Get("find." + id) : Texts.Get("signal"), 14, new Color("ffd27a"), true);
+        if (_near.HasRing && v.Empires.FirstOrDefault(e => e.Work.At == Inside) is { } maker) Label(Screen(new Vector3(Mathf.Sin(_now.Yaw), 0, Mathf.Cos(_now.Yaw)) * Halo.Radius) + new Vector2(0, 14 + 1.9f / Tan / _now.Distance * GetViewportRect().Size.Y / 2), Texts.Get("work.label", maker.Work.Stage, _content.Rules.WorkStages), 15, Looks.Of(maker.Id).Lightened(.45f), true);
         foreach (var (s, at) in _near.Gates) Label(Screen(at) + new Vector2(0, 26), "→ " + Texts.SystemName(v.Seed, s), s == _hover ? 14 : 12, Looks.Of(v.Systems[s].Owner).Lightened(s == _hover ? .6f : .25f), true);
         foreach (var (at, owner) in _near.Navies) Label(Screen(at) + new Vector2(0, -26), $"{Looks.Mark(owner)} {v.Fleets.Where(f => f.Owner == owner && (f.From == Inside || f.To == Inside)).Sum(f => f.Size)}", 13, Looks.Of(owner).Lightened(.35f), true);
     }

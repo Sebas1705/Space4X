@@ -62,6 +62,7 @@
     "commandWidth": 40, "firePercent": 25, "systemSupply": 40, "supplyDays": 120, "siegeBase": 30000, "truceDays": 3600, "maxWarDays": 1800, "defenderPercent": 125, "hungerPerMille": 3,
     "dominationPercent": 60,
     "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13,
-    "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4
+    "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
+    "workTechs": 36, "workStages": 5, "workInsight": 46000, "workOre": 1000000, "workPartnerPercent": 15
   }
 }

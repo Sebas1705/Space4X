@@ -83,7 +83,7 @@ public static class Art
     private static StandardMaterial3D Light(Color c) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = c };
 
     /// <summary>One of the five materials of the models. Each empire paints its ships in its own colour.</summary>
-    private static StandardMaterial3D Metal(string part, int empire)
+    public static StandardMaterial3D Metal(string part, int empire)
     {
         var key = (part, part == "paint" ? empire : 0); if (Metals.TryGetValue(key, out var m)) return m;
         return Metals[key] = part switch
@@ -103,6 +103,7 @@ public static class Art
     /// <summary>A whole model with its turning parts and flames.</summary>
     public static Craft Model(string name, int empire)
     {
+        if (name.StartsWith("threshold")) { var ring = new Halo(empire, 4.6f); ring.Set(float.Parse(name.Split('/')[1], System.Globalization.CultureInfo.InvariantCulture), false, false); ring.Put(Ball(1), Shade("star", ("tint", new Color(1, .82f, .55f)))).Scale = Vector3.One * 4.4f; return new Craft("threshold", ring); }
         if (name is "rift" or "signal") { var here = new Node3D(); here.Put(new QuadMesh { Size = Vector2.One * 2 }, Shade(name)); return new Craft(name, here); }
         if (!Scenes.TryGetValue(name, out var scene)) Scenes[name] = scene = GD.Load<PackedScene>($"res://models/{name}.glb");
         var body = scene.Instantiate<Node3D>(); foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire);

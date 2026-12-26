@@ -674,7 +674,69 @@ def crystal(m):
     m.add(thin, "glow", 0)
 
 
-SHIPS = (needle, arc, aegis, explorer, freighter, station, yard)
+# ---- the great work ----------------------------------------------------------------------------------------------------------
+
+
+def threshold(m):
+    """One of the forty pieces of the ring around a star. Its origin is the middle of the ring, whose radius is 11, so every piece only needs a turn."""
+    r, half = 11.0, PI / 40
+    inside = half * .97
+
+    def turned(bm, at, centre, size, tilt=0.0, taper=1.0):
+        box(bm, (0, 0, 0), size, matrix=Matrix.Rotation(at, 4, "Z") @ Matrix.Translation(centre) @ Matrix.Rotation(tilt, 4, "Y"), taper=taper)
+
+    keel = bmesh.new()
+    ring(keel, r, .34, .15, segments=6, start=-inside, end=inside)
+    for z in (-.46, .46):
+        ring(keel, r + .12, .16, .07, segments=6, start=-inside, end=inside)
+        for v in keel.verts[-28:]:
+            v.co.z += z
+    m.add(m.armour(keel, .022, 3, .35), "hull", .008)
+    ribs = bmesh.new()
+    for i in range(7):
+        a = -inside + (i + .5) * 2 * inside / 7
+        for z in (-1, 1):
+            turned(ribs, a, (r + .06, 0, z * .30), (.12, .07, .36))
+        turned(ribs, a, (r + .42, 0, 0), (.22, .06, .95))
+    for s in (-1, 1):  # the joints between two pieces
+        turned(ribs, s * half * .93, (r, 0, 0), (1.05, .16, .52))
+    m.add(ribs, "dark", .008)
+    towers = bmesh.new()
+    for a, z, l in ((-half * .45, 1, 1.5), (half * .5, -1, 1.2)):
+        turned(towers, a, (r + .20, 0, z * (.45 + l / 2)), (.26, .30, l), taper=.8)
+        turned(towers, a + .012, (r + .20, 0, z * (.45 + l * .35)), (.46, .16, l * .5))
+        turned(towers, a, (r + .20, 0, z * (.5 + l)), (.07, .07, .5))
+    m.add(m.armour(towers, .015, 2, .5), "hull", .008)
+    fins = bmesh.new()  # they drink the light of the star
+    for s in (-1, 1):
+        for i in range(4):
+            turned(fins, (i - 1.5) * half * .46, (r - .62, 0, s * .34), (.62, .30, .025), tilt=s * .5)
+    m.add(fins, "dark", .004)
+    badge = bmesh.new()
+    for a in (-half * .72, 0, half * .72):
+        turned(badge, a, (r + .545, 0, 0), (.03, .34, .34))
+        turned(badge, a, (r, 0, .165), (.40, .20, .03))
+    m.add(badge, "paint", 0)
+    thread = bmesh.new()
+    ring(thread, r - .37, .035, .05, segments=6, start=-half, end=half)
+    for z in (-.12, .12):
+        ring(thread, r + .30, .02, .015, segments=6, start=-inside, end=inside, centre=(0, 0, z))
+    m.add(thread, "glow", 0)
+    lamps = bmesh.new()
+    for i in range(15):
+        a = -inside + (i + .5) * 2 * inside / 15
+        for z in (-.46, .46):
+            if m.rng.random() < .75:
+                turned(lamps, a, (r + .29, 0, z), (.02, .05, .025))
+    for a, z, l in ((-half * .45, 1, 1.5), (half * .5, -1, 1.2)):
+        for i in range(int(l / .13)):
+            for q in (-.07, .07):
+                if m.rng.random() < .7:
+                    turned(lamps, a + q / r, (r + .335, 0, z * (.55 + i * .13)), (.015, .05, .03))
+    m.add(lamps, "window", 0)
+
+
+SHIPS = (needle, arc, aegis, explorer, freighter, station, yard, threshold)
 MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal)}
 
 
@@ -741,4 +803,4 @@ if __name__ == "__main__":
         if not names or name in names:
             model = Model(name, 11 + i)
             build(model)
-            model.finish(folder, far=build in SHIPS)
+            model.finish(folder, far=build in SHIPS, far_triangles=300 if build is threshold else 2600)

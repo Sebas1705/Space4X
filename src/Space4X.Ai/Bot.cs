@@ -6,8 +6,9 @@ namespace Space4X.Ai;
 /// <param name="Concentrate">Keep the whole navy in one pile; otherwise use up to three groups.</param>
 /// <param name="Peaceful">Never declares a war (for measuring economies).</param>
 /// <param name="Pacts">Looks for partners.</param>
+/// <param name="Work">Builds the Threshold.</param>
 /// <param name="Finds">How it answers finds (for measuring whether the answers matter).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true);
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true);
 public enum Answers { Best, Random, Last }
 
 /// <summary>The areas of an empire that a bot can run. A player can hand over any of them.</summary>
@@ -38,7 +39,12 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
 
     private void Research(World w)
     {
-        if (w.Empires[me].Research >= 0) return;
+        var e = w.Empires[me]; if (e.Research >= 0) return;
+        if (style.Work && w.TechLevels(me) >= w.Content.Rules.WorkTechs) // the last great task comes before the last improvements
+        {
+            if (!w.Building(me)) Do(w, CommandKind.BeginWork, w.SystemOf(e.Capital)); else if (!e.Work.Paid) Do(w, CommandKind.RaiseWork, 0);
+            if (w.CanResearch(me, w.WorkResearch)) { Do(w, CommandKind.Research, w.WorkResearch); return; }
+        }
         int best = -1; long cost = long.MaxValue;
         for (int t = 0; t < w.Content.Techs.Length; t++)
             if (w.CanResearch(me, t) && w.TechCost(me, t) is var c && c < cost) { best = t; cost = c; }
@@ -190,9 +196,12 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         // A clear advantage is worth a war; after decades of peace an even chance is enough.
         int target = -1; long weakest = mine * 10 / Math.Max(9, 13 - quiet / 1800);
         for (int o = 0; o < w.Empires.Count; o++)
-            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Content.Rules.TruceDays && Touches(w, o) && !w.Allied(me, o) && Defence(w, o) is var s && s < weakest) { target = o; weakest = s; }
+            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Content.Rules.TruceDays && Touches(w, o) && !w.Allied(me, o) && (Close(w, o) ? Defence(w, o) * 6 / 10 : Defence(w, o)) is var s && s < weakest) { target = o; weakest = s; }
         if (target >= 0) Do(w, CommandKind.DeclareWar, target);
     }
+
+    /// <summary>Two stages from the end of the Threshold.</summary>
+    private static bool Close(World w, int empire) => w.Winner < 0 && w.Empires[empire].Work is { At: >= 0 } x && x.Stage >= w.Content.Rules.WorkStages - 2;
 
     /// <summary>What an attacker of an empire would meet: its ships and a part of its partners', who come late and guard their own homes too.</summary>
     private long Defence(World w, int empire) { long n = Strength(w, empire); for (int p = 0; p < w.Empires.Count; p++) if (p != me && w.Allied(empire, p)) n += Strength(w, p) * 3 / 10; return n; }
@@ -209,7 +218,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         for (int o = 0; o < w.Empires.Count; o++)
         {
             if (o == me || !w.Empires[o].Alive || w.AtWar(me, o)) continue;
-            bool big = w.Holds(o) * 100 > w.Systems.Count * 40;
+            bool big = w.Holds(o) * 100 > w.Systems.Count * 40 || (!style.Peaceful && Close(w, o)); // whoever is about to win has no friends
             bool want = !big && (style.Peaceful || (afraid && o != first));
             if (w.Allied(me, o)) { if (!want && (big || w.Day - e.Pact[o] >= Loyal)) Do(w, CommandKind.LeavePact, o); }
             else if (want && e.PactOffer[o] == 0) Do(w, CommandKind.OfferPact, o);
@@ -321,6 +330,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             if (enemy * 11 > mine * 10) continue;
             long score = (defend ? sys.Owner == me ? 300 : 100 : 0) - 40L * d[s];
             foreach (int p in sys.Planets) if (w.Planets[p].Colony >= 0) score += 60 + w.Colonies[w.Planets[p].Colony].Population / 500;
+            if (attack && w.Empires[sys.Owner].Work.At == s) score += 400;
             if (score > bestScore) { best = s; bestScore = score; }
         }
         return best;

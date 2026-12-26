@@ -36,7 +36,7 @@ public partial class Main
 
     private static string Why(Command c, Refusal r) => (c.Kind, r) switch
     {
-        (CommandKind.DeclareWar, Refusal.NotAllowed) => T("no.truce"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"),
+        (CommandKind.DeclareWar, Refusal.NotAllowed) => T("no.truce"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"), (CommandKind.BeginWork, Refusal.NotAllowed) => T("no.work", Rules.WorkTechs), (CommandKind.BeginWork, Refusal.BadTarget) => T("no.work.place"),
         (CommandKind.Survey or CommandKind.Claim or CommandKind.Move, Refusal.OutOfReach) => T("no.reach." + c.Kind), _ => T("no." + r),
     };
 
@@ -90,6 +90,8 @@ public partial class Main
             var see = new Act(T("find.look"), () => _map.VisitFind(id), Icon: "enter");
             if (find.Open) p.Buttons(new Act(T("find.decide"), () => OpenFind(id), On: true, Icon: "find"), see); else if (me.Projects.Any(x => x.Kind == ProjectKind.Study && x.Target == id)) p.Buttons(see); else p.Buttons(Try(T("do.study", C.Rules.StudyDays), CommandKind.Study, id, icon: "survey"), see);
         }
+        if (v.Empires.FirstOrDefault(e => e.Work.At == id) is { } maker) { p.Line(); WorkBlock(p, v, maker, false); }
+        else if (mine && me!.Alive && me.Work.At < 0 && s.Colonies > 0 && me.TechLevels.Sum() >= C.Rules.WorkTechs) { p.Line(); p.Buttons(Begin(v, me, id)); }
         if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", C.Rules.SurveyDays), CommandKind.Survey, id, icon: "survey")); }
         else if (me is { Alive: true } && s.Owner < 0) p.Buttons(Try(T("do.claim", C.Rules.ClaimCost / 1000, C.Rules.ClaimDays), CommandKind.Claim, id, icon: "claim"));
 
@@ -215,11 +217,32 @@ public partial class Main
 
     // ---- research, empires, advisors, news -------------------------------------------------------------------------------------
 
+    private Act Begin(Snapshot v, EmpireView me, int system) => Try(T("work.begin", Amount(me.Work.Ore)), CommandKind.BeginWork, system, tip: T("work.begin.tip", SystemName(v.Seed, system)), icon: "threshold");
+    private void See(int system) { Choose(system); _map.Enter(system); }
+
+    /// <summary>The ring as it stands, and what the player can do about it.</summary>
+    private void WorkBlock(Page p, Snapshot v, EmpireView e, bool look)
+    {
+        var w = e.Work; int stages = C.Rules.WorkStages; bool mine = e.Id == v.Human, whole = w.Stage >= stages; var gold = new Color("ffd27a");
+        if (w.At < 0)
+        {
+            p.Text(T("work"), gold, 19); p.Note(T("work.text")); int have = e.TechLevels.Sum(), need = C.Rules.WorkTechs; if (have < need) { p.Bar(T("work.levels"), T("m.of", have, need), have / (double)need, Calm); p.Note(T("work.need", need, have)); } else p.Buttons(Begin(v, e, e.Capital)); return;
+        }
+        p.Model($"threshold/{(int)Halo.Built(w, stages)}", 150, e.Id); p.Text(T("work"), gold, 19); p.Bar(whole ? T("work.done") : T("work.stage", Math.Min(stages, w.Stage + 1), stages), whole ? "" : w.Percent + " %", (w.Stage + w.Percent / 100.0) / stages, whole ? Good : gold);
+        var see = new Act(T("work.see"), () => See(w.At), Icon: "enter"); bool fire = v.Systems[w.At].SiegeBy >= 0;
+        if (!mine) { if (!whole) p.Note(T("work.theirs", SystemName(v.Seed, w.At), w.Stage, stages)); if (v.Winner < 0 && v.Me is { Alive: true }) p.Text(T("work.close", Empire(v, e.Id), SystemName(v.Seed, w.At)), w.Stage >= stages - 2 ? Bad : null); if (look) p.Buttons(see); return; }
+        if (whole) { if (look) p.Buttons(see); return; }
+        p.Note(w.Pace > 100 ? T("work.pace", Amount(w.Insight), w.Pace - 100) : T("work.cost", Amount(w.Insight))); if (fire) p.Text(T("work.fire"), Bad);
+        Act[] act = !w.Paid ? [Try(T("work.raise", w.Stage + 1, Amount(w.Ore)), CommandKind.RaiseWork, 0, icon: "threshold")] : !w.Active ? [Try(T("work.on"), CommandKind.Research, C.Techs.Length, icon: "threshold")] : [];
+        if (!w.Paid) p.Note(T("work.unpaid", Amount(w.Ore))); else if (!w.Active) p.Text(T("work.off"), Bad); if (look) act = [.. act, see]; if (act.Length > 0) p.Buttons(act);
+    }
+
     private void ResearchPage(Page p, Snapshot v)
     {
-        p.Title(T("tab.Research")); if (v.Me is not { Alive: true } me) return;
+        p.Title(T("tab.Research")); if (v.Me is not { Alive: true } me) { p.Note(T("al.EmpireFell")); return; }
         p.Text(T("insight", Amount(Math.Max(0, me.Income[3]))));
-        if (me.Research >= 0) p.Bar(T("tech." + C.Techs[me.Research].Id), T("m.of", Amount(me.Progress), Amount(me.ResearchCost)), me.Progress / (double)Math.Max(1, me.ResearchCost), Calm); else p.Text(T("warn.research"), Bad);
+        if (me.Research >= 0) p.Bar(me.Research == C.Techs.Length ? T("work") : T("tech." + C.Techs[me.Research].Id), T("m.of", Amount(me.Progress), Amount(me.ResearchCost)), me.Progress / (double)Math.Max(1, me.ResearchCost), Calm); else p.Text(T("warn.research"), Bad);
+        p.Line(); WorkBlock(p, v, me, true);
         for (int i = 0; i < C.Techs.Length; i++)
         {
             var t = C.Techs[i]; int level = me.TechLevels[i]; p.Line(); p.Text(T("tech." + t.Id), Colors.White, 16);
@@ -232,11 +255,12 @@ public partial class Main
 
     private void EmpiresPage(Page p, Snapshot v)
     {
-        p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); }
+        p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Text(T("ways"), Colors.White, 17); p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); p.Bar(T("work"), me0.Work.At < 0 ? T("m.of", me0.Techs, C.Rules.WorkTechs) : T("m.of", me0.Work.Stage, C.Rules.WorkStages), me0.Work.At < 0 ? 0 : (me0.Work.Stage + me0.Work.Percent / 100.0) / C.Rules.WorkStages, new Color("ffd27a")); p.Note(me0.Work.At < 0 ? T("work.need", C.Rules.WorkTechs, me0.Techs) : T("work.text")); }
         foreach (var e in v.Empires)
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
             if (!e.Alive) continue;
+            if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : new Color("ffd27a")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
             if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (v.Me is null && e.Pacts.Length > 0) p.Note(T("pacts", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With))))); if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }
             var others = e.Pacts.Where(x => x.With != v.Human).Select(x => Empire(v, x.With)).ToArray(); if (others.Length > 0) p.Note(T(others.Length < e.Pacts.Length ? "pacts.also" : "pacts", string.Join(", ", others)));
             bool war = me.Enemies.Contains(e.Id); int since = v.Day - me.Since[e.Id], truce = C.Rules.TruceDays - since;

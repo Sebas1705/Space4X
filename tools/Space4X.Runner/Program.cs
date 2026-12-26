@@ -30,7 +30,7 @@ public static class Program
 
         int Run()
         {
-            var lines = new string[games]; int bad = 0;
+            var lines = new string[games]; int bad = 0; var ends = new (int Year, int Way)[games]; int begun = 0, lost = 0;
             Parallel.For(0, games, many, g =>
             {
                 var problems = new List<string>(); int won = 0, stuck = 0, taken = 0, late = 0, wars = 0; World? w = null;
@@ -38,10 +38,12 @@ public static class Program
                 {
                     w = new World(content, new Setup((ulong)(seed + g), systems, empires));
                     var bots = Game.Bots(empires); var owner = w.Systems.Select(s => s.Owner).ToArray(); var war = new bool[empires * empires];
+                    var at = new int[empires]; Array.Fill(at, -1);
                     Game.Play(w, bots, years * Year, x =>
                     {
                         if (x.Day % 30 != 0) return;
-                        if (won == 0 && x.Winner >= 0) won = x.Day / Year;
+                        for (int i = 0; i < empires; i++) if (x.Empires[i].Work.At is var now && now != at[i]) { if (x.Winner < 0) { if (at[i] < 0) Interlocked.Increment(ref begun); else Interlocked.Increment(ref lost); } at[i] = now; }
+                        if (won == 0 && x.Winner >= 0) { won = x.Day / Year; ends[g] = (won, x.WonBy); }
                         for (int s = 0; s < owner.Length; s++) { if (owner[s] >= 0 && x.Systems[s].Owner >= 0 && owner[s] != x.Systems[s].Owner) { taken++; if (x.Day > (years - 50) * Year) late++; } owner[s] = x.Systems[s].Owner; }
                         for (int a = 0; a < empires; a++) for (int b = a + 1; b < empires; b++) { bool now = x.AtWar(a, b); if (now && !war[a * empires + b]) wars++; war[a * empires + b] = now; }
                         if (x.Day % Year != 0) return;
@@ -58,6 +60,8 @@ public static class Program
                     + (stuck > 0 ? $" stuck {stuck}" : "") + (problems.Count > 0 ? $" problems {problems.Count}: {problems[0]}" : "");
             });
             foreach (var l in lines) Console.WriteLine(l);
+            foreach (int way in new[] { 0, 1 }) { var y = ends.Where(e => e.Year > 0 && e.Way == way).Select(e => e.Year).Order().ToArray(); Console.WriteLine($"won by {(Victory)way,-11}{y.Length * 100 / games,3} %, years {(y.Length > 0 ? $"{y[0]} / {y[y.Length / 2]} / {y[^1]}" : "-")} (first / median / last)"); }
+            Console.WriteLine($"thresholds begun {begun}, lost to an enemy {lost}");
             Console.WriteLine($"{games - bad} of {games} games of {years} years finished without problems"); return bad == 0 ? 0 : 1;
         }
 
@@ -70,7 +74,7 @@ public static class Program
                 long Score(bool delegated)
                 {
                     var w = new World(content, new Setup((ulong)(seed + g), systems, empires));
-                    Game.Play(w, Game.Bots(empires, new Style(Delegate: delegated, Peaceful: true, Pacts: false)), years * Year);
+                    Game.Play(w, Game.Bots(empires, new Style(Delegate: delegated, Peaceful: true, Pacts: false, Work: false)), years * Year);
                     long total = w.Colonies.Sum(c => c.LastOutput.Sum());
                     foreach (var e in w.Empires) for (int t = 0; t < e.Techs.Length; t++) total += e.Techs[t] * 5000L;
                     return total;
@@ -154,14 +158,14 @@ public static class Program
         // One empire that never declares a war, among empires that do.
         int Peace()
         {
-            int marks = years / 50; var led = new int[marks]; var alive = new int[marks]; var share = new long[marks]; var ended = new int[games];
+            int marks = years / 50; var led = new int[marks]; var alive = new int[marks]; var share = new long[marks]; var ended = new int[games]; int own = 0;
             Parallel.For(0, games, many, g =>
             {
                 int me = g % empires; var w = new World(content, new Setup((ulong)(seed + g), systems, empires));
                 var bots = Game.Bots(empires); bots[me] = new Bot(me, new Style(Peaceful: true));
                 Game.Play(w, bots, marks * 50 * Year, x =>
                 {
-                    if (ended[g] == 0 && x.Winner >= 0) ended[g] = x.Day / Year;
+                    if (ended[g] == 0 && x.Winner >= 0) { ended[g] = x.Day / Year; if (x.Winner == me) Interlocked.Increment(ref own); }
                     if (x.Day % (50 * Year) != 0) return;
                     int m = x.Day / (50 * Year) - 1; int Held(int e) => x.Systems.Count(s => s.Owner == e); int mine = Held(me);
                     if (x.Empires[me].Alive) Interlocked.Increment(ref alive[m]); Interlocked.Add(ref share[m], mine * 100 / systems);
@@ -169,8 +173,8 @@ public static class Program
                 });
             });
             for (int m = 0; m < marks; m++) Console.WriteLine($"year {(m + 1) * 50,3}: the peaceful empire is alive in {alive[m] * 100 / games} %, leads in {led[m] * 100 / games} %, holds {share[m] / games} % of the galaxy");
-            var won = ended.Where(y => y > 0).Order().ToArray(); Console.WriteLine($"games with a winner {won.Length * 100 / games} %, half of them before year {(won.Length > 0 ? won[won.Length / 2] : 0)}");
-            int last = led[^1] * 100 / games; return last is >= 15 and <= 30 ? 0 : 1; // the target is 25 at most; luck moves 100 games by about 5
+            var won = ended.Where(y => y > 0).Order().ToArray(); Console.WriteLine($"games with a winner {won.Length * 100 / games} %, half of them before year {(won.Length > 0 ? won[won.Length / 2] : 0)}; the peaceful empire wins {own * 100 / games} %");
+            int fair = own * 100 / games; return fair is >= 15 and <= 35 ? 0 : 1; // one empire of four: 25 is fair, and luck moves 100 games by about 5
         }
 
         int Bench()

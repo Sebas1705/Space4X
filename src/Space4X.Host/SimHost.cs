@@ -19,16 +19,21 @@ public sealed record PactView(int With, int Trust, long Trade, int Days);
 public sealed record RouteView(int A, int B, int[] Way, long Trade);
 /// <param name="Lost">Systems lost to that enemy in this war; at <paramref name="Limit"/> the war is over.</param>
 public sealed record WarView(int With, int Lost, int Limit, int HelpingWith);
+/// <summary>The Threshold of an empire.</summary>
+/// <param name="At">Its system, or -1 if there is none.</param>
+/// <param name="Percent">Of the stage under way; 0 while nobody works on it.</param>
+/// <param name="Pace">Percent of the insight that reaches it, with the help of partners.</param>
+public sealed record WorkView(int At, int Stage, bool Paid, bool Active, int Percent, long Ore, long Insight, int Pace);
 /// <param name="Offers">Empires that this one has offered a pact.</param>
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
     int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer, FindView[] Finds, int FindScale, (Effect Effect, int Percent, int DaysLeft)[] Boons,
-    PactView[] Pacts, int[] Offers, WarView[] Wars);
+    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work);
 public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply, int[] Path);
 
 /// <summary>An immutable picture of the world. The screen only ever sees these, so it can never disturb or slow down the simulation.</summary>
 /// <param name="Human">The empire of the player, or -1 when only bots play.</param>
 /// <param name="Options">What the player could order now, with the answer the simulation would give.</param>
-public sealed record Snapshot(int Game, ulong Seed, int Day, int Winner, int Human, Duties Duties, SystemView[] Systems, (int A, int B)[] Lanes, PlanetView[] Planets, ColonyView[] Colonies, EmpireView[] Empires,
+public sealed record Snapshot(int Game, ulong Seed, int Day, int Winner, Victory WonBy, int Human, Duties Duties, SystemView[] Systems, (int A, int B)[] Lanes, PlanetView[] Planets, ColonyView[] Colonies, EmpireView[] Empires,
     FleetView[] Fleets, WorldEvent[] News, long[] TechCosts, IReadOnlyDictionary<Command, Refusal> Options, RouteView[] Routes)
 {
     public EmpireView? Me => Human < 0 ? null : Empires[Human];
@@ -208,6 +213,7 @@ public sealed class SimHost : IDisposable
         {
             EventKind.WarDeclared => e.A == _human, EventKind.Joined => mine || e.A == _human, EventKind.PactEnded => e.A == _human,
             EventKind.PactOffered => e.A == _human && (_duties & Duties.Diplomacy) == 0 && e.Day - _offerDay.GetValueOrDefault(e.Empire, -OfferPause) >= OfferPause, EventKind.EmpireFell => mine, EventKind.Found or EventKind.Decided => mine && (_duties & Duties.Finds) == 0, EventKind.Victory => true,
+            EventKind.WorkStage => !mine && e.B == Content.Rules.WorkStages - 2, EventKind.WorkLost => mine, // the last chance to stop it
             EventKind.SystemTaken => e.B == _human && e.Day - _lossDay >= Year, // once a year is enough in a bad war
             _ => false,
         };
@@ -220,7 +226,8 @@ public sealed class SimHost : IDisposable
     {
         var o = new Dictionary<Command, Refusal>(); if (_human < 0) return o;
         void Ask(CommandKind k, int a, int b = 0) { var c = new Command(k, _human, a, b); o[c] = _world.Check(c); }
-        for (int t = 0; t < Content.Techs.Length; t++) Ask(CommandKind.Research, t);
+        for (int t = 0; t <= Content.Techs.Length; t++) Ask(CommandKind.Research, t);
+        Ask(CommandKind.RaiseWork, 0); Ask(CommandKind.BeginWork, _world.SystemOf(_world.Empires[_human].Capital));
         for (int e = 0; e < _world.Empires.Count; e++) if (e != _human) { Ask(CommandKind.DeclareWar, e); Ask(CommandKind.OfferPeace, e); Ask(CommandKind.OfferPact, e); Ask(CommandKind.LeavePact, e); }
         foreach (var f in _world.Empires[_human].Finds)
         {
@@ -228,7 +235,7 @@ public sealed class SimHost : IDisposable
             for (int i = 0; i < Content.Finds[f.Def].Choices.Length; i++) Ask(CommandKind.Decide, f.System, i);
         }
         if (_focus < 0 || _focus >= _world.Systems.Count) return o;
-        Ask(CommandKind.Survey, _focus); Ask(CommandKind.Claim, _focus);
+        Ask(CommandKind.Survey, _focus); Ask(CommandKind.Claim, _focus); Ask(CommandKind.BeginWork, _focus);
         foreach (int p in _world.Systems[_focus].Planets)
         {
             Ask(CommandKind.Colonize, p); int c = _world.Planets[p].Colony;
@@ -261,7 +268,8 @@ public sealed class SimHost : IDisposable
             e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
             e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray(),
             Others(o => e.Pact[o] > 0).Select(o => new PactView(o, w.Trust(i, o), w.Trade(i, o), w.Day + 1 - e.Pact[o])).ToArray(), Others(o => e.PactOffer[o] == 1).ToArray(),
-            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray())).ToArray();
+            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e))).ToArray();
+        WorkView Work(int i, Empire e) { bool on = e.Research == w.WorkResearch; long all = w.WorkInsight(i); return new(e.Work.At, e.Work.Stage, e.Work.Paid, on, on ? (int)Math.Min(99, e.Progress * 100 / all) : 0, w.WorkOre(i), all, w.WorkPace(i)); }
         IEnumerable<int> Others(Func<int, bool> which) => Enumerable.Range(0, w.Empires.Count).Where(which);
         var routes = new List<RouteView>(); foreach (var e in empires) foreach (var p in e.Pacts) if (p.With > e.Id && w.TradeRoute(e.Id, p.With) is { } way) routes.Add(new(e.Id, p.With, [.. way], p.Trade));
         var fleets = w.Fleets.Select(f =>
@@ -270,7 +278,7 @@ public sealed class SimHost : IDisposable
             return new FleetView(f.Id, f.Owner, f.System, to, f.DaysToNext, to == f.System ? 0 : w.TravelDays(f, f.System, to), [.. f.Ships], w.FleetSize(f), f.Supply, [.. f.Path]);
         }).ToArray();
         var costs = _human < 0 ? [] : Enumerable.Range(0, Content.Techs.Length).Select(t => w.TechCost(_human, t)).ToArray();
-        return new Snapshot(_game, w.Seed, w.Day, w.Winner, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], costs, Options(), [.. routes]);
+        return new Snapshot(_game, w.Seed, w.Day, w.Winner, (Victory)w.WonBy, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], costs, Options(), [.. routes]);
     }
 
     public void Dispose() { _stop = true; _thread.Join(5000); }

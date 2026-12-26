@@ -48,7 +48,7 @@ public partial class Page : VBoxContainer
     public void Buttons(params Act[] acts) => Next<ButtonRow>().Set(acts);
     public void Hero(Sight sight, string title, string note, Color? color = null, int size = 64, int font = 17, Action? press = null, string? tip = null) => Next<Hero>().Set(sight, title, note, color ?? Colors.White, size, font, press, tip);
     /// <summary>A thing from space that turns slowly.</summary>
-    public void Model(string name, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Set(name, -1, wide: true); }
+    public void Model(string name, int height, int empire = -1) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Set(name, empire, wide: true); }
     public void React(Color c) { foreach (var s in GetChildren().OfType<Showcase>()) s.React(c); }
     public void Ships(int empire, params (string Model, string Name, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
 }

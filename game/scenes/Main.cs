@@ -196,9 +196,9 @@ public partial class Main : Control
     private void ShowAlert(WorldEvent e)
     {
         if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; }
-        var v = _shown!; int place = e.Kind switch { EventKind.SystemTaken => e.A, EventKind.WarDeclared or EventKind.PactOffered => v.Empires[e.Empire].Capital, EventKind.Joined => v.Empires[e.Empire == v.Human ? e.A : e.Empire].Capital, _ => -1 };
+        var v = _shown!; int place = e.Kind switch { EventKind.SystemTaken or EventKind.WorkStage or EventKind.WorkLost => e.A, EventKind.Victory when e.B == 1 => v.Empires[e.Empire].Work.At, EventKind.WarDeclared or EventKind.PactOffered => v.Empires[e.Empire].Capital, EventKind.Joined => v.Empires[e.Empire == v.Human ? e.A : e.Empire].Capital, _ => -1 };
         _alertText.Text = e.Kind == EventKind.Joined ? e.Empire == v.Human ? Texts.Get("al.Joined.me", Texts.Empire(v, e.A), Texts.Empire(v, e.B)) : Texts.Get("al.Joined.them", Texts.Empire(v, e.Empire), Texts.Empire(v, e.B))
-            : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), C.Rules.TruceDays / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get("al.win") : Texts.Get("al.lose", Texts.Empire(v, e.Empire)) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind == EventKind.SystemTaken ? Texts.SystemName(v.Seed, e.A) : "");
+            : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), C.Rules.TruceDays / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get(e.B == 1 ? "al.win.1" : "al.win") : Texts.Get(e.B == 1 ? "al.lose.1" : "al.lose", Texts.Empire(v, e.Empire)) : e.Kind is EventKind.WorkStage or EventKind.WorkLost ? Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), Texts.SystemName(v.Seed, e.A), e.B, C.Rules.WorkStages) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind == EventKind.SystemTaken ? Texts.SystemName(v.Seed, e.A) : "");
         int who = e.Kind == EventKind.Joined && e.Empire == v.Human ? e.A : e.Empire; bool kind = e.Kind == EventKind.PactOffered || (e.Kind == EventKind.Victory && e.Empire == v.Human);
         _alertWho.Set(Emblem(v, who), Texts.Empire(v, who), "", Looks.Of(who).Lightened(.15f), 54, 18, null, null); _alert.Accent = new Color(kind ? "ffd27a" : "ff8a6a"); _alert.Body = new Color(kind ? "14203a" : "2a1219");
         var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true);
@@ -208,7 +208,7 @@ public partial class Main : Control
             ok = Try(Texts.Get("pact.accept"), CommandKind.OfferPact, e.Empire, tip: Texts.Get("pact.tip", World.MaxPacts), icon: "pact") with { Do = () => { _alert.Visible = false; Order(CommandKind.OfferPact, e.Empire); _host.Resume(); }, On = true };
             _alertButtons.Set(ok, new Act(Texts.Get("not.now"), () => { _alert.Visible = false; _host.Resume(); }), new Act(Texts.Get("show"), () => { SetTab(Tab.Empires); WriteTexts(); _alert.Visible = false; Choose(place); _map.Centre(place); }));
         }
-        else _alertButtons.Set(place < 0 ? [ok] : [ok, new Act(Texts.Get(e.Kind != EventKind.SystemTaken ? "show" : "tab.System"), () => { _alert.Visible = false; Choose(place); _map.Centre(place); })]);
+        else _alertButtons.Set(place < 0 ? [ok] : [ok, new Act(Texts.Get(e.Kind is EventKind.WorkStage or EventKind.Victory ? "work.see" : e.Kind != EventKind.SystemTaken ? "show" : "tab.System"), () => { _alert.Visible = false; if (e.Kind is EventKind.WorkStage or EventKind.Victory) See(place); else { Choose(place); _map.Centre(place); } })]);
         _alert.Visible = true; _fit = 4; Callable.From(() => { _alert.ResetSize(); PlaceAlert(); }).CallDeferred();
     }
 
@@ -244,6 +244,8 @@ public partial class Main : Control
         }
         Act Open(string text, Tab t) => new(text, () => { SetTab(t); WriteTexts(); }, Icon: "warn");
         if (me.Research < 0 && me.TechLevels.Select((l, i) => l < C.Techs[i].Levels).Any(x => x)) yield return Open(Texts.Get("warn.research"), Tab.Research);
+        if (me.Work.At >= 0 && me.Work.Stage < C.Rules.WorkStages && !me.Work.Active && (me.Work.Paid || me.Stock[1] >= me.Work.Ore)) yield return Open(Texts.Get("warn.work"), Tab.Research) with { Icon = "threshold" };
+        if (v.Winner < 0) foreach (var e in v.Empires) if (e.Id != v.Human && e.Work.At >= 0 && e.Work.Stage >= C.Rules.WorkStages - 1) yield return new(Texts.Get("warn.close", Texts.Empire(v, e.Id)), () => See(e.Work.At), Icon: "warn");
         foreach (int r in new[] { 0, 2 }) if (me.Income[r] < 0 && me.Stock[r] < -me.Income[r] * 12) yield return Open(Texts.Get(r == 0 ? "warn.power" : "warn.food"), Tab.Colonies);
         if (me.Stock[1] >= me.Storage * 95 / 100) yield return Open(Texts.Get("warn.full"), Tab.Fleets);
         foreach (var e in v.Empires) if (e.OffersPeace && me.Enemies.Contains(e.Id)) yield return Open(Texts.Get("warn.peace", Texts.Empire(v, e.Id)), Tab.Empires);

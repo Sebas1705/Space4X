@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "play,finds,pacts,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("pacts", Pacts), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
+            string only = Arg("--only", "play,finds,pacts,work,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("pacts", Pacts), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -157,6 +157,30 @@ public partial class Main
         if (Now.Me!.Finds.FirstOrDefault(f => !f.Open) is not { } signal) { Expect(false, "the signal is gone"); return; }
         await Push(_warnings, Texts.Get("warn.signal", Texts.SystemName(Now.Seed, signal.System))); Expect(_map.Selected == signal.System, "its button shows where"); await Push(_page, Texts.Get("do.study", C.Rules.StudyDays)); await Until(() => Now.Me!.Projects.Any(p => p.Kind == ProjectKind.Study), "an explorer goes there");
         _map.VisitFind(signal.System); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Frames(20); await Picture("study"); _host.AutoPause = true; _host.Speed = 3; await Until(() => _find.Visible && _findAt == signal.System, "and finds out what it is"); await Picture("signal"); CloseFind(false); _host.Speed = 0; await Outside();
+    }
+
+    /// <summary>The Threshold from the first stone to the end of the game.</summary>
+    private async Task Threshold()
+    {
+        _host.AutoPause = false; StartGame(new Setup(15), true); await Until(() => Now.Human == 0 && Now.Seed == 15 && Now.Day < 60, "a game with a great work"); await Outside(); int home = Now.Me!.Capital; var begin = new Command(CommandKind.BeginWork, 0, home);
+        Expect(Now.Can(begin) == Refusal.NotAllowed, "nobody can begin the Threshold at once"); await Push(_tabs, Texts.Get("tab.Research")); Expect(All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == Texts.Get("work.need", C.Rules.WorkTechs, Now.Me.Techs)), "and the page tells what it needs"); _host.Delegate(Duties.All, true);
+        async Task Run(Func<bool> until, string what, double seconds) { ulong end = Time.GetTicksMsec() + (ulong)(seconds * 1000); while (!until() && Time.GetTicksMsec() < end && Now.Me!.Alive) { _alert.Visible = false; _host.Speed = 4; await Frames(1); } _host.Speed = 0; await Frames(6); Expect(until(), $"{what} (year {Now.Day / 360})"); }
+        await Run(() => Now.Me!.Techs >= C.Rules.WorkTechs - 1, "the empire learns", 40); _host.Delegate(Duties.Research, false); await Until(() => (Now.Duties & Duties.Research) == 0, "the player takes science back");
+        for (int i = 0; i < 6 && Now.Me!.Techs < C.Rules.WorkTechs; i++) { if (Now.Me.Research < 0) { int t = Enumerable.Range(0, C.Techs.Length).First(x => Now.Can(new(CommandKind.Research, 0, x)) == Refusal.None); Order(CommandKind.Research, t); } await Run(() => Now.Me!.Research < 0 || Now.Me.Techs >= C.Rules.WorkTechs, "a last technology", 20); }
+        await Run(() => Now.Me!.Stock[1] >= Now.Me.Work.Ore + 50_000, "there is ore for the first stage", 20); SetTab(Tab.Research); WriteTexts(); await Push(_page, Texts.Get("work.begin", Amount(Now.Me!.Work.Ore))); await Until(() => Now.Me!.Work is { Paid: true, Stage: 0 } w && w.At == home, "one press begins it");
+        await Push(_warnings, Texts.Get("warn.work")); await Push(_page, Texts.Get("work.on")); await Until(() => Now.Me!.Work.Active && Now.Me.Research == C.Techs.Length, "another one gives it the insight"); await Push(_page, Texts.Get("work.see")); await Frames(5); Expect(_map.Inside == home && _map.Near.HasRing && _tab == Tab.System, "the ring stands around the star"); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Picture("work-begun"); await Outside();
+        await Run(() => Now.Me!.Work.Stage == 1 || Now.Me.Work.At < 0, "a stage ends", 25); Expect(Now.Me!.Work is { Stage: 1, Paid: false } && Now.News.Any(n => n.Kind == EventKind.WorkStage && n.Empire == 0 && n.B == 1), "and it is in the news"); SetTab(Tab.Research); WriteTexts();
+        if (Now.Can(new(CommandKind.RaiseWork, 0, 0)) != Refusal.None) await Run(() => Now.Me!.Stock[1] >= Now.Me.Work.Ore + 50_000, "there is ore for the next one", 20); WriteTexts(); await Push(_page, Texts.Get("work.raise", 2, Amount(Now.Me!.Work.Ore))); await Until(() => Now.Me!.Work.Paid, "the next one is paid");
+        _host.Delegate(Duties.Research, true); _host.Alerts.Clear(); _host.AutoPause = true; int warned = 0; bool over = false; ulong stop = Time.GetTicksMsec() + 45_000; // rivals warn, and somebody wins
+        while (!over && Time.GetTicksMsec() < stop)
+        {
+            if (_alert.Visible) { string text = _alertText.Text; over = Now.Winner >= 0 && text is var x && (x == Texts.Get("al.win") || x == Texts.Get("al.win.1") || x == Texts.Get("al.lose", Texts.Empire(Now, Now.Winner)) || x == Texts.Get("al.lose.1", Texts.Empire(Now, Now.Winner))); if (over) { await Picture("work-over"); break; } if (Now.Empires.Any(e => e.Work.At >= 0 && text == Texts.Get("al.WorkStage", Texts.Empire(Now, e.Id), Texts.SystemName(Now.Seed, e.Work.At), C.Rules.WorkStages - 2, C.Rules.WorkStages)) && warned++ == 0) await Picture("work-warning"); _alert.Visible = false; _host.Resume(); }
+            if (_host.Speed == 0 && _host.Alerts.IsEmpty && !_alert.Visible || _host.Speed is > 0 and < 4) _host.Speed = 4; await Frames(2);
+        }
+        Expect(over, $"somebody wins in year {Now.Day / 360}: {Now.WonBy}, {warned} warnings, systems {string.Join("/", Now.Empires.Select(e => e.Systems))}, winner {Now.Winner}"); if (over && Now.WonBy == Victory.Threshold) { await Push(_alertButtons, Texts.Get("work.see")); await Frames(5); Expect(_map.Inside == Now.Empires[Now.Winner].Work.At, "one press shows the open way"); await Until(() => _map.Painter.Idle, "with its worlds"); await Frames(200); await Picture("work-open"); }
+        _host.Speed = 0; await Frames(5); _alert.Visible = false; _host.Alerts.Clear(); // the other end, whoever has won
+        if (Now.Empires.FirstOrDefault(e => e.Work.At >= 0) is { } maker) { _host.Alerts.Enqueue(new WorldEvent(Now.Day, EventKind.Victory, maker.Id, -1, (int)Victory.Threshold)); await Frames(4); Expect(_alert.Visible && _alertText.Text == (maker.Id == 0 ? Texts.Get("al.win.1") : Texts.Get("al.lose.1", Texts.Empire(Now, maker.Id))), "a victory by the Threshold is told as such"); await Picture("work-lost"); await Push(_alertButtons, Texts.Get("work.see")); await Frames(3); Expect(_map.Inside == maker.Work.At && !_alert.Visible, "and leads to the star"); }
+        foreach (var tab in Enum.GetValues<Tab>()) { SetTab(tab); WriteTexts(); await Frames(2); } _alert.Visible = false; _host.Speed = 0; _host.AutoPause = false; await Outside();
     }
 
     private async Task Sizes()

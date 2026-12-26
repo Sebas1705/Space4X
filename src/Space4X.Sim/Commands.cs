@@ -8,7 +8,8 @@ public sealed partial class World
     /// Checks a command and applies it at once. A refused command changes nothing.
     /// SetGovernor: A colony, B policy, C ore per month. BuildFacility / BuildShip: A colony, B definition. Survey / Claim: A system. Colonize: A planet.
     /// Research: A tech. Move: A fleet, B system. Split: A fleet, B percent that leaves. Merge: A fleet that stays, B fleet that joins.
-    /// DeclareWar / OfferPeace / OfferPact: A empire. LeavePact: A empire; it also takes back an offer. Study: A system with a signal. Decide: A system with an open find, B answer.
+    /// DeclareWar / OfferPeace / OfferPact: A empire. LeavePact: A empire; it also takes back an offer.
+    /// BeginWork: A system with a colony. RaiseWork: pays the next stage. Research with <see cref="WorkResearch"/>: work on it. Study: A system with a signal. Decide: A system with an open find, B answer.
     /// </summary>
     public Refusal Submit(Command c)
     {
@@ -77,7 +78,7 @@ public sealed partial class World
                 if (!Pay(e, R.ColonizeCost, dry)) return Refusal.NoFunds;
                 return dry ? Refusal.None : Start(e, ProjectKind.Colonize, c.A, R.ColonizeDays);
             case CommandKind.Research:
-                if (c.A < 0 || c.A >= Content.Techs.Length || !CanResearch(me, c.A)) return Refusal.BadTarget;
+                if (c.A < 0 || c.A > Content.Techs.Length || !CanResearch(me, c.A)) return Refusal.BadTarget;
                 if (!dry) e.Research = c.A;
                 return Refusal.None;
             case CommandKind.Move:
@@ -128,6 +129,8 @@ public sealed partial class World
                 e.PeaceOffer[c.A] = 1;
                 if (Empires[c.A].PeaceOffer[me] == 1) MakePeace(me, c.A);
                 return Refusal.None;
+            case CommandKind.BeginWork: return BeginWork(me, c.A, dry);
+            case CommandKind.RaiseWork: return RaiseWork(me, dry);
             case CommandKind.OfferPact:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || Allied(me, c.A)) return Refusal.BadTarget;
                 if (AtWar(me, c.A) || Day < R.PactDay) return Refusal.NotAllowed;

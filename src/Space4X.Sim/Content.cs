@@ -17,7 +17,8 @@ public sealed record RulesDef(
     int ColonizeCost, int ColonyPops, int SystemUpkeep, int ColonyBaseOre, int StorageBase, int StoragePerColony, int FoodPerPop, int GrowthPerMille, int MinHabitability, int TechCostPerColonyPercent,
     int CommandWidth, int FirePercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent,
     int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent,
-    int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin);
+    int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin,
+    int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent);
 
 /// <summary>The rules as data. Amounts are thousandths; durations are days; everything else is whole numbers or percentages.</summary>
 public sealed class Content

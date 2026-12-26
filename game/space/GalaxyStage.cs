@@ -122,7 +122,21 @@ public partial class GalaxyStage : Node3D
             }
         }
     }
-    private const int Freighter = 9; // next to the types of warships
+    private const int Freighter = 9, Ring_ = 10; private double _spin;
+
+    /// <summary>The Thresholds around their stars, as far as they have come.</summary>
+    private void Works(Snapshot v, float delta)
+    {
+        _spin += delta * .12;
+        foreach (var e in v.Empires)
+        {
+            if (e.Work.At < 0) continue; if (!_ships.TryGetValue((Ring_, e.Id), out var m)) _ships[(Ring_, e.Id)] = m = this.Many(Art.FarMesh("threshold", e.Id), null, Halo.Pieces, custom: false);
+            int n = Math.Clamp((int)Halo.Built(e.Work, _stages), 1, Halo.Pieces); m.Multimesh.VisibleInstanceCount = n; var tilt = new Basis(Vector3.Right, .5f) * new Basis(Vector3.Up, (float)_spin);
+            for (int i = 0; i < n; i++) m.Multimesh.SetInstanceTransform(i, new Transform3D((tilt * new Basis(Vector3.Up, (i + .5f) * Mathf.Tau / Halo.Pieces)).Scaled(Vector3.One * Unit * .030f), _at[e.Work.At]));
+        }
+    }
+    private readonly int _stages;
+    public GalaxyStage(Content content) => _stages = content.Rules.WorkStages; // next to the types of warships
 
     /// <summary>For every point, whose space it is and how far the nearest border is.</summary>
     private static byte[] PaintArea(Vector3[] at, int[] owner, float reach)
@@ -168,6 +182,7 @@ public partial class GalaxyStage : Node3D
         }
         foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
         Convoys(v, delta);
+        Works(v, delta);
         foreach (var k in _fleets.Values)
         {
             if (!_ships.TryGetValue((k.Type, k.Owner), out var m)) _ships[(k.Type, k.Owner)] = m = this.Many(Art.FarMesh(Art.Ships[k.Type], k.Owner), null, 512, custom: false);
@@ -182,6 +197,7 @@ public partial class GalaxyStage : Node3D
         var marks = _marks.Multimesh; int n = 0;
         void Ring(Vector3 at, float size, Color c, int kind, float progress = 0) { if (n >= marks.InstanceCount) return; marks.SetInstanceTransform(n, new Transform3D(Basis.FromScale(Vector3.One * size * Unit), at)); marks.SetInstanceColor(n, c); marks.SetInstanceCustomData(n++, new Color(kind, progress, 0, 0)); }
         foreach (var e in v.Empires) if (e.Alive) Ring(_at[e.Capital], .55f, Looks.Of(e.Id), 0);
+        foreach (var e in v.Empires) if (e.Work.At >= 0) Ring(_at[e.Work.At], .80f, Looks.Of(e.Id).Lightened(.2f), 6, Halo.Built(e.Work, _stages) / Halo.Pieces);
         if (selected >= 0) Ring(_at[selected], .52f, new Color(.9f, .95f, 1), 1); if (hover >= 0 && hover != selected) Ring(_at[hover], .46f, new Color(.7f, .8f, 1), 2);
         if (v.Me is { Alive: true } me) foreach (var p in me.Projects)
         {

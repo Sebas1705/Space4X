@@ -37,6 +37,13 @@ public partial class Main
                 }
                 CloseFind(false); _host.AutoPause = false; _host.Delegate(Duties.Finds, true); if (only == "finds") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
             }
+            if (Want("work"))
+            {
+                async Task At(string name, Func<EmpireView, bool> when) { _map.Leave(); _host.Speed = 4; await Until(() => { _alert.Visible = false; if (!Now.Empires.Any(when)) return false; _host.Speed = 1; return true; }, name, 55); await Frames(4); if (Now.Empires.FirstOrDefault(when) is not { } e) return; GD.Print($"{name}: year {Now.Day / 360}, empire {e.Id}, stage {e.Work.Stage} {e.Work.Percent} %, {Engine.GetFramesPerSecond()} fps"); _tab = Tab.System; Choose(e.Work.At); await Visit(e.Work.At); await Settle(1.5); GD.Print($"inside {Engine.GetFramesPerSecond()} fps"); await Picture(name); }
+                await At("work-half", e => e.Work.Stage == 2 && e.Work.Percent > 30); _map.Closer(2.4f); await Settle(2); await Picture("work-near"); _map.Leave(); _map.ResetView(); await Settle(2.5); await Picture("work-galaxy"); _map.Centre(Now.Empires.First(e => e.Work.At >= 0).Work.At); _map.Closer(5); await Settle(2); await Picture("work-closer");
+                foreach (var tab in new[] { Tab.Research, Tab.Empires }) { SetTab(tab); WriteTexts(); await Settle(1); await Picture("work-" + tab); }
+                await At("work-open", e => e.Work.Stage >= C.Rules.WorkStages); await Settle(4); await Picture("work-open"); if (only == "work") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+            }
             _map.Leave(); _host.Speed = 4; await Until(() => Now.Day > 70 * 360, "seventy years", 60); _host.Speed = 1; _tab = Tab.Empires; int home = Now.Me!.Capital;
             if (Want("galaxy")) { _map.ResetView(); await Settle(3); await Picture("galaxy"); }
             if (Want("closer")) { _map.Centre(home); _map.Closer(5); await Settle(2.5); await Picture("closer"); }

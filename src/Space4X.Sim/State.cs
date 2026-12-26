@@ -58,6 +58,13 @@ public sealed class Project : ISynced
     public void Sync(Archive a) { a.Sync(ref Kind); a.Sync(ref Target); a.Sync(ref DaysLeft); }
 }
 
+/// <summary>The Threshold of an empire: where it stands (-1 for nowhere), the stages it has and whether the next one is paid.</summary>
+public sealed class Work : ISynced
+{
+    public int At = -1, Stage; public bool Paid;
+    public void Sync(Archive a) { a.Sync(ref At); a.Sync(ref Stage); a.Sync(ref Paid); }
+}
+
 public sealed class Empire : ISynced
 {
     public int Species, Capital, Research = -1;
@@ -69,13 +76,14 @@ public sealed class Empire : ISynced
     public int[] Since = []; // the day of the last change between war and peace with each empire
     public int[] Pact = [], PactOffer = []; // with each empire: the day after it was signed, or 0
     public int[] Stake = [], Lost = [], Helping = []; // for each war: systems when it began, systems lost to that enemy, and 1 + the partner it is fought for
+    public Work Work = new();
     public bool[] Seen = []; // kinds of finds
     public List<Project> Projects = []; public List<Find> Finds = []; public List<Boon> Boons = [];
     public void Sync(Archive a)
     {
         a.Sync(ref Species); a.Sync(ref Capital); a.Sync(ref Research); a.Sync(ref Alive); a.Sync(ref Progress); a.Sync(ref Stock); a.Sync(ref Income);
         a.Sync(ref Accumulating); a.Sync(ref Techs); a.Sync(ref PeaceOffer); a.Sync(ref Surveyed); a.Sync(ref AtWar); a.Sync(ref Since); a.Sync(Projects);
-        a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping);
+        a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping); Work.Sync(a);
     }
 }
 
@@ -90,7 +98,7 @@ public sealed class Fleet : ISynced
     public void Sync(Archive a) { a.Sync(ref Id); a.Sync(ref Owner); a.Sync(ref System); a.Sync(ref DaysToNext); a.Sync(ref Supply); a.Sync(ref Ships); a.Sync(ref Damage); a.Sync(Path); }
 }
 
-public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact }
+public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork }
 
 /// <summary>The only way to change the world. The meaning of A, B and C is documented in <see cref="World.Submit"/>.</summary>
 public readonly record struct Command(CommandKind Kind, int Empire, int A = 0, int B = 0, int C = 0);

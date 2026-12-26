@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 - 2026-12-26
+
+- A second way to win: the Threshold, a ring around one of your stars. It needs 36 technology levels, ore and the insight of your empire for five stages. Partners make it faster.
+- Everybody sees it grow, in its system and on the map. You are warned when a rival has three stages, and taking its star stops it.
+- The ring is built piece by piece in a yard, with freighters that supply it, and the way opens inside when it is whole.
+- The pages of research, empires and systems show both ways to win and who is close.
+- Rivals make no pacts with whoever is about to win, and attack it first.
+- The page of research says why it is empty after your empire has fallen.
+- Saves of earlier versions cannot be opened.
+
 ## 0.5.0 - 2026-12-26
 
 - Pacts: two empires trade, open their borders and defend each other. Rivals offer them to you, and form alliances against whoever is too strong.

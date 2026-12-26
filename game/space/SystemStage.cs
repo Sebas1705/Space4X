@@ -22,6 +22,9 @@ public partial class SystemStage : Node3D
     private readonly Content _content; private readonly Baker _baker; private Snapshot? _view; private int _system = -1, _game = -1; private bool _known; private double _clock, _time;
     private readonly List<Globe> _globes = []; private readonly Dictionary<(int, int, int), Boat> _boats = []; private readonly List<Trader> _traders = []; private readonly Dictionary<int, Texture2D[]> _painted = []; private readonly List<int> _order = []; private int _opened;
     private readonly List<(int System, Vector3 Way, MeshInstance3D Ring)> _gates = []; private Node3D _all = null!; private Craft? _scout, _settler, _post; private MeshInstance3D? _beam; private float _rate = 1;
+    private Halo? _halo; private int _haloOwner; private Vector3 _front;
+    /// <summary>Whether somebody builds a Threshold here.</summary>
+    public bool HasRing => _halo is not null;
     private Craft? _thing; private string? _look; private FindDef? _found; private Globe? _beside; private float _grown;
     /// <summary>Where something waits to be studied or decided, if there is such a thing here.</summary>
     public Vector3? Thing => _thing is null ? null : Place();
@@ -49,7 +52,7 @@ public partial class SystemStage : Node3D
 
     public void Open(Snapshot v, int system)
     {
-        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _traders.Clear(); _gates.Clear(); _shots.Clear(); _bursts.Clear(); _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
+        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _traders.Clear(); _gates.Clear(); _shots.Clear(); _bursts.Clear(); _halo = null; _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
         _all.Put(Unit, Art.Shade("star", ("tint", tint))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("corona", ("tint", tint), ("core", .19f))).Scale = Vector3.One * size / .19f;
@@ -136,8 +139,14 @@ public partial class SystemStage : Node3D
             }
         }
         foreach (var gate in _gates) ((StandardMaterial3D)gate.Ring.MaterialOverride).AlbedoColor = Looks.Of(v.Systems[gate.System].Owner) * 1.5f;
-        Keep(ref _post, s.Owner >= 0 && _globes.All(g => g.Port is null), "station", s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
+        Work(v, s, size: 5.2f * Looks.StarSize(v.Seed, _system)); Keep(ref _post, _halo is null && s.Owner >= 0 && _globes.All(g => g.Port is null), "station", s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
         Navy(v); Trade(v, s); Find(v, fresh); Projects(v);
+    }
+
+    private void Work(Snapshot v, SystemView s, float size)
+    {
+        var e = v.Empires.FirstOrDefault(x => x.Work.At == _system); if (_halo is not null && (e is null || e.Id != _haloOwner)) { _halo.QueueFree(); _halo = null; } if (e is null) return;
+        if (_halo is null) { _all.AddChild(_halo = new Halo(e.Id, Mathf.Min(size, 9))); _halo.Rotation = new Vector3(.13f, 0, .05f); _haloOwner = e.Id; } _halo.Set(Halo.Built(e.Work, _content.Rules.WorkStages), e.Work.Paid, s.SiegeBy >= 0);
     }
 
     /// <summary>What an explorer has found here: a pulse at first, the thing itself once it is known, and a flash when it is gone.</summary>
@@ -198,8 +207,8 @@ public partial class SystemStage : Node3D
     /// <summary>The world with most people, or the first one.</summary>
     public Globe? Main(Snapshot v) => _globes.OrderByDescending(g => v.Planets[g.Planet].Colony is var c && c >= 0 ? v.Colonies[c].Population : -1).FirstOrDefault();
 
-    private int Stops => _globes.Count + _gates.Count;
-    private Vector3 Stop(int i) => i < _globes.Count ? _globes[i].Root.Position + new Vector3(0, .5f, _globes[i].Radius + 1.2f) : _gates[i - _globes.Count].Way * Edge;
+    private int Stops => _globes.Count + _gates.Count + (_halo?.Front is null ? 0 : 2); // twice, because the site needs the most
+    private Vector3 Stop(int i) => i < _globes.Count ? _globes[i].Root.Position + new Vector3(0, .5f, _globes[i].Radius + 1.2f) : i < _globes.Count + _gates.Count ? _gates[i - _globes.Count].Way * Edge : _front;
 
     private string _mix = "";
     private void Trade(Snapshot v, SystemView s)
@@ -243,6 +252,11 @@ public partial class SystemStage : Node3D
         }
         foreach (var n in _all.GetChildren()) if (n.Name == "belt") ((Node3D)n).RotateY(delta * _rate * .006f);
         foreach (var g in _gates) g.Ring.RotateObjectLocal(Vector3.Up, delta * .4f);
+        if (_halo is not null)
+        {
+            _halo.RotateObjectLocal(Vector3.Up, delta * _rate * .012f);
+            if (_halo.Front is { } front) { var at = _all.ToLocal(front); _front = at * 1.16f + Vector3.Up * .5f; if (v.Systems[_system].SiegeBy < 0 && GD.Randf() < delta * 9 * Mathf.Min(1, _rate)) Burst(at + new Vector3(GD.Randf() - .5f, (GD.Randf() - .5f) * .8f, GD.Randf() - .5f) * 1.1f, .10f + .22f * GD.Randf(), .35f, 0, new Color("ffcf8a")); }
+        }
         foreach (var t in _traders)
         {
             t.T += delta * _rate * t.Speed * 1.6f / Mathf.Max(6, Stop(t.From % Stops).DistanceTo(Stop(t.To % Stops))); if (t.T >= 1 || t.From == t.To) { t.From = t.To % Stops; t.To = (int)(GD.Randi() % Stops); t.T = 0; continue; }

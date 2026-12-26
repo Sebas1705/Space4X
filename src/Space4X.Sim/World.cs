@@ -1,7 +1,7 @@
 namespace Space4X.Sim;
 
-public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided, PactOffered, PactSigned, PactEnded, Joined }
-/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. Joined: A the attacker, B the partner it helps. Events are not part of the state: they never influence the simulation.</summary>
+public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided, PactOffered, PactSigned, PactEnded, Joined, WorkBegun, WorkStage, WorkLost }
+/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
 /// <summary>
@@ -12,7 +12,7 @@ public sealed partial class World
 {
     public Content Content { get; }
     public ulong Seed;
-    public int Day, NextFleet = 1, Winner = -1;
+    public int Day, NextFleet = 1, Winner = -1, WonBy;
     public readonly List<StarSystem> Systems = [];
     public readonly List<Planet> Planets = [];
     public readonly List<Colony> Colonies = [];
@@ -42,7 +42,7 @@ public sealed partial class World
 
     private void Sync(Archive a)
     {
-        a.Sync(ref Seed); a.Sync(ref Day); a.Sync(ref NextFleet); a.Sync(ref Winner);
+        a.Sync(ref Seed); a.Sync(ref Day); a.Sync(ref NextFleet); a.Sync(ref Winner); a.Sync(ref WonBy);
         a.Sync(Systems); a.Sync(Planets); a.Sync(Colonies); a.Sync(Empires); a.Sync(Fleets);
     }
 
@@ -117,6 +117,7 @@ public sealed partial class World
 
     public long TechCost(int empire, int tech)
     {
+        if (tech == WorkResearch) return WorkInsight(empire);
         int colonies = 0; foreach (var c in Colonies) if (c.Owner == empire) colonies++;
         return (long)Content.Techs[tech].Cost * (1 + Empires[empire].Techs[tech]) / 10 * (100 + R.TechCostPerColonyPercent * Math.Max(0, colonies - 1)) / 100;
     }
@@ -124,7 +125,7 @@ public sealed partial class World
     /// <summary>The most an empire can keep of each resource. What does not fit is lost, so hoarding is never a plan.</summary>
     public long Storage(int empire) { long n = R.StorageBase; foreach (var c in Colonies) if (c.Owner == empire) n += R.StoragePerColony; return n; }
 
-    public bool CanResearch(int empire, int tech) => Empires[empire].Techs[tech] < Content.Techs[tech].Levels && Content.TechRequires[tech].All(r => Empires[empire].Techs[r] > 0);
+    public bool CanResearch(int empire, int tech) => tech == WorkResearch ? Empires[empire].Work.Paid : Empires[empire].Techs[tech] < Content.Techs[tech].Levels && Content.TechRequires[tech].All(r => Empires[empire].Techs[r] > 0);
 
     public long Housing(Colony c) => Planets[c.Planet].Size * 2000L * Planets[c.Planet].Habitability / 100 * (100 + Bonus(c.Owner, Effect.Housing)) / 100;
 
@@ -179,6 +180,8 @@ public sealed partial class World
             if (e.Alive && Colonies[e.Capital].Owner != i) p.Add($"empire {i} does not own its capital");
             if (!e.Alive && (Systems.Any(s => s.Owner == i) || Fleets.Any(f => f.Owner == i))) p.Add($"fallen empire {i} still owns something");
             if (e.Finds.Count > MaxFinds || e.Finds.Select(f => f.System).Distinct().Count() < e.Finds.Count) p.Add($"empire {i} has too many finds");
+            if (e.Work.At >= 0 && Systems[e.Work.At].Owner != i) p.Add($"empire {i} builds in a system of another");
+            if (e.Research == WorkResearch && !e.Work.Paid) p.Add($"empire {i} works on nothing");
             for (int j = 0; j < Empires.Count; j++) if (e.AtWar[j] != Empires[j].AtWar[i]) p.Add($"war between {i} and {j} is one-sided");
             for (int j = 0; j < Empires.Count; j++) if (e.Pact[j] != Empires[j].Pact[i] || (e.Pact[j] > 0 && (e.AtWar[j] || !e.Alive))) p.Add($"the pact between {i} and {j} is broken");
             if (Pacts(i) > MaxPacts) p.Add($"empire {i} has too many pacts");
