@@ -5,6 +5,7 @@ A model has the parts hull, dark, paint, glow and window as materials; the game 
 The nose points to +Y in Blender, which is -Z in Godot. <name>_far.glb is one light mesh for the galaxy map.
 """
 import math
+import os
 import random
 import sys
 
@@ -737,7 +738,8 @@ def threshold(m):
 
 
 SHIPS = (needle, arc, aegis, explorer, freighter, station, yard, threshold)
-MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal)}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal) + __import__("schools").schools(sys.modules[__name__])}
 
 
 def textures(folder):

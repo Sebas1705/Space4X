@@ -108,9 +108,9 @@ public partial class Showcase : SubViewportContainer
         _view.AddChild(new DirectionalLight3D { LightEnergy = 2.4f, LightColor = new Color(1, .93f, .82f), RotationDegrees = new Vector3(-35, 40, 0) }); _view.AddChild(new DirectionalLight3D { LightEnergy = 1.1f, LightColor = new Color(.4f, .6f, 1), RotationDegrees = new Vector3(10, 215, 0) });
     }
 
-    public void Set(string model, int empire, bool wide = false)
+    public void Set(string model, int empire, bool wide = false, float far = 1)
     {
-        if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var b = m.GetAabb(); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } _camera.LookAtFromPosition(new Vector3(0, r * .72f, r * (wide ? 2.8f : 2.55f)), new Vector3(0, -r * .05f, 0)); _camera.Fov = 26; _camera.KeepAspect = wide ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
+        if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0, h = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var b = m.GetAabb(); h = Mathf.Max(h, Mathf.Max(-b.Position.Y, b.End.Y)); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } if (far > 1) far *= Mathf.Max(1, 1.5f * h / r); _camera.LookAtFromPosition(new Vector3(0, r * .72f * far, r * (wide ? 2.8f : 2.55f) * far), new Vector3(0, -r * .05f, 0)); _camera.Fov = 26; _camera.KeepAspect = wide ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
     }
 
     public override void _Process(double delta) { if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }

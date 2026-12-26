@@ -25,6 +25,9 @@ public partial class SystemStage : Node3D
     private Halo? _halo; private int _haloOwner; private Vector3 _front;
     /// <summary>Whether somebody builds a Threshold here.</summary>
     public bool HasRing => _halo is not null;
+    private readonly Dictionary<string, (Craft Craft, float Born)> _schools = []; private int _schoolsOf = -1;
+    /// <summary>The machines of the schools that stand here, and where.</summary>
+    public IEnumerable<(string Id, Vector3 At)> Schools => _schools.Select(x => (x.Key, x.Value.Craft.Position));
     private Craft? _thing; private string? _look; private FindDef? _found; private Globe? _beside; private float _grown;
     /// <summary>Where something waits to be studied or decided, if there is such a thing here.</summary>
     public Vector3? Thing => _thing is null ? null : Place();
@@ -52,7 +55,7 @@ public partial class SystemStage : Node3D
 
     public void Open(Snapshot v, int system)
     {
-        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _traders.Clear(); _gates.Clear(); _shots.Clear(); _bursts.Clear(); _halo = null; _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
+        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _shots.Clear(); _bursts.Clear(); _halo = null; _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
         _all.Put(Unit, Art.Shade("star", ("tint", tint))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("corona", ("tint", tint), ("core", .19f))).Scale = Vector3.One * size / .19f;
@@ -140,7 +143,30 @@ public partial class SystemStage : Node3D
         }
         foreach (var gate in _gates) ((StandardMaterial3D)gate.Ring.MaterialOverride).AlbedoColor = Looks.Of(v.Systems[gate.System].Owner) * 1.5f;
         Work(v, s, size: 5.2f * Looks.StarSize(v.Seed, _system)); Keep(ref _post, _halo is null && s.Owner >= 0 && _globes.All(g => g.Port is null), "station", s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
-        Navy(v); Trade(v, s); Find(v, fresh); Projects(v);
+        Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh);
+    }
+
+    /// <summary>What an empire believes in can be seen: every school has its machine at the capital, forts guard every system and drills work where nobody lives.</summary>
+    private void Follow(Snapshot v, SystemView s, bool fresh)
+    {
+        if (_schoolsOf != s.Owner) { foreach (var x in _schools.Values) x.Craft.QueueFree(); _schools.Clear(); _schoolsOf = s.Owner; fresh = true; } if (s.Owner < 0 || !_known) return;
+        var e = v.Empires[s.Owner]; bool capital = e.Capital == _system, empty = s.Colonies == 0;
+        for (int t = 0; t < _content.Techs.Length; t++)
+        {
+            var def = _content.Techs[t]; if (!def.IsSchool || _schools.ContainsKey(def.Id) || e.TechLevels[t] == 0 || !(capital || def.Effect == Effect.Bastion || (def.Effect == Effect.Harvest && empty))) continue;
+            var c = Art.Model(def.Id, s.Owner); c.Scale = Vector3.One * .01f; c.Thrust = .25f; _all.AddChild(c); _schools[def.Id] = (c, fresh ? -10 : (float)_time);
+        }
+    }
+
+    /// <summary>The machines share one wide circle around the main world, or around the star where there is none.</summary>
+    private void Orbit(Snapshot v)
+    {
+        if (_schools.Count == 0) return; var main = Main(v) is { } g && v.Planets[g.Planet].Colony >= 0 ? g : null; int n = 0, all = _schools.Count;
+        foreach (var (id, (craft, born)) in _schools)
+        {
+            float a = (float)_clock * .035f + Mathf.Tau * n++ / all, grown = Mathf.Clamp(((float)_time - born) * .5f, .02f, 1), r = main is null ? 12.5f : main.Radius * 1.75f + 2.6f; var at = (main?.Root.Position ?? Vector3.Zero) + new Vector3(Mathf.Cos(a) * r, 1.1f + .9f * Mathf.Sin(a * 2 + n), Mathf.Sin(a) * r);
+            if (grown < 1 && GD.Randf() < .12f) Burst(at, .8f, .6f, 0, new Color("ffd27a")); craft.Position = at; craft.Rotation = new Vector3(.12f * Mathf.Sin((float)_time * .3f + n), -a, .06f); craft.Scale = Vector3.One * (main is null ? .85f : .4f) * Mathf.SmoothStep(0, 1, grown);
+        }
     }
 
     private void Work(Snapshot v, SystemView s, float size)
@@ -225,7 +251,7 @@ public partial class SystemStage : Node3D
         var all = v.Empires.Where(e => e.Alive && (v.Human < 0 || e.Id == v.Human)).SelectMany(e => e.Projects.Select(p => (e.Id, p))).ToArray(); var look = all.FirstOrDefault(x => x.p.Kind != ProjectKind.Colonize && x.p.Target == _system); var settle = all.FirstOrDefault(x => x.p.Kind == ProjectKind.Colonize && v.Planets[x.p.Target].System == _system);
         Keep(ref _scout, look.p is not null, look.p?.Kind == ProjectKind.Claim ? "yard" : "explorer", look.Id, look.p?.Kind == ProjectKind.Claim ? .3f : .32f, _all); if (_scout is null) { _beam?.QueueFree(); _beam = null; }
         else { _scout.SetMeta("claim", look.p!.Kind == ProjectKind.Claim); if (look.p.Kind != ProjectKind.Claim && _beam is null) _beam = _all.Put(new CylinderMesh { TopRadius = .05f, BottomRadius = 1, Height = 1, CapTop = false, CapBottom = false, Rings = 1 }, Art.Shade("scan")); if (look.p.Kind == ProjectKind.Claim) { _beam?.QueueFree(); _beam = null; } }
-        Keep(ref _settler, settle.p is not null, "freighter", settle.Id, .16f, _all); if (settle.p is not null) { _settler!.SetMeta("planet", settle.p.Target); _settler.SetMeta("way", 1 - settle.p.DaysLeft / 300f); }
+        Keep(ref _settler, settle.p is not null, "freighter", settle.Id, .16f, _all); if (settle.p is not null) { _settler!.SetMeta("planet", settle.p.Target); _settler.SetMeta("way", 1 - settle.p.DaysLeft / (float)Math.Max(1, settle.p.Days)); }
     }
 
     // ---- motion --------------------------------------------------------------------------------------------------------------
@@ -269,7 +295,7 @@ public partial class SystemStage : Node3D
             float s = snap || b.Fresh ? 1 : 1 - Mathf.Exp(-1.6f * delta); var sway = new Vector3(Mathf.Sin((float)_time * .5f + b.Goal.X), Mathf.Sin((float)_time * .37f + b.Goal.Z), Mathf.Cos((float)_time * .43f + b.Goal.Y)) * (fight ? .35f : .07f); var before = b.Craft.Position;
             b.Craft.Position = b.Craft.Position.Lerp(b.Goal + sway, s); float moved = b.Craft.Position.DistanceTo(before) / Mathf.Max(delta, .001f); if (b.Fresh) { b.Craft.Basis = Basis.LookingAt(b.Way, Vector3.Up).Scaled(b.Craft.Scale); b.Fresh = false; } else Face(b.Craft, b.Way, delta * 1.5f); b.Craft.Thrust = Mathf.Clamp(.25f + moved * .3f, 0, 1.2f);
         }
-        Fight(v, boats, fight, delta); Errands(v, delta, snap); Draw();
+        Fight(v, boats, fight, delta); Errands(v, delta, snap); Orbit(v); Draw();
     }
 
     private static void Face(Node3D n, Vector3 way, float s) { var k = n.Scale; var to = Basis.LookingAt(way.Normalized(), Vector3.Up).GetRotationQuaternion(); n.Basis = new Basis(n.Basis.GetRotationQuaternion().Slerp(to, Mathf.Clamp(s, 0, 1))).Scaled(k); }

@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "play,finds,pacts,work,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("pacts", Pacts), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
+            string only = Arg("--only", "play,finds,research,pacts,work,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -81,7 +81,7 @@ public partial class Main
         await Picture("help"); await Space();
 
         await Push(_warnings, Texts.Get("warn.research")); Expect(_tab == Tab.Research, "the warning about research opens its page");
-        await Push(_page, Texts.Get("research", Amount(Now.TechCosts[1]))); await Until(() => Now.Me!.Research >= 0, "research starts while paused"); await Picture("research");
+        await Touch(1); await Push(_page, Texts.Get("research", Amount(Now.Terms!.Techs[1]))); await Until(() => Now.Me!.Research >= 0, "research starts while paused"); await Picture("research");
 
         int home = Now.Me!.Capital, next = Now.Lanes.Select(l => l.A == home ? l.B : l.B == home ? l.A : -1).First(x => x >= 0);
         await ClickSystem(next); Expect(_map.Selected == next && _tab == Tab.System, "a click opens a neighbouring system");
@@ -142,6 +142,26 @@ public partial class Main
         await Push(_page, Texts.Get("pact.leave.sure")); await Until(() => Now.Me!.Pacts.All(p => p.With != asks), "the second one leaves"); Expect(Now.Can(new(CommandKind.DeclareWar, 0, asks)) == Refusal.NotAllowed, "and a truce begins"); _host.Alerts.Clear(); _alert.Visible = false; _host.Delegate(Duties.All, true);
     }
 
+    /// <summary>A press on a technology in its sky.</summary>
+    private async Task Touch(int tech) { _scroll.ScrollVertical = 0; await Frames(3); var sky = All<TechSky>(_page).First(x => x.IsVisibleInTree()); await Click(sky.GlobalPosition + sky.Spot(tech)); await Frames(2); }
+
+    /// <summary>The sky of technologies, the choice between two schools and what is seen of it in the world.</summary>
+    private async Task Schools()
+    {
+        _host.AutoPause = false; StartGame(new Setup(15), true); await Until(() => Now.Seed == 15 && Now.Human == 0 && Now.Day < 60, "a game of a scholar"); _host.Delegate(Duties.All & ~Duties.Research, true); await Outside(); await Push(_tabs, Texts.Get("tab.Research"));
+        bool Reads(string text) => All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == text);
+        var plain = Enumerable.Range(0, C.Techs.Length).Where(t => !C.Techs[t].IsSchool).ToArray();
+        foreach (string language in new[] { "en", "es" }) { Texts.Language = language; foreach (int t in plain) { await Touch(t); Expect(Reads(Texts.Get("tech." + C.Techs[t].Id)), $"a press shows {C.Techs[t].Id} in {language}"); foreach (int s in Enumerable.Range(0, C.Techs.Length).Where(s => C.SchoolOf[s] == t)) Expect(Reads(Texts.About(C, s).Replace(" %", "\u00a0%")), $"with what {C.Techs[s].Id} does"); } }
+        int root = plain.First(t => C.SchoolOf.Contains(t) && C.TechRequires[t].Length == 0), first = Array.IndexOf(C.SchoolOf, root), other = C.Rival[first]; await Touch(root); string cost = Texts.Get("research", Amount(Now.Terms!.Techs[root])); await Push(_page, cost); await Until(() => Now.Me!.Research == root, "a press on its button begins it");
+        Expect(Now.Can(new(CommandKind.Research, 0, first)) != Refusal.None && !All<Button>(_page).Any(b => b.IsVisibleInTree() && b.Text.StartsWith(Texts.Get("school.take", "").TrimEnd(')'))), "no school is open yet");
+        ulong end = Time.GetTicksMsec() + 60_000; while (Now.Me!.TechLevels[root] < C.Rules.SchoolLevel && Time.GetTicksMsec() < end) { if (Now.Me.Research < 0) Order(CommandKind.Research, root); _alert.Visible = false; _host.Speed = 4; await Frames(1); } _host.Speed = 0; await Frames(6);
+        Expect(Now.Me!.TechLevels[root] >= C.Rules.SchoolLevel, $"the technology reaches level {C.Rules.SchoolLevel} in year {Now.Day / 360}"); if (Now.Me.Research >= 0) await Until(() => _page.IsVisibleInTree(), "the page waits"); await Touch(root); Expect(Reads(Texts.Get("school.two")), "the page asks for a school"); await Picture("choice");
+        await Push(_page, Texts.Get("school.take", Amount(Now.Terms!.Techs[first]))); await Until(() => Now.Me!.Research == first, "one press follows it");
+        end = Time.GetTicksMsec() + 60_000; while (Now.Me!.TechLevels[first] == 0 && Time.GetTicksMsec() < end) { _alert.Visible = false; _host.Speed = 4; await Frames(1); } _host.Speed = 0; await Frames(6); Expect(Now.Me!.TechLevels[first] == 1, "the school is ours"); Expect(Now.Can(new(CommandKind.Research, 0, other)) != Refusal.None, "and the other one is closed");
+        await Touch(root); Expect(Reads(Texts.Get("school.closed", Texts.Get("tech." + C.Techs[other].Id))), "the page says so"); _map.Enter(Now.Me!.Capital); await Until(() => _map.Inside == Now.Me!.Capital && _map.Near.Schools.Any(x => x.Id == C.Techs[first].Id), "its machine flies at the capital"); _map.Follow(_map.Near.Main(Now)!.Planet); await Until(() => _map.Painter.Idle, "with the worlds painted"); await Picture("machine");
+        await Push(_warnings, Texts.Get("warn.research")); Expect(_tab == Tab.Research, "the warning asks for the next one"); await Outside();
+    }
+
     /// <summary>What explorers find: the pause, the question, the answer and the signals that come later.</summary>
     private async Task Finds()
     {
@@ -155,23 +175,24 @@ public partial class Main
         Expect(FindAt(at) is null && Now.News.Any(n => n.Kind == EventKind.Decided && n.A == at), "it is over and in the news"); await Push(_findPage, Texts.Get("ok")); Expect(!_find.Visible, "and the card closes"); await Outside();
         _host.AutoPause = false; _host.Delegate(Duties.Survey, false); _host.Delegate(Duties.All & ~Duties.Survey & ~Duties.Finds, true); for (int i = 0; i < 8 && (i == 0 || Now.Me!.Finds.All(f => f.Open)); i++) { _host.Speed = 4; await Until(() => { _alert.Visible = false; if (_find.Visible) CloseFind(false); _host.Alerts.Clear(); if (!Now.Me!.Finds.Any(f => !f.Open && f.DaysLeft > 120) || World.MaxSurveys <= Now.Me.Projects.Count(p => p.Kind is ProjectKind.Survey or ProjectKind.Study)) return false; _host.Speed = 0; return true; }, "years later a signal comes", 30); await Frames(10); } // at full speed a signal can fade before the clock stops
         if (Now.Me!.Finds.FirstOrDefault(f => !f.Open) is not { } signal) { Expect(false, "the signal is gone"); return; }
-        await Push(_warnings, Texts.Get("warn.signal", Texts.SystemName(Now.Seed, signal.System))); Expect(_map.Selected == signal.System, "its button shows where"); await Push(_page, Texts.Get("do.study", C.Rules.StudyDays)); await Until(() => Now.Me!.Projects.Any(p => p.Kind == ProjectKind.Study), "an explorer goes there");
+        await Push(_warnings, Texts.Get("warn.signal", Texts.SystemName(Now.Seed, signal.System))); Expect(_map.Selected == signal.System, "its button shows where"); await Push(_page, Texts.Get("do.study", Now.Terms!.StudyDays)); await Until(() => Now.Me!.Projects.Any(p => p.Kind == ProjectKind.Study), "an explorer goes there");
         _map.VisitFind(signal.System); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Frames(20); await Picture("study"); _host.AutoPause = true; _host.Speed = 3; await Until(() => _find.Visible && _findAt == signal.System, "and finds out what it is"); await Picture("signal"); CloseFind(false); _host.Speed = 0; await Outside();
     }
 
     /// <summary>The Threshold from the first stone to the end of the game.</summary>
     private async Task Threshold()
     {
-        _host.AutoPause = false; StartGame(new Setup(15), true); await Until(() => Now.Human == 0 && Now.Seed == 15 && Now.Day < 60, "a game with a great work"); await Outside(); int home = Now.Me!.Capital; var begin = new Command(CommandKind.BeginWork, 0, home);
+        _host.AutoPause = false; StartGame(new Setup(333), true); await Until(() => Now.Human == 0 && Now.Seed == 333 && Now.Day < 60, "a game with a great work"); await Outside(); int home = Now.Me!.Capital; var begin = new Command(CommandKind.BeginWork, 0, home);
         Expect(Now.Can(begin) == Refusal.NotAllowed, "nobody can begin the Threshold at once"); await Push(_tabs, Texts.Get("tab.Research")); Expect(All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == Texts.Get("work.need", C.Rules.WorkTechs, Now.Me.Techs)), "and the page tells what it needs"); _host.Delegate(Duties.All, true);
         async Task Run(Func<bool> until, string what, double seconds) { ulong end = Time.GetTicksMsec() + (ulong)(seconds * 1000); while (!until() && Time.GetTicksMsec() < end && Now.Me!.Alive) { _alert.Visible = false; _host.Speed = 4; await Frames(1); } _host.Speed = 0; await Frames(6); Expect(until(), $"{what} (year {Now.Day / 360})"); }
-        await Run(() => Now.Me!.Techs >= C.Rules.WorkTechs - 1, "the empire learns", 40); _host.Delegate(Duties.Research, false); await Until(() => (Now.Duties & Duties.Research) == 0, "the player takes science back");
-        for (int i = 0; i < 6 && Now.Me!.Techs < C.Rules.WorkTechs; i++) { if (Now.Me.Research < 0) { int t = Enumerable.Range(0, C.Techs.Length).First(x => Now.Can(new(CommandKind.Research, 0, x)) == Refusal.None); Order(CommandKind.Research, t); } await Run(() => Now.Me!.Research < 0 || Now.Me.Techs >= C.Rules.WorkTechs, "a last technology", 20); }
+        await Run(() => Now.Me!.Techs >= C.Rules.WorkTechs - 4, "the empire learns", 40); _host.Delegate(Duties.Research, false); await Until(() => (Now.Duties & Duties.Research) == 0, "the player takes science back");
+        for (int i = 0; i < 12 && Now.Me!.Techs < C.Rules.WorkTechs; i++) { if (Now.Me.Research < 0) { int t = Enumerable.Range(0, C.Techs.Length).First(x => Now.Can(new(CommandKind.Research, 0, x)) == Refusal.None); Order(CommandKind.Research, t); await Until(() => Now.Me!.Research == t, "one more is chosen"); } await Run(() => Now.Me!.Research < 0 || Now.Me.Techs >= C.Rules.WorkTechs, "a last technology", 20); }
+        const Duties buyers = Duties.Expand | Duties.Colonies | Duties.Shipyards; _host.Delegate(buyers, false); await Until(() => (Now.Duties & buyers) == 0, "and stops spending");
         await Run(() => Now.Me!.Stock[1] >= Now.Me.Work.Ore + 50_000, "there is ore for the first stage", 20); SetTab(Tab.Research); WriteTexts(); await Push(_page, Texts.Get("work.begin", Amount(Now.Me!.Work.Ore))); await Until(() => Now.Me!.Work is { Paid: true, Stage: 0 } w && w.At == home, "one press begins it");
         await Push(_warnings, Texts.Get("warn.work")); await Push(_page, Texts.Get("work.on")); await Until(() => Now.Me!.Work.Active && Now.Me.Research == C.Techs.Length, "another one gives it the insight"); await Push(_page, Texts.Get("work.see")); await Frames(5); Expect(_map.Inside == home && _map.Near.HasRing && _tab == Tab.System, "the ring stands around the star"); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Picture("work-begun"); await Outside();
         await Run(() => Now.Me!.Work.Stage == 1 || Now.Me.Work.At < 0, "a stage ends", 25); Expect(Now.Me!.Work is { Stage: 1, Paid: false } && Now.News.Any(n => n.Kind == EventKind.WorkStage && n.Empire == 0 && n.B == 1), "and it is in the news"); SetTab(Tab.Research); WriteTexts();
         if (Now.Can(new(CommandKind.RaiseWork, 0, 0)) != Refusal.None) await Run(() => Now.Me!.Stock[1] >= Now.Me.Work.Ore + 50_000, "there is ore for the next one", 20); WriteTexts(); await Push(_page, Texts.Get("work.raise", 2, Amount(Now.Me!.Work.Ore))); await Until(() => Now.Me!.Work.Paid, "the next one is paid");
-        _host.Delegate(Duties.Research, true); _host.Alerts.Clear(); _host.AutoPause = true; int warned = 0; bool over = false; ulong stop = Time.GetTicksMsec() + 45_000; // rivals warn, and somebody wins
+        _host.Delegate(Duties.All, true); _host.Alerts.Clear(); _host.AutoPause = true; int warned = 0; bool over = false; ulong stop = Time.GetTicksMsec() + 45_000; // rivals warn, and somebody wins
         while (!over && Time.GetTicksMsec() < stop)
         {
             if (_alert.Visible) { string text = _alertText.Text; over = Now.Winner >= 0 && text is var x && (x == Texts.Get("al.win") || x == Texts.Get("al.win.1") || x == Texts.Get("al.lose", Texts.Empire(Now, Now.Winner)) || x == Texts.Get("al.lose.1", Texts.Empire(Now, Now.Winner))); if (over) { await Picture("work-over"); break; } if (Now.Empires.Any(e => e.Work.At >= 0 && text == Texts.Get("al.WorkStage", Texts.Empire(Now, e.Id), Texts.SystemName(Now.Seed, e.Work.At), C.Rules.WorkStages - 2, C.Rules.WorkStages)) && warned++ == 0) await Picture("work-warning"); _alert.Visible = false; _host.Resume(); }
@@ -186,7 +207,7 @@ public partial class Main
     private async Task Sizes()
     {
         // A rich empire, so that every page is full.
-        _host.AutoPause = false; StartGame(new Setup(15), true); _host.NewGame(new Setup(15), 0, Duties.All); await Until(() => Now.Seed == 15, "a game that goes well"); _host.Speed = 4;
+        _host.AutoPause = false; StartGame(new Setup(323), true); _host.NewGame(new Setup(323), 0, Duties.All); await Until(() => Now.Seed == 323, "a game that goes well"); _host.Speed = 4;
         await Until(() => Now.Day > 60 * 360, "sixty years later"); _host.Speed = 0; await Frames(10); _host.Alerts.Clear(); _alert.Visible = false; Expect(Now.Me!.Colonies >= 15 && Now.Fleets.Count(f => f.Owner == 0) >= 2, $"with {Now.Me.Colonies} colonies and {Now.Fleets.Count(f => f.Owner == 0)} fleets");
         int home = Now.Me!.Capital; foreach (var size in new[] { new Vector2I(1024, 600), new Vector2I(1280, 720), new Vector2I(1920, 1080), new Vector2I(2560, 1440) }) foreach (string language in Texts.Languages)
         {

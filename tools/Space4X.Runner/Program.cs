@@ -24,8 +24,10 @@ public static class Program
             case "fleets": return FleetTest();
             case "finds": return Finds();
             case "peace": return Peace();
+            case "research": return Research();
+            case "schools": return Schools();
             case "bench": return Bench();
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, finds, peace, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, finds, peace, research, schools, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
         }
 
         int Run()
@@ -176,6 +178,53 @@ public static class Program
             var won = ended.Where(y => y > 0).Order().ToArray(); Console.WriteLine($"games with a winner {won.Length * 100 / games} %, half of them before year {(won.Length > 0 ? won[won.Length / 2] : 0)}; the peaceful empire wins {own * 100 / games} %");
             int fair = own * 100 / games; return fair is >= 15 and <= 35 ? 0 : 1; // one empire of four: 25 is fair, and luck moves 100 games by about 5
         }
+
+        // The same empire in the same galaxy, once for each way to choose its research; the others always choose well.
+        int Research()
+        {
+            var styles = Enum.GetValues<Studies>(); var first = new string[games]; int mid = 50 * Year; var output = new long[styles.Length, games]; var levels = new long[styles.Length]; var lands = new long[styles.Length]; var led = new int[styles.Length]; var won = new int[styles.Length];
+            Parallel.For(0, games * styles.Length, many, i =>
+            {
+                int g = i / styles.Length, k = i % styles.Length, me = g % empires; var w = new World(content, new Setup((ulong)(seed + g), systems, empires));
+                var bots = Game.Bots(empires); bots[me] = new Bot(me, new Style(Techs: styles[k]));
+                Game.Play(w, bots, mid); if (k == 0) first[g] = string.Join(" > ", w.Log.Where(x => x.Command.Kind == CommandKind.Research && x.Command.Empire == me).Take(3).Select(x => content.Techs[x.Command.A].Id)); output[k, g] = Output(w, me); Interlocked.Add(ref levels[k], w.TechLevels(me)); Interlocked.Add(ref lands[k], w.Holds(me));
+                if (years * Year <= mid) return;
+                Game.Play(w, bots, years * Year); if (w.Winner == me) Interlocked.Increment(ref won[k]); int mine = w.Holds(me);
+                if (mine > 0 && Enumerable.Range(0, empires).All(e => w.Holds(e) <= mine)) Interlocked.Increment(ref led[k]);
+            });
+            var openings = first.GroupBy(x => x).OrderByDescending(x => x.Count()).ToArray(); Console.WriteLine($"openings of the best choice (first 3): {openings.Length} kinds in {games} games, the most common {openings[0].Count() * 100 / games} %: {openings[0].Key}");
+            Console.WriteLine($"first of all: {string.Join(", ", first.GroupBy(x => x.Split(' ')[0]).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count() * 100 / games} %"))}");
+            long[] Ratio(int k) => [.. Enumerable.Range(0, games).Select(g => output[k, g] * 100 / Math.Max(1, output[0, g])).Order()];
+            for (int k = 0; k < styles.Length; k++) { var r = Ratio(k); Console.WriteLine($"{styles[k],-9} year 50: output {Enumerable.Range(0, games).Sum(g => output[k, g]) * 100 / Enumerable.Range(0, games).Sum(g => output[0, g]),3} % of the best choice (median {r[games / 2]} %, behind in {r.Count(x => x < 100) * 100 / games} %), levels {levels[k] / games,2}, systems {lands[k] / games,2}; year {years}: leads {led[k] * 100 / games,2} %, won {won[k] * 100 / games,2} %"); }
+            return Ratio((int)Studies.Random)[games / 2] <= 90 ? 0 : 1;
+        }
+
+        // Which schools the bots choose, and how one empire does when it may not take a certain one: both sides of every choice must be worth something.
+        int Schools()
+        {
+            var schools = Enumerable.Range(0, content.Techs.Length).Where(t => content.Techs[t].IsSchool).ToArray(); int runs = schools.Length + 1, mid = Math.Min(100, years) * Year;
+            var taken = new int[content.Techs.Length]; var year = new long[content.Techs.Length]; var had = Enumerable.Range(0, games * empires).Select(_ => new HashSet<int>()).ToArray(); var led = new int[runs]; var output = new long[runs]; var all = new long[runs];
+            Parallel.For(0, games * runs, many, i =>
+            {
+                int g = i / runs, k = i % runs, me = g % empires; var w = new World(content, new Setup((ulong)(seed + g), systems, empires)); var bots = Game.Bots(empires);
+                if (k < schools.Length) bots[me] = new Bot(me, new Style(Avoid: content.Rival[schools[k]])); // so it can only take this one
+                Game.Play(w, bots, years * Year, x =>
+                {
+                    if (x.Day == mid) for (int e = 0; e < empires; e++) { if (e == me) Interlocked.Add(ref output[k], Output(x, e)); Interlocked.Add(ref all[k], Output(x, e)); }
+                    if (k == schools.Length && x.Day % Year == 0) foreach (int s in schools) for (int e = 0; e < empires; e++) if (x.Empires[e].Techs[s] > 0 && !had[g * empires + e].Contains(s)) { had[g * empires + e].Add(s); Interlocked.Increment(ref taken[s]); Interlocked.Add(ref year[s], x.Day / Year); }
+                });
+                int mine = w.Holds(me); if (mine > 0 && Enumerable.Range(0, empires).All(e => w.Holds(e) <= mine)) Interlocked.Increment(ref led[k]);
+            });
+            int bad = 0;
+            for (int k = 0; k < schools.Length; k++)
+            {
+                int s = schools[k], both = taken[s] + taken[content.Rival[s]], share = both == 0 ? 0 : taken[s] * 100 / both; if (share is < 15 or > 85) bad++;
+                Console.WriteLine($"{content.Techs[s].Id,-16} chosen {share,3} % ({taken[s] * 100 / (games * empires),3} % of the empires, year {(taken[s] == 0 ? 0 : year[s] / taken[s]),3}); with it: {output[k] * 100 / Math.Max(1, all[k]),3} % of the output, leads {led[k] * 100 / games,3} %");
+            }
+            Console.WriteLine($"free to choose: {output[^1] * 100 / Math.Max(1, all[^1])} % of the output, leads {led[^1] * 100 / games} %"); return bad == 0 ? 0 : 1;
+        }
+
+        static long Output(World w, int empire) { long n = 0; foreach (var c in w.Colonies) if (c.Owner == empire) n += c.LastOutput.Sum(); return n; }
 
         int Bench()
         {

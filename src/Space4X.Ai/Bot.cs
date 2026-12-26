@@ -8,8 +8,11 @@ namespace Space4X.Ai;
 /// <param name="Pacts">Looks for partners.</param>
 /// <param name="Work">Builds the Threshold.</param>
 /// <param name="Finds">How it answers finds (for measuring whether the answers matter).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true);
+/// <param name="Techs">How it chooses what to research (for measuring whether the order matters).</param>
+/// <param name="Avoid">A school it never takes (for measuring whether its rival is as good).</param>
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1);
 public enum Answers { Best, Random, Last }
+public enum Studies { Best, Random, Cheapest }
 
 /// <summary>The areas of an empire that a bot can run. A player can hand over any of them.</summary>
 [Flags]
@@ -45,9 +48,14 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             if (!w.Building(me)) Do(w, CommandKind.BeginWork, w.SystemOf(e.Capital)); else if (!e.Work.Paid) Do(w, CommandKind.RaiseWork, 0);
             if (w.CanResearch(me, w.WorkResearch)) { Do(w, CommandKind.Research, w.WorkResearch); return; }
         }
-        int best = -1; long cost = long.MaxValue;
+        int best = -1; long most = long.MinValue; var plan = style.Techs == Studies.Best ? new Appraisal(w, me, style) : null;
         for (int t = 0; t < w.Content.Techs.Length; t++)
-            if (w.CanResearch(me, t) && w.TechCost(me, t) is var c && c < cost) { best = t; cost = c; }
+        {
+            if (t == style.Avoid) continue;
+            int step = plan is null ? w.CanResearch(me, t) ? t : -1 : plan.FirstStep(t); if (step < 0) continue;
+            long score = style.Techs switch { Studies.Random => Rng.Range(w.Seed, Rng.Flow.Ai, me * 64L + t, w.Day, 0, 1000), Studies.Cheapest => -w.TechCost(me, t), _ => plan!.Score };
+            if (score > most) { best = step; most = score; }
+        }
         if (best >= 0) Do(w, CommandKind.Research, best);
     }
 
@@ -84,17 +92,13 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     /// <summary>A rough value in ore. It depends on the moment: a full store wants no ore, a war wants ships, and what lasts counts for the size the empire will have.</summary>
     private long Worth(World w, Outcome o)
     {
-        var e = w.Empires[me]; int scale = w.FindScale(me); long room = w.Storage(me), output = 40_000, n = 0; bool war = e.AtWar.Contains(true); foreach (var c in w.Colonies) if (c.Owner == me) foreach (long x in c.LastOutput) output += x;
+        var e = w.Empires[me]; int scale = w.FindScale(me); long room = w.Storage(me), n = 0; bool war = e.AtWar.Contains(true);
         foreach (var r in Enum.GetValues<Res>())
         {
             long x = (long)o.Of(r) * scale / 100; if (r != Res.Insight && x > 0) x = Math.Min(x, Math.Max(0, room - e.Stock[(int)r]));
             n += x * (r switch { Res.Ore => 100, Res.Insight => 110, Res.Power => e.Income[0] < 0 ? 160 : 90, _ => e.Income[2] < 0 ? 160 : 70 }) / 100;
         }
-        if (o.Effect is { } effect)
-        {
-            int part = effect switch { Effect.Attack or Effect.Hull => war ? 25 : 14, Effect.Supply or Effect.Speed => war ? 12 : 7, Effect.Growth or Effect.Build => 16, Effect.Housing => 18, Effect.Stability => 14, _ => 25 };
-            n += output * part / 100 * o.Percent / 100 * (o.Days == 0 ? 150 : Math.Min(150, o.Days / 30));
-        }
+        if (o.Effect is { } effect) n += new Appraisal(w, me, style).Value(effect, o.Percent) * (o.Days == 0 ? 150 : Math.Min(150, o.Days / 30));
         if (o.Ships > 0) n += Math.Max(1, o.Ships * scale / 100) * (long)w.Content.Ships.First(s => s.Id == o.Ship).Cost * (war ? 3 : 2) / 2;
         return n + o.Habitability * 3000L + o.Reveal * 12_000L + (long)o.People * scale / 100 * 25 - o.Unrest * 1500L * scale / 100 + (o.Next.Length > 0 ? 110_000L * scale / 100 : 0);
     }

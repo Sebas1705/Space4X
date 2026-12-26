@@ -37,6 +37,25 @@ public partial class Main
                 }
                 CloseFind(false); _host.AutoPause = false; _host.Delegate(Duties.Finds, true); if (only == "finds") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
             }
+            if (Want("research"))
+            {
+                int Of(EmpireView e) => Enumerable.Range(0, C.Techs.Length).Count(t => C.Techs[t].IsSchool && e.TechLevels[t] > 0);
+                SetTab(Tab.Research); WriteTexts(); await Settle(2); await Picture("research-first"); _host.Delegate(Duties.Research, false); _map.Leave();
+                int Fork() => Enumerable.Range(0, C.Techs.Length).Where(t => C.Techs[t].IsSchool).Where(t => Now.Can(new(CommandKind.Research, Now.Human, t)) == Refusal.None).Select(t => C.SchoolOf[t]).FirstOrDefault(-1);
+                int Any() => Enumerable.Range(0, C.Techs.Length).Where(t => !C.Techs[t].IsSchool && Now.Can(new(CommandKind.Research, Now.Human, t)) == Refusal.None).FirstOrDefault(-1);
+                _host.Speed = 4; await Until(() => { _alert.Visible = false; if (Now.Me!.Research < 0 && Fork() < 0 && Any() is >= 0 and var t) Order(CommandKind.Research, t); return Fork() >= 0; }, "a choice between two schools", 60);
+                _host.Speed = 1; SetTab(Tab.News); SetTab(Tab.Research); _tech = Fork(); WriteTexts(); await Settle(2); await Picture("research-fork"); _scroll.ScrollVertical = 9999; await Settle(1); await Picture("research-choice"); _host.Delegate(Duties.Research, true); _host.Speed = 4;
+                await Until(() => { _alert.Visible = false; return Of(Now.Me!) >= 4; }, "four schools", 90); _host.Speed = 1; int own = Enumerable.Range(0, C.Techs.Length).First(t => C.Techs[t].IsSchool && Now.Me!.TechLevels[t] > 0);
+                _tech = C.SchoolOf[own]; WriteTexts(); await Visit(Now.Me!.Capital); await Settle(2); await Picture("research-taken"); _map.Follow(_map.Near.Main(Now)!.Planet); await Settle(2.5); await Picture("research-home"); GD.Print("schools here: " + string.Join(" ", _map.Near.Schools.Select(x => $"{x.Id} {x.At}")));
+                foreach (int at in Enumerable.Range(0, Now.Systems.Length).Where(i => Now.Systems[i].Owner >= 0 && Now.Systems[i].Colonies == 0).ToArray()) { if (at != Now.Me!.Capital && Enumerable.Range(0, C.Techs.Length).Any(t => C.Techs[t].Effect == Effect.Harvest && C.Techs[t].IsSchool && Now.Empires[Now.Systems[at].Owner].TechLevels[t] > 0)) { await Visit(at); if (!_map.Near.Schools.Any()) continue; await Settle(1); await Picture("research-empty"); break; } }
+                if (only == "research") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+            }
+            if (Want("schools"))
+            {
+                // Every machine, two at a time, as the page of the forks shows them.
+                _host.Speed = 0; SetTab(Tab.Research); foreach (int t in Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf.Contains(t))) { _tech = t; WriteTexts(); await Frames(3); _scroll.ScrollVertical = 9999; await Settle(.8); await Picture("school-" + C.Techs[t].Id); }
+                if (only == "schools") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+            }
             if (Want("work"))
             {
                 async Task At(string name, Func<EmpireView, bool> when) { _map.Leave(); _host.Speed = 4; await Until(() => { _alert.Visible = false; if (!Now.Empires.Any(when)) return false; _host.Speed = 1; return true; }, name, 55); await Frames(4); if (Now.Empires.FirstOrDefault(when) is not { } e) return; GD.Print($"{name}: year {Now.Day / 360}, empire {e.Id}, stage {e.Work.Stage} {e.Work.Percent} %, {Engine.GetFramesPerSecond()} fps"); _tab = Tab.System; Choose(e.Work.At); await Visit(e.Work.At); await Settle(1.5); GD.Print($"inside {Engine.GetFramesPerSecond()} fps"); await Picture(name); }

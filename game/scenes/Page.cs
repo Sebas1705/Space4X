@@ -50,6 +50,10 @@ public partial class Page : VBoxContainer
     /// <summary>A thing from space that turns slowly.</summary>
     public void Model(string name, int height, int empire = -1) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Set(name, empire, wide: true); }
     public void React(Color c) { foreach (var s in GetChildren().OfType<Showcase>()) s.React(c); }
+    /// <summary>All technologies as a small sky.</summary>
+    public void Techs(Space4X.Sim.Content c, Space4X.Host.EmpireView e, Space4X.Host.TermsView terms, int chosen, Action<int> choose) => Next<TechSky>().Set(c, e, terms, chosen, choose);
+    /// <summary>Things to choose from, side by side: a model, its name, what it does and its buttons.</summary>
+    public void Cards(int empire, params (string Model, string Name, string Note, Act[] Acts)[] cards) => Next<CardRow>().Set(empire, cards);
     public void Ships(int empire, params (string Model, string Name, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
 }
 
@@ -62,6 +66,22 @@ public partial class ShipRow : HBoxContainer
     {
         while (GetChildCount() < ships.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; c.AddChild(new Showcase()); c.AddChild(new Label { HorizontalAlignment = HorizontalAlignment.Center }); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center }); AddChild(c); }
         for (int i = 0; i < ships.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(ships[i].Model, empire); c.GetChild<Label>(1).Text = ships[i].Name; c.GetChild<ButtonRow>(2).Set(ships[i].Acts); }
+    }
+}
+
+public partial class CardRow : HBoxContainer
+{
+    public CardRow() { SizeFlagsHorizontal = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 14); }
+
+    public void Set(int empire, (string Model, string Name, string Note, Act[] Acts)[] cards)
+    {
+        while (GetChildCount() < cards.Length)
+        {
+            var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1 }; AddChild(c); c.AddChild(new Showcase { CustomMinimumSize = new Vector2(0, 130) });
+            Label Line(int size, string color) { var l = new Label { HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(120, 0) }; l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", new Color(color)); c.AddChild(l); return l; }
+            Line(16, "ffffff"); Line(14, "a7b2ca").SizeFlagsVertical = SizeFlags.ExpandFill; c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center });
+        }
+        for (int i = 0; i < cards.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(cards[i].Model, empire, far: 1.35f); c.GetChild<Label>(1).Text = cards[i].Name; c.GetChild<Label>(2).Text = cards[i].Note.Replace(" %", "\u00a0%"); c.GetChild<ButtonRow>(3).Set(cards[i].Acts); }
     }
 }
 

@@ -4,12 +4,12 @@ Measured on 2026-12-24 on a Ryzen 9 7950X with an RTX 4080 SUPER, Windows 11, .N
 
 | Criterion | Target | Result |
 | --- | --- | --- |
-| Bot games of 200 years without errors, broken state or blocked economies | 100 of 100 | 200 of 200 (seeds 5000–5199); 200 of 200 with 0.6.0 |
+| Bot games of 200 years without errors, broken state or blocked economies | 100 of 100 | 200 of 200 (seeds 5000–5199); 200 of 200 with 0.7.0 (seeds 5000–5199) |
 | Same seed, same checksum | Windows and Linux | Windows yes; **Linux not run yet** (the CI workflow does it) |
 | Save, load and continue equals never saving | equal | equal at 4 different days |
-| Output of governors against direct orders | ≥ 80 % | 101 % on average, 89 % at worst (40 seeds, 0.6.0, without pacts) |
-| Balanced wars won by a single pile | ≤ 60 % | 28 % (0.6.0, without pacts) |
-| Average day / p99 / 200 years, 100 systems and 4 empires | 2 ms / 10 ms / 3 min | 0.02 ms / 0.13 ms / 1.8 s (0.6.0) |
+| Output of governors against direct orders | ≥ 80 % | 101 % on average, 91 % at worst (20 seeds, 0.7.0, without pacts) |
+| Balanced wars won by a single pile | ≤ 60 % | 9 % (200 wars, 0.7.0, without pacts) |
+| Average day / p99 / 200 years, 100 systems and 4 empires | 2 ms / 10 ms / 3 min | 0.03 ms / 0.16 ms / 2.1 s (0.7.0) |
 | The same with 300 systems and 8 empires | 2 ms / 10 ms / 3 min | 0.15 ms / 0.57 ms / 10.5 s (0.5.0) |
 | 3D view at maximum speed, 2560x1440, 100 / 300 systems (0.3.0, 2026-12-26) | 16.6 ms | 2.7–3.8 / 2.4–5.1 ms on average; p99 up to 19 / 18 ms |
 
@@ -17,10 +17,11 @@ Measured on 2026-12-24 on a Ryzen 9 7950X with an RTX 4080 SUPER, Windows 11, .N
 
 - **3D view**: the average is far below the target, but at maximum speed the slowest frame in a hundred goes over it. Only a fast graphics card has been measured.
 - **Delegation**: governors and the "direct" bot share the rule that picks the next facility, so 101 % shows that delegating costs nothing against *this* bot. It does not show how a good human compares.
-- **Single pile**: the criterion only has an upper limit. At 29 %, piling up is clearly the worse plan; the interesting range is probably 35–50 %.
+- **Single pile**: the criterion only has an upper limit. At 9 %, piling up is clearly the worse plan, more so than in 0.6.0 (28 %); the interesting range is probably 35–50 %.
 - **Finds (0.4.0)** make games shorter: half of the victories come before year 89, and before year 106 without finds. Bots hardly ever choose 3 of the 58 answers.
 - **Pacts (0.5.0)** make games longer: 33 of 100 have a winner after 200 years, and half of those come after year 146. In groups of 100 games the peaceful empire led between 19 and 30 % while the rules were tuned, so differences of five points mean nothing.
 - **Threshold (0.6.0)** gives every game a winner, half of them by about year 157. The runner mode `peace` now judges how often the peaceful empire wins (26 %), because after a victory the others go on fighting and it often falls.
+- **Technology (0.7.0)**: random research had 78, 89 and 77 % of the output of the best choice in three groups of 60 games, so one group alone says little. By year 200 the difference is gone. Of 200 games 196 have a winner, 31 % by domination and 67 % by the Threshold. The peaceful empire wins 18 % of 100 games, less than before (26 %) but inside the range.
 - **Bots against bots** says that the systems work together. It does not say that the game is fun.
 - **1,000 systems and 16 empires** take 134 s for 200 years and slow down 35 times by the end, when there are more than 800 fleets: supply, combat and bot orders compare fleets with each other. Index fleets by system before raising the size of the galaxy.
 - In about 1 of 4 games one empire ends with everything, and it has no opposition left.

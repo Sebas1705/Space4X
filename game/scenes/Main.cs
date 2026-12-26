@@ -152,7 +152,7 @@ public partial class Main : Control
         foreach (int f in _map.Chosen) Order(CommandKind.Move, f, system);
     }
 
-    private void SetTab(Tab t) { if (_tab == t) return; _tab = t; _askWar = -1; _scroll.ScrollVertical = 0; _page.Arrive(); }
+    private void SetTab(Tab t) { if (_tab == t) return; _tab = t; _askWar = _tech = -1; _scroll.ScrollVertical = 0; _page.Arrive(); }
 
     public override void _UnhandledKeyInput(InputEvent e)
     {
@@ -243,7 +243,7 @@ public partial class Main : Control
             else if (!me.Projects.Any(p => p.Kind == ProjectKind.Study && p.Target == f.System)) yield return new(Texts.Get("warn.signal", Texts.SystemName(v.Seed, f.System)), () => { Choose(f.System); if (_map.Inside < 0) _map.Centre(f.System); }, Icon: "find");
         }
         Act Open(string text, Tab t) => new(text, () => { SetTab(t); WriteTexts(); }, Icon: "warn");
-        if (me.Research < 0 && me.TechLevels.Select((l, i) => l < C.Techs[i].Levels).Any(x => x)) yield return Open(Texts.Get("warn.research"), Tab.Research);
+        if (me.Research < 0 && Enumerable.Range(0, C.Techs.Length).Any(t => v.Can(new(CommandKind.Research, v.Human, t)) == Refusal.None)) yield return Open(Texts.Get("warn.research"), Tab.Research);
         if (me.Work.At >= 0 && me.Work.Stage < C.Rules.WorkStages && !me.Work.Active && (me.Work.Paid || me.Stock[1] >= me.Work.Ore)) yield return Open(Texts.Get("warn.work"), Tab.Research) with { Icon = "threshold" };
         if (v.Winner < 0) foreach (var e in v.Empires) if (e.Id != v.Human && e.Work.At >= 0 && e.Work.Stage >= C.Rules.WorkStages - 1) yield return new(Texts.Get("warn.close", Texts.Empire(v, e.Id)), () => See(e.Work.At), Icon: "warn");
         foreach (int r in new[] { 0, 2 }) if (me.Income[r] < 0 && me.Stock[r] < -me.Income[r] * 12) yield return Open(Texts.Get(r == 0 ? "warn.power" : "warn.food"), Tab.Colonies);

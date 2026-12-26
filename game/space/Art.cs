@@ -164,7 +164,8 @@ public partial class Craft : Node3D
         foreach (var f in _flames) { f.Visible = Thrust > .02f; ((ShaderMaterial)f.MaterialOverride).SetShaderParameter("power", Mathf.Min(1.3f, .4f + Thrust)); float l = Mathf.Max(.05f, Thrust); f.Scale = new Vector3(1, l, 1); f.Position = new Vector3(0, 0, 2 * l); }
         foreach (var (n, kind, rest, phase) in _turning)
         {
-            if (kind == "ring") n.Basis = rest * new Basis(Name == "station" ? Vector3.Up : Vector3.Back, _time * .22f * Work);
+            if (kind == "wheel") n.Basis = new Basis(Vector3.Up, (_time * .3f + phase) * Work * ((n.Name.ToString()[^1] & 1) == 0 ? 1 : -1)) * rest;
+            else if (kind == "ring") n.Basis = rest * new Basis(Name == "station" ? Vector3.Up : Vector3.Back, _time * .22f * Work);
             else if (kind == "crane") n.Position = new Vector3(0, n.Position.Y, 2.6f * Mathf.Sin(_time * .5f * Work + phase));
             else if (kind == "dish") n.Basis = rest * new Basis(Vector3.Up, Mathf.Sin(_time * .4f + phase) * 1.1f);
             else if (Aim is { } a)

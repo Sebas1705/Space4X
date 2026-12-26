@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.6.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
+**State: 0.7.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
 
 ## Run it
 
@@ -23,12 +23,13 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 
 ## Play
 
-- You win when you hold 60 % of the systems, or when you complete the Threshold: a ring around one of your stars that begins in **Research** once you have 36 technology levels. Everybody sees it, and whoever takes that star stops it. The game starts paused: read the help page, then press `Space`.
+- You win when you hold 60 % of the systems, or when you complete the Threshold: a ring around one of your stars that begins in **Research** once you have 34 technology levels. Everybody sees it, and whoever takes that star stops it. The game starts paused: read the help page, then press `Space`.
 - `Space` pauses, `1`–`4` choose the speed, `C` goes to your capital, `Esc` leaves a system or opens the menu. Drag moves the map, the wheel zooms and the middle button turns it.
 - Two clicks on a system, or the wheel, take you inside. There a click on a world brings the camera to it.
 - A click shows a system or chooses one of your fleets (`Shift` adds more). A right click sends the chosen fleets.
 - A button that is off says why when the mouse rests on it.
 - Explorers find something in about one of three systems, and signals appear for the whole game. Each find asks what to do with it; if you never answer, its last answer is taken.
+- A technology costs less while your empire lives through what it is about. Eight of them let you follow one of two schools at their second level, and the other one closes for ever.
 - You need not fight: offer pacts in **Empires**. Partners trade with you and join your side when somebody attacks you, and you join theirs.
 - **Advisors** take over exploration, finds, science, expansion, colonies, shipyards, the navy or diplomacy, and you can take each one back at any time.
 - The game saves itself every 20 seconds while it runs and when you quit. **Continue** opens that game; **Save** and **Load** use a second file of your own.
@@ -42,6 +43,8 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 | `fleets` | Does one big pile win at most 60 % of balanced wars? |
 | `finds` | Is there a find in 25–41 % of the systems, and do they still appear in years 30–40? It also shows how bots answer |
 | `peace` | Does an empire that never attacks win about its share of the games (15–35 % of 100, with 4 empires)? |
+| `research` | Is random research clearly worse than a good choice in year 50? |
+| `schools` | Are both schools of every pair chosen in at least 15 % of the cases? |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 
 ## Layout

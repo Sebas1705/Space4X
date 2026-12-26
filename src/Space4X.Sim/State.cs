@@ -54,8 +54,8 @@ public sealed class Colony : ISynced
 
 public sealed class Project : ISynced
 {
-    public int Kind, Target, DaysLeft;
-    public void Sync(Archive a) { a.Sync(ref Kind); a.Sync(ref Target); a.Sync(ref DaysLeft); }
+    public int Kind, Target, DaysLeft, Days;
+    public void Sync(Archive a) { a.Sync(ref Kind); a.Sync(ref Target); a.Sync(ref DaysLeft); a.Sync(ref Days); }
 }
 
 /// <summary>The Threshold of an empire: where it stands (-1 for nowhere), the stages it has and whether the next one is paid.</summary>

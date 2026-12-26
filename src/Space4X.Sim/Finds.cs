@@ -45,6 +45,8 @@ public sealed partial class World
 
     /// <summary>Percent of the written amounts that an empire pays and gets: a find neither makes a small empire rich nor bores a large one.</summary>
     public int FindScale(int empire) { int n = 0; foreach (var c in Colonies) if (c.Owner == empire) n++; return R.FindGrowthPercent * (n + 1); }
+    /// <summary>What an outcome brings: <see cref="FindScale"/> and the school that looks better.</summary>
+    public int FindGain(int empire) => FindScale(empire) * (100 + Bonus(empire, Effect.Scouting)) / 100;
     public long FindCost(int empire, ChoiceDef c) => (long)c.Cost * FindScale(empire) / 100;
 
     private bool Taken(int system) { foreach (var e in Empires) foreach (var f in e.Finds) if (f.System == system) return true; return false; }
@@ -102,7 +104,7 @@ public sealed partial class World
 
     private void Bring(int id, int system, Outcome o)
     {
-        var e = Empires[id]; int scale = FindScale(id), home = SystemOf(e.Capital); var capital = Colonies[e.Capital];
+        var e = Empires[id]; int scale = FindGain(id), home = SystemOf(e.Capital); var capital = Colonies[e.Capital];
         foreach (Res r in Enum.GetValues<Res>())
         {
             long n = (long)o.Of(r) * scale / 100;

@@ -83,16 +83,16 @@ public partial class Main
         p.Hero(StarSight(v, id), SystemName(v.Seed, id), s.Owner < 0 ? T("free") : T("owner", Empire(v, s.Owner)), Looks.Of(s.Owner).Lightened(.25f), 84, 25, () => _map.Enter(id), T("look"));
         if (_map.Inside != id) p.Buttons(new Act(T("enter"), () => _map.Enter(id), Tip: T("enter.tip"), Icon: "enter"));
         if (s.SiegePercent > 0 && s.SiegeBy >= 0) p.Bar(T("siege", Empire(v, s.SiegeBy), s.SiegePercent), "", s.SiegePercent / 100.0, Bad);
-        if (me is { Alive: true }) foreach (var x in me.Projects) if (x.Kind != ProjectKind.Colonize && x.Target == id) p.Bar(T("proj." + x.Kind, x.DaysLeft), "", 1 - x.DaysLeft / (double)(x.Kind switch { ProjectKind.Survey => C.Rules.SurveyDays, ProjectKind.Study => C.Rules.StudyDays, _ => C.Rules.ClaimDays }), Good);
+        if (me is { Alive: true }) foreach (var x in me.Projects) if (x.Kind != ProjectKind.Colonize && x.Target == id) p.Bar(T("proj." + x.Kind, x.DaysLeft), "", 1 - x.DaysLeft / (double)Math.Max(1, x.Days), Good);
         if (me is { Alive: true } && FindAt(id) is { } find)
         {
             var def = C.Finds[find.Def]; p.Line(); p.Model(find.Open ? def.Look : "signal", 110); p.Text(T(find.Open ? "find." + def.Id : "signal"), new Color("ffd27a"), 19); p.Note(find.Open ? T("find.at", SystemName(v.Seed, id), find.DaysLeft) : T("signal.text", find.DaysLeft));
             var see = new Act(T("find.look"), () => _map.VisitFind(id), Icon: "enter");
-            if (find.Open) p.Buttons(new Act(T("find.decide"), () => OpenFind(id), On: true, Icon: "find"), see); else if (me.Projects.Any(x => x.Kind == ProjectKind.Study && x.Target == id)) p.Buttons(see); else p.Buttons(Try(T("do.study", C.Rules.StudyDays), CommandKind.Study, id, icon: "survey"), see);
+            if (find.Open) p.Buttons(new Act(T("find.decide"), () => OpenFind(id), On: true, Icon: "find"), see); else if (me.Projects.Any(x => x.Kind == ProjectKind.Study && x.Target == id)) p.Buttons(see); else p.Buttons(Try(T("do.study", v.Terms!.StudyDays), CommandKind.Study, id, icon: "survey"), see);
         }
         if (v.Empires.FirstOrDefault(e => e.Work.At == id) is { } maker) { p.Line(); WorkBlock(p, v, maker, false); }
         else if (mine && me!.Alive && me.Work.At < 0 && s.Colonies > 0 && me.TechLevels.Sum() >= C.Rules.WorkTechs) { p.Line(); p.Buttons(Begin(v, me, id)); }
-        if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", C.Rules.SurveyDays), CommandKind.Survey, id, icon: "survey")); }
+        if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", v.Terms!.SurveyDays), CommandKind.Survey, id, icon: "survey")); }
         else if (me is { Alive: true } && s.Owner < 0) p.Buttons(Try(T("do.claim", C.Rules.ClaimCost / 1000, C.Rules.ClaimDays), CommandKind.Claim, id, icon: "claim"));
 
         foreach (var g in v.Fleets.Where(f => f.From == id && f.To == id).GroupBy(f => f.Owner).OrderBy(g => g.Key))
@@ -108,9 +108,9 @@ public partial class Main
             p.Hero(WorldSight(v, planet), SpaceView.WorldName(v, planet), T("world", T("kind." + Looks.Kind(v.Seed, planet, w)), w.Size, w.Habitability), size: 68, press: () => Near(id, planet), tip: T("look")); p.Note(T("rich", w.Richness[0], w.Richness[1], w.Richness[2], w.Richness[3]));
             if (w.Colony >= 0) { ColonyBlock(p, v, v.Colonies[w.Colony], mine && me!.Alive); continue; }
             var on = me?.Projects.FirstOrDefault(x => x.Kind == ProjectKind.Colonize && x.Target == planet);
-            if (on is not null) p.Bar(T("proj.Colonize", on.DaysLeft), "", 1 - on.DaysLeft / (double)C.Rules.ColonizeDays, Good);
+            if (on is not null) p.Bar(T("proj.Colonize", on.DaysLeft), "", 1 - on.DaysLeft / (double)Math.Max(1, on.Days), Good);
             else if (w.Habitability < C.Rules.MinHabitability) p.Note(T("hostile"));
-            else if (mine) p.Buttons(Try(T("do.colonize", C.Rules.ColonizeCost / 1000, C.Rules.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize"));
+            else if (mine) p.Buttons(Try(T("do.colonize", C.Rules.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize"));
         }
     }
 
@@ -132,7 +132,7 @@ public partial class Main
         p.Buttons([.. Enum.GetValues<Policy>().Select(x => new Act(T("policy." + (int)x), () => Order(CommandKind.SetGovernor, c.Id, (int)x, x == Policy.Direct ? 0 : (int)Math.Max(20_000, c.Budget)), !locked, c.Policy == x, tip))]);
         if (c.Policy == Policy.Direct)
         {
-            p.Note(T("build")); p.Buttons([.. C.Facilities.Select((f, i) => Try(T("fac." + f.Id), CommandKind.BuildFacility, c.Id, i, T("cost", f.Cost / 1000, f.Days), FacilityIcon(f.Id)))]);
+            p.Note(T("build")); p.Buttons([.. C.Facilities.Select((f, i) => Try(T("fac." + f.Id), CommandKind.BuildFacility, c.Id, i, T("cost", _shown!.Terms!.Facilities[i] / 1000, f.Days), FacilityIcon(f.Id)))]);
         }
         else { p.Note(T("budget")); p.Buttons(Budgets(c.Budget, b => Order(CommandKind.SetGovernor, c.Id, (int)c.Policy, b), !locked, tip)); }
         p.Note(T("ships")); p.Buttons([.. C.Ships.Select((x, i) => Try(T("ship." + x.Id), CommandKind.BuildShip, c.Id, i, ShipTip(i), x.Id))]);
@@ -143,7 +143,7 @@ public partial class Main
     private string ShipTip(int i)
     {
         var x = C.Ships[i];
-        return T("cost", x.Cost / 1000, x.Days) + "\n" + T("ship.tip", x.Attack, x.Hull, x.Size, x.Speed, C.Prey[i] < 0 ? "–" : T("ship." + C.Ships[C.Prey[i]].Id));
+        return T("cost", _shown!.Terms!.Ships[i] / 1000, x.Days) + "\n" + T("ship.tip", x.Attack, x.Hull, x.Size, x.Speed, C.Prey[i] < 0 ? "–" : T("ship." + C.Ships[C.Prey[i]].Id));
     }
 
     // ---- colonies ------------------------------------------------------------------------------------------------------------
@@ -200,8 +200,8 @@ public partial class Main
     {
         p.Title(T("tab.Fleets")); if (v.Me is not { Alive: true } me) { p.Note(T("nofleets")); return; }
         p.Text(T("order.ships"));
-        p.Ships(v.Human, [.. C.Ships.Select((x, i) => (x.Id, T("ship." + x.Id), new[] { 1, 5, 20 }.Select(n => new Act($"+{n}", () => _host.OrderShips(i, n), me.Stock[1] >= x.Cost, Tip: ShipTip(i))).ToArray()))]);
-        p.Line(); int b = C.Rules.SystemSupply * (100 + C.Techs.Select((t, i) => t.Effect == Effect.Supply ? t.Percent * me.TechLevels[i] : 0).Sum()) / 100;
+        p.Ships(v.Human, [.. C.Ships.Select((x, i) => (x.Id, T("ship." + x.Id), new[] { 1, 5, 20 }.Select(n => new Act($"+{n}", () => _host.OrderShips(i, n), me.Stock[1] >= v.Terms!.Ships[i], Tip: ShipTip(i))).ToArray()))]);
+        p.Line(); int b = v.Terms!.Supply;
         p.Note(T("width", C.Rules.CommandWidth, b, b * 4));
         var mine = v.Fleets.Where(f => f.Owner == v.Human).OrderByDescending(f => f.Size).ThenBy(f => f.Id).ToArray(); if (mine.Length == 0) { p.Note(T("nofleets")); return; }
         bool locked = Has(Duties.Fleets); string? tip = locked ? T("locked") : null; p.Note(locked ? tip! : T("fleethint"));
@@ -242,15 +242,32 @@ public partial class Main
         p.Title(T("tab.Research")); if (v.Me is not { Alive: true } me) { p.Note(T("al.EmpireFell")); return; }
         p.Text(T("insight", Amount(Math.Max(0, me.Income[3]))));
         if (me.Research >= 0) p.Bar(me.Research == C.Techs.Length ? T("work") : T("tech." + C.Techs[me.Research].Id), T("m.of", Amount(me.Progress), Amount(me.ResearchCost)), me.Progress / (double)Math.Max(1, me.ResearchCost), Calm); else p.Text(T("warn.research"), Bad);
-        p.Line(); WorkBlock(p, v, me, true);
-        for (int i = 0; i < C.Techs.Length; i++)
+        if (_tech < 0) _tech = me.Research < 0 || me.Research >= C.Techs.Length ? 0 : C.SchoolOf[me.Research] >= 0 ? C.SchoolOf[me.Research] : me.Research;
+        p.Techs(C, me, v.Terms!, _tech, t => { _tech = t; WriteTexts(); }); if (me.TechLevels.Sum() == 0) p.Note(T("tech.map"));
+        TechBlock(p, v, me, _tech); p.Line(); WorkBlock(p, v, me, true);
+    }
+
+    private int _tech = -1; // the technology that the page explains
+
+    /// <summary>One technology and its two schools.</summary>
+    private void TechBlock(Page p, Snapshot v, EmpireView me, int i)
+    {
+        var t = C.Techs[i]; int level = me.TechLevels[i]; p.Text(T("tech." + t.Id), Colors.White, 19); p.Note(T("tech.line", T("level", level, t.Levels), t.Percent, T("effect." + t.Effect)));
+        var missing = C.TechRequires[i].Where(r => me.TechLevels[r] == 0).Select(r => T("tech." + C.Techs[r].Id)).ToArray();
+        if (level == t.Levels) p.Text(T("done"), Good);
+        else
         {
-            var t = C.Techs[i]; int level = me.TechLevels[i]; p.Line(); p.Text(T("tech." + t.Id), Colors.White, 16);
-            p.Note(T("tech.line", T("level", level, t.Levels), t.Percent, T("effect." + t.Effect)));
-            var missing = C.TechRequires[i].Where(r => me.TechLevels[r] == 0).Select(r => T("tech." + C.Techs[r].Id)).ToArray();
-            if (level == t.Levels) p.Text(T("done"), Good); else if (missing.Length > 0) p.Note(T("needs", string.Join(", ", missing)));
-            else p.Buttons(Try(T("research", Amount(v.TechCosts[i])), CommandKind.Research, i, icon: "Research") with { On = me.Research == i });
+            bool now = v.Terms!.Practised[i]; p.Text(T(now ? "practice.now" : "practice", C.Rules.PracticePercent, T("practice." + t.Practice)), now ? Good : new Color("a7b2ca"), 14); if (v.Terms.Known[i]) p.Note(T("tech.known"));
+            if (missing.Length > 0) p.Text(T("needs", string.Join(", ", missing)), Warm); else p.Buttons(Try(T("research", Amount(v.Terms.Techs[i])), CommandKind.Research, i, icon: "Research") with { On = me.Research == i });
         }
+        var schools = Enumerable.Range(0, C.Techs.Length).Where(s => C.SchoolOf[s] == i).ToArray(); if (schools.Length == 0) return;
+        int mine = Array.Find([.. schools, -1], s => s < 0 || me.TechLevels[s] > 0); var gold = new Color("ffd27a"); p.Line();
+        if (mine >= 0)
+        {
+            p.Model(C.Techs[mine].Id, 170, me.Id); p.Text($"{T("school.mine")}: {T("tech." + C.Techs[mine].Id)}", gold, 17); p.Text(About(C, mine)); p.Note(T("school.closed", T("tech." + C.Techs[C.Rival[mine]].Id))); return;
+        }
+        bool open = level >= C.Rules.SchoolLevel; p.Text(open ? T("school.two") : T("school.later", C.Rules.SchoolLevel), open ? gold : new Color("a7b2ca"), open ? 16 : 14);
+        p.Cards(me.Id, [.. schools.Select(s => (C.Techs[s].Id, T("tech." + C.Techs[s].Id), About(C, s), open ? new[] { Try(T("school.take", Amount(v.Terms!.Techs[s])), CommandKind.Research, s, icon: "Research") with { On = me.Research == s } } : []))]);
     }
 
     private void EmpiresPage(Page p, Snapshot v)
@@ -260,6 +277,7 @@ public partial class Main
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
             if (!e.Alive) continue;
+            var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));
             if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : new Color("ffd27a")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
             if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (v.Me is null && e.Pacts.Length > 0) p.Note(T("pacts", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With))))); if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }
             var others = e.Pacts.Where(x => x.With != v.Human).Select(x => Empire(v, x.With)).ToArray(); if (others.Length > 0) p.Note(T(others.Length < e.Pacts.Length ? "pacts.also" : "pacts", string.Join(", ", others)));

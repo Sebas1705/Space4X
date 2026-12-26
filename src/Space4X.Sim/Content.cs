@@ -3,7 +3,12 @@ using System.Text.Json;
 namespace Space4X.Sim;
 
 public enum Res { Power, Ore, Food, Insight }
-public enum Effect { Power, Ore, Food, Insight, Growth, Housing, Build, Attack, Hull, Supply, Stability, Speed }
+public enum Effect { Power, Ore, Food, Insight, Growth, Housing, Build, Attack, Hull, Supply, Stability, Speed,
+    // What only the schools do: each of these changes a rule (see Schools.cs).
+    Settle, Harvest, Lanes, Raid, Borrow, ShipCost, SiteCost, Salvage, Bastion, Welcome, Reach, Scouting }
+
+/// <summary>What an empire can be living through; the technology about it costs less meanwhile (see Schools.cs).</summary>
+public enum Practice { None, Hunger, Mines, Plants, Archives, YoungWorlds, Crowding, Building, War, Menace, FarFleets, Unrest, Exploring }
 
 public sealed record FacilityDef(string Id, Res Output, int PerWorker, int Jobs, int Cost, int Days, int Upkeep);
 public sealed record ShipDef(string Id, int Attack, int Hull, int Cost, int Days, int Upkeep, int Size, int Speed, string StrongAgainst);
@@ -11,14 +16,19 @@ public sealed record SpeciesDef(string Id, int Growth, int Food, int Ore, int Po
 {
     public int Percent(Res r) => r switch { Res.Power => Power, Res.Ore => Ore, Res.Food => Food, _ => Insight };
 }
-public sealed record TechDef(string Id, int Cost, int Levels, string[] Requires, Effect Effect, int Percent);
+public sealed record TechDef(string Id, int Cost, int Levels, string[] Requires, Effect Effect, int Percent, string School = "", Practice Practice = Practice.None)
+{
+    /// <summary>A school belongs to a technology and has a rival: whoever takes one gives up the other for ever.</summary>
+    public bool IsSchool => School.Length > 0;
+}
 public sealed record RulesDef(
     int DaysPerMonth, int StartOre, int StartPower, int StartFood, int StartPops, int SurveyDays, int ClaimDays, int ClaimCost, int ColonizeDays,
     int ColonizeCost, int ColonyPops, int SystemUpkeep, int ColonyBaseOre, int StorageBase, int StoragePerColony, int FoodPerPop, int GrowthPerMille, int MinHabitability, int TechCostPerColonyPercent,
     int CommandWidth, int FirePercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent,
     int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent,
     int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin,
-    int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent);
+    int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent,
+    int SchoolLevel, int PracticePercent);
 
 /// <summary>The rules as data. Amounts are thousandths; durations are days; everything else is whole numbers or percentages.</summary>
 public sealed class Content
@@ -36,6 +46,9 @@ public sealed class Content
     /// <summary>For each ship, the ship it is strong against, or -1.</summary>
     public int[] Prey { get; private set; } = [];
     public int[][] TechRequires { get; private set; } = [];
+    /// <summary>For each school, its technology and the school it excludes; -1 for anything else.</summary>
+    public int[] SchoolOf { get; private set; } = [];
+    public int[] Rival { get; private set; } = [];
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -87,5 +100,9 @@ public sealed class Content
         for (int i = 0; i < Ships.Length; i++) Need(Prey[i] >= 0 || Ships[i].StrongAgainst.Length == 0, $"ship {Ships[i].Id} names an unknown ship");
         TechRequires = Techs.Select(t => t.Requires.Select(r => Array.FindIndex(Techs, o => o.Id == r)).ToArray()).ToArray();
         for (int i = 0; i < Techs.Length; i++) Need(TechRequires[i].All(r => r >= 0 && r < i), $"tech {Techs[i].Id} must require techs listed before it");
+        SchoolOf = Techs.Select(t => t.IsSchool ? Array.FindIndex(Techs, o => o.Id == t.School) : -1).ToArray();
+        Rival = Techs.Select((t, i) => t.IsSchool ? Array.FindIndex(Techs, o => o.School == t.School && o.Id != t.Id) : -1).ToArray();
+        for (int i = 0; i < Techs.Length; i++) if (Techs[i].IsSchool)
+            Need(SchoolOf[i] is >= 0 && !Techs[SchoolOf[i]].IsSchool && Techs[SchoolOf[i]].Levels >= Rules.SchoolLevel && Techs[i] is { Levels: 1, Requires.Length: 0 } && Techs.Count(o => o.School == Techs[i].School) == 2, $"school {Techs[i].Id} needs one rival and a technology with enough levels");
     }
 }

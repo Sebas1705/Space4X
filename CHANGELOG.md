@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 - 2026-12-26
+
+- Technology is worth choosing: twelve technologies with three strong levels, each one 35 % cheaper while your empire lives through what it is about.
+- Eight of them fork into two schools. You follow one and the other closes for ever. Each school changes a rule, such as drills in empty systems, ore from wrecks or cheaper lessons from those who know more.
+- The page of research is a living sky of technologies. It shows both schools as 3D models before you choose.
+- Sixteen new models: the machine of each school flies at the capital of whoever follows it, at every system for the bastions and at systems without colonies for the drills.
+- Home worlds differ: one richness is higher and another one lower.
+- The page of empires tells which schools each rival follows. Buttons show the real price and time for your empire.
+- The Threshold needs 34 technology levels, and more insight.
+- Saves of earlier versions cannot be opened.
+
 ## 0.6.0 - 2026-12-26
 
 - A second way to win: the Threshold, a ring around one of your stars. It needs 36 technology levels, ore and the insight of your empire for five stages. Partners make it faster.

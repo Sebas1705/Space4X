@@ -17,18 +17,34 @@
     { "id": "tarrow", "growth": 101, "food": 100, "ore": 100, "power": 115, "insight": 100 }
   ],
   "techs": [
-    { "id": "closed_ecology", "cost": 1800000, "levels": 5, "requires": [], "effect": "food", "percent": 10 },
-    { "id": "deep_boring", "cost": 2100000, "levels": 5, "requires": [], "effect": "ore", "percent": 10 },
-    { "id": "plasma_loops", "cost": 2100000, "levels": 5, "requires": [], "effect": "power", "percent": 10 },
-    { "id": "shared_archives", "cost": 2400000, "levels": 5, "requires": [], "effect": "insight", "percent": 10 },
-    { "id": "gene_clinics", "cost": 2700000, "levels": 3, "requires": ["closed_ecology"], "effect": "growth", "percent": 10 },
-    { "id": "arcology_shells", "cost": 3600000, "levels": 4, "requires": ["closed_ecology"], "effect": "housing", "percent": 15 },
-    { "id": "swarm_foundries", "cost": 3600000, "levels": 4, "requires": ["deep_boring"], "effect": "build", "percent": 10 },
-    { "id": "focused_optics", "cost": 3000000, "levels": 5, "requires": ["plasma_loops"], "effect": "attack", "percent": 10 },
-    { "id": "layered_hulls", "cost": 3000000, "levels": 5, "requires": ["deep_boring"], "effect": "hull", "percent": 10 },
-    { "id": "relay_depots", "cost": 3300000, "levels": 3, "requires": ["plasma_loops"], "effect": "supply", "percent": 20 },
-    { "id": "civic_charters", "cost": 3900000, "levels": 4, "requires": ["shared_archives"], "effect": "stability", "percent": 5 },
-    { "id": "drift_drives", "cost": 3300000, "levels": 3, "requires": ["shared_archives"], "effect": "speed", "percent": 15 }
+    { "id": "closed_ecology", "cost": 3200000, "levels": 3, "requires": [], "effect": "food", "percent": 20, "practice": "hunger" },
+    { "id": "deep_boring", "cost": 3700000, "levels": 3, "requires": [], "effect": "ore", "percent": 20, "practice": "mines" },
+    { "id": "plasma_loops", "cost": 3700000, "levels": 3, "requires": [], "effect": "power", "percent": 20, "practice": "plants" },
+    { "id": "shared_archives", "cost": 4300000, "levels": 3, "requires": [], "effect": "insight", "percent": 20, "practice": "archives" },
+    { "id": "gene_clinics", "cost": 5400000, "levels": 3, "requires": ["closed_ecology"], "effect": "growth", "percent": 15, "practice": "youngWorlds" },
+    { "id": "arcology_shells", "cost": 6400000, "levels": 3, "requires": ["closed_ecology"], "effect": "housing", "percent": 20, "practice": "crowding" },
+    { "id": "swarm_foundries", "cost": 6400000, "levels": 3, "requires": ["deep_boring"], "effect": "build", "percent": 20, "practice": "building" },
+    { "id": "focused_optics", "cost": 5400000, "levels": 3, "requires": ["plasma_loops"], "effect": "attack", "percent": 16, "practice": "war" },
+    { "id": "layered_hulls", "cost": 5400000, "levels": 3, "requires": ["deep_boring"], "effect": "hull", "percent": 16, "practice": "menace" },
+    { "id": "relay_depots", "cost": 5900000, "levels": 3, "requires": ["plasma_loops"], "effect": "supply", "percent": 20, "practice": "farFleets" },
+    { "id": "civic_charters", "cost": 7000000, "levels": 3, "requires": ["shared_archives"], "effect": "stability", "percent": 7, "practice": "unrest" },
+    { "id": "drift_drives", "cost": 5900000, "levels": 3, "requires": ["shared_archives"], "effect": "speed", "percent": 15, "practice": "exploring" },
+    { "id": "seed_fleets", "cost": 6000000, "levels": 1, "requires": [], "effect": "settle", "percent": 100, "school": "closed_ecology" },
+    { "id": "deep_gardens", "cost": 6000000, "levels": 1, "requires": [], "effect": "housing", "percent": 30, "school": "closed_ecology" },
+    { "id": "roaming_drills", "cost": 7000000, "levels": 1, "requires": [], "effect": "harvest", "percent": 60, "school": "deep_boring" },
+    { "id": "core_taps", "cost": 7000000, "levels": 1, "requires": [], "effect": "ore", "percent": 25, "school": "deep_boring" },
+    { "id": "beacon_grid", "cost": 7000000, "levels": 1, "requires": [], "effect": "lanes", "percent": 40, "school": "plasma_loops" },
+    { "id": "lance_batteries", "cost": 7000000, "levels": 1, "requires": [], "effect": "raid", "percent": 40, "school": "plasma_loops" },
+    { "id": "open_libraries", "cost": 7000000, "levels": 1, "requires": [], "effect": "borrow", "percent": 30, "school": "shared_archives" },
+    { "id": "sealed_vaults", "cost": 7000000, "levels": 1, "requires": [], "effect": "insight", "percent": 20, "school": "shared_archives" },
+    { "id": "mass_yards", "cost": 9000000, "levels": 1, "requires": [], "effect": "shipCost", "percent": 25, "school": "swarm_foundries" },
+    { "id": "master_builders", "cost": 9000000, "levels": 1, "requires": [], "effect": "siteCost", "percent": 35, "school": "swarm_foundries" },
+    { "id": "salvage_crews", "cost": 8000000, "levels": 1, "requires": [], "effect": "salvage", "percent": 50, "school": "layered_hulls" },
+    { "id": "bastions", "cost": 8000000, "levels": 1, "requires": [], "effect": "bastion", "percent": 20, "school": "layered_hulls" },
+    { "id": "common_voice", "cost": 9000000, "levels": 1, "requires": [], "effect": "welcome", "percent": 60, "school": "civic_charters" },
+    { "id": "strong_centre", "cost": 9000000, "levels": 1, "requires": [], "effect": "reach", "percent": 60, "school": "civic_charters" },
+    { "id": "far_scouts", "cost": 8000000, "levels": 1, "requires": [], "effect": "scouting", "percent": 100, "school": "drift_drives" },
+    { "id": "war_couriers", "cost": 8000000, "levels": 1, "requires": [], "effect": "speed", "percent": 35, "school": "drift_drives" }
   ],
   "finds": [
     {"id": "silent_hull", "look": "wreck", "choices": [{"id": "repair", "good": {"ship": "arc", "ships": 3}, "bad": {"ore": 40000}, "odds": 65, "cost": 30000}, {"id": "log", "good": {"insight": 30000, "next": "cold_yard"}}, {"id": "salvage", "good": {"ore": 190000}}]},
@@ -63,6 +79,6 @@
     "dominationPercent": 60,
     "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13,
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
-    "workTechs": 36, "workStages": 5, "workInsight": 46000, "workOre": 1000000, "workPartnerPercent": 15
+    "workTechs": 34, "workStages": 5, "workInsight": 74000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35
   }
 }

@@ -37,7 +37,7 @@ public partial class Main
         {
             var def = C.Finds[done.B / 100]; var c = def.Choices[done.B % 100 / 2]; bool good = done.B % 2 == 0; string key = "find." + def.Id; p.Begin();
             p.Model(def.Look, 170); p.Title(T(key), new Color("ffd27a")); p.Note($"{place} · {T($"{key}.{c.Id}")}"); p.Text(T($"{key}.{c.Id}.{(good ? "good" : "bad")}"), size: 17);
-            p.Text(Texts.Effects(C, good ? c.Good : c.Bad!, v.Me?.FindScale ?? 100), good ? Good : Bad); p.Buttons(new Act(T("ok"), () => CloseFind(true), On: true)); p.End();
+            p.Text(Texts.Effects(C, good ? c.Good : c.Bad!, v.Terms?.FindGain ?? 100), good ? Good : Bad); p.Buttons(new Act(T("ok"), () => CloseFind(true), On: true)); p.End();
         }
         else
         {
@@ -45,8 +45,8 @@ public partial class Main
             var def = C.Finds[f.Def]; string key = "find." + def.Id; p.Begin(); p.Model(def.Look, 190); p.Title(T(key), new Color("ffd27a")); p.Note(T("find.at", place, f.DaysLeft)); p.Text(T(key + ".text"), size: 17); p.Line();
             for (int i = 0; i < def.Choices.Length; i++)
             {
-                var c = def.Choices[i]; int answer = i; p.Buttons(Try(T($"{key}.{c.Id}"), CommandKind.Decide, at, answer)); string good = Texts.Effects(C, c.Good, v.Me!.FindScale);
-                p.Note((c.Cost > 0 ? T("find.cost", (long)c.Cost * v.Me!.FindScale / 100_000) + " " : "") + (c.Bad is null ? good : T("find.odds", c.Odds, good, Texts.Effects(C, c.Bad, v.Me.FindScale))));
+                var c = def.Choices[i]; int answer = i; p.Buttons(Try(T($"{key}.{c.Id}"), CommandKind.Decide, at, answer)); string good = Texts.Effects(C, c.Good, v.Terms!.FindGain);
+                p.Note((c.Cost > 0 ? T("find.cost", (long)c.Cost * v.Me!.FindScale / 100_000) + " " : "") + (c.Bad is null ? good : T("find.odds", c.Odds, good, Texts.Effects(C, c.Bad, v.Terms.FindGain))));
             }
             p.Line(); p.Buttons(new Act(T("find.later"), () => CloseFind(true), Tip: T("find.later.tip")), new Act(T("find.look"), () => { CloseFind(false); VisitFind(at); }, Icon: "enter")); p.End();
         }

@@ -46,7 +46,7 @@ public sealed partial class World
                 if (colony.Policy != (int)Policy.Direct) return Refusal.NotAllowed; // the governor decides here
                 if (colony.Queue.Count >= MaxQueue) return Refusal.Busy;
                 if (FreeSites(colony) <= 0) return Refusal.Full;
-                if (!Pay(e, Content.Facilities[c.B].Cost, dry)) return Refusal.NoFunds;
+                if (!Pay(e, FacilityCost(me, c.B), dry)) return Refusal.NoFunds;
                 if (dry) return Refusal.None;
                 Enqueue(colony, ship: false, c.B); return Refusal.None;
             }
@@ -56,7 +56,7 @@ public sealed partial class World
                 if (c.B < 0 || c.B >= Content.Ships.Length) return Refusal.BadTarget;
                 if (colony.Built < 3) return Refusal.NotAllowed;
                 if (colony.Queue.Count >= MaxQueue) return Refusal.Busy;
-                if (!Pay(e, Content.Ships[c.B].Cost, dry)) return Refusal.NoFunds;
+                if (!Pay(e, ShipCost(me, c.B), dry)) return Refusal.NoFunds;
                 if (dry) return Refusal.None;
                 Enqueue(colony, ship: true, c.B); return Refusal.None;
             }
@@ -64,7 +64,7 @@ public sealed partial class World
                 if (c.A < 0 || c.A >= Systems.Count || e.Surveyed[c.A]) return Refusal.BadTarget;
                 if (Has(e, ProjectKind.Survey, c.A) || Explorers(e) >= MaxSurveys) return Refusal.Busy;
                 if (!Systems[c.A].Lanes.Exists(v => e.Surveyed[v])) return Refusal.OutOfReach;
-                return dry ? Refusal.None : Start(e, ProjectKind.Survey, c.A, R.SurveyDays);
+                return dry ? Refusal.None : Start(e, ProjectKind.Survey, c.A, SurveyDays(me));
             case CommandKind.Claim:
                 if (c.A < 0 || c.A >= Systems.Count || Systems[c.A].Owner >= 0 || !e.Surveyed[c.A]) return Refusal.BadTarget;
                 if (Has(e, ProjectKind.Claim, c.A) || Count(e, ProjectKind.Claim) >= MaxClaims) return Refusal.Busy;
@@ -76,7 +76,7 @@ public sealed partial class World
                 if (Systems[Planets[c.A].System].Owner != me) return Refusal.NotYours;
                 if (Has(e, ProjectKind.Colonize, c.A) || Count(e, ProjectKind.Colonize) >= MaxColonizations) return Refusal.Busy;
                 if (!Pay(e, R.ColonizeCost, dry)) return Refusal.NoFunds;
-                return dry ? Refusal.None : Start(e, ProjectKind.Colonize, c.A, R.ColonizeDays);
+                return dry ? Refusal.None : Start(e, ProjectKind.Colonize, c.A, ColonizeDays(me));
             case CommandKind.Research:
                 if (c.A < 0 || c.A > Content.Techs.Length || !CanResearch(me, c.A)) return Refusal.BadTarget;
                 if (!dry) e.Research = c.A;
@@ -150,7 +150,7 @@ public sealed partial class World
             {
                 if (FindAt(me, c.A) is not { Open: false }) return Refusal.BadTarget;
                 if (Has(e, ProjectKind.Study, c.A) || Explorers(e) >= MaxSurveys) return Refusal.Busy;
-                return dry ? Refusal.None : Start(e, ProjectKind.Study, c.A, R.StudyDays);
+                return dry ? Refusal.None : Start(e, ProjectKind.Study, c.A, StudyDays(me));
             }
             case CommandKind.Decide:
             {
@@ -169,7 +169,7 @@ public sealed partial class World
     public static int Count(Empire e, ProjectKind k) { int n = 0; foreach (var p in e.Projects) if (p.Kind == (int)k) n++; return n; }
     /// <summary>Explorers at work: they survey and study.</summary>
     public static int Explorers(Empire e) => Count(e, ProjectKind.Survey) + Count(e, ProjectKind.Study);
-    private static Refusal Start(Empire e, ProjectKind k, int target, int days) { e.Projects.Add(new Project { Kind = (int)k, Target = target, DaysLeft = days }); return Refusal.None; }
+    private static Refusal Start(Empire e, ProjectKind k, int target, int days) { e.Projects.Add(new Project { Kind = (int)k, Target = target, DaysLeft = days, Days = days }); return Refusal.None; }
     private static bool Pay(Empire e, long ore, bool dry) { if (e.Stock[(int)Res.Ore] < ore) return false; if (!dry) e.Stock[(int)Res.Ore] -= ore; return true; }
 
     /// <summary>Building sites left, counting what is already in the queue.</summary>

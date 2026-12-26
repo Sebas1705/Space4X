@@ -74,13 +74,13 @@ public sealed partial class World
 
     private long HullOf(int empire, int ship) => Content.Ships[ship].Hull * (100L + Bonus(empire, Effect.Hull));
 
-    private void Hurt(Fleet f, int ship, long damage)
+    private int Hurt(Fleet f, int ship, long damage)
     {
-        if (f.Ships[ship] == 0) { f.Damage[ship] = 0; return; }
+        if (f.Ships[ship] == 0) { f.Damage[ship] = 0; return 0; }
         long hull = HullOf(f.Owner, ship), total = f.Damage[ship] + damage;
         int lost = (int)Math.Min(f.Ships[ship], total / hull);
         f.Ships[ship] -= lost;
-        f.Damage[ship] = f.Ships[ship] == 0 ? 0 : total % hull;
+        f.Damage[ship] = f.Ships[ship] == 0 ? 0 : total % hull; return lost;
     }
 
     private void RemoveEmptyFleets() => Fleets.RemoveAll(f => f.Empty);
@@ -116,7 +116,7 @@ public sealed partial class World
                 for (int d = 0; d < n; d++) if (AtWar(a, d)) for (int t = 0; t < types; t++) hull += ships[d, t] * HullOf(d, t);
                 if (hull == 0) continue;
                 int luck = Rng.Range(Seed, Rng.Flow.Battle, place * 64L + a, Day, 80, 120);
-                long factor = (100L + Bonus(a, Effect.Attack)) * luck / 100 * (200 * size[a] - 100 * hungry[a]) / (200 * size[a]) * Paid(a) / 100 * (Systems[place].Owner == a ? R.DefenderPercent : 100) / 100;
+                long factor = (100L + Bonus(a, Effect.Attack) + (Systems[place].Owner == a ? 0 : Bonus(a, Effect.Raid))) * luck / 100 * (200 * size[a] - 100 * hungry[a]) / (200 * size[a]) * Paid(a) / 100 * (Systems[place].Owner == a ? R.DefenderPercent * (100 + Bonus(a, Effect.Bastion)) / 100 : 100) / 100;
                 for (int s = 0; s < types; s++)
                 {
                     if (ships[a, s] == 0) continue;
@@ -126,6 +126,7 @@ public sealed partial class World
                         damage[d, t] += fire * (ships[d, t] * HullOf(d, t)) / hull * (Content.Prey[s] == t ? 150 : 100) / 100 * R.FirePercent / 100;
                 }
             }
+            long wrecks = 0;
             for (int d = 0; d < n; d++) for (int t = 0; t < types; t++)
             {
                 if (damage[d, t] == 0) continue;
@@ -133,9 +134,10 @@ public sealed partial class World
                 foreach (var f in Fleets) if (!f.Moving && f.System == place && f.Owner == d && f.Ships[t] > 0)
                 {
                     long part = left * f.Ships[t] / shipsLeft; left -= part; shipsLeft -= f.Ships[t];
-                    Hurt(f, t, part);
+                    wrecks += (long)Hurt(f, t, part) * Content.Ships[t].Cost;
                 }
             }
+            for (int a = 0; a < n; a++) if (size[a] > 0) Salvage(a, wrecks);
             if (Day % 10 == 0) Events.Add(new(Day, EventKind.Battle, -1, place));
         }
         RemoveEmptyFleets();
@@ -148,7 +150,7 @@ public sealed partial class World
     {
         long need = R.SiegeBase;
         foreach (int p in Systems[system].Planets) if (Planets[p].Colony >= 0) need += Colonies[Planets[p].Colony].Population / 5;
-        return need;
+        return Systems[system].Owner is >= 0 and var o ? need * (100 + Bonus(o, Effect.Bastion)) / 100 : need;
     }
 
     private void Sieges()
@@ -180,7 +182,7 @@ public sealed partial class World
         {
             var c = Colonies[Planets[p].Colony];
             c.Owner = by; c.Queue.Clear(); c.Policy = (int)Policy.Direct; c.Budget = 0; c.Funds = 0; c.LastReason = 0; c.LastBuilt = -1;
-            foreach (var g in c.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal) Shift(c, g, Leaning.Autonomist, g.Amount / 2);
+            foreach (var g in c.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal) Shift(c, g, Leaning.Autonomist, g.Amount * (100 - Bonus(by, Effect.Welcome)) / 200);
         }
         Events.Add(new(Day, EventKind.SystemTaken, by, system, old));
         LoseWork(system, old, by); CheckAlive(old); if (Empires[old].Alive) Tally(by, old);
@@ -242,10 +244,10 @@ public sealed partial class World
         PopGroup? g = null;
         if (from is not null) foreach (var x in from.Pops) if (g is null || x.Amount > g.Amount) g = x;
         if (g is null || g.Amount <= R.ColonyPops) return false;
-        g.Amount -= R.ColonyPops;
+        long people = Math.Min(g.Amount - 1, R.ColonyPops * (100L + 2 * Bonus(empire, Effect.Settle)) / 100); g.Amount -= people;
         p.Colony = Colonies.Count;
         var facilities = new int[Content.Facilities.Length]; facilities[Content.FacilityFor[(int)Res.Food]] = 1;
-        Colonies.Add(new Colony { Planet = planet, Owner = empire, Facilities = facilities, Pops = [new PopGroup { Species = g.Species, Leaning = g.Leaning, Amount = R.ColonyPops }] });
+        Colonies.Add(new Colony { Planet = planet, Owner = empire, Facilities = facilities, Pops = [new PopGroup { Species = g.Species, Leaning = g.Leaning, Amount = people }] });
         Events.Add(new(Day, EventKind.Colonized, empire, planet));
         return true;
     }
@@ -314,7 +316,7 @@ public sealed partial class World
 
         // Mood: distance and autonomists lower stability; low stability makes more autonomists.
         long rebels = 0, total = 0; foreach (var g in c.Pops) { total += g.Amount; if (g.Leaning == (int)Leaning.Autonomist) rebels += g.Amount; }
-        int mood = 100 - (int)(rebels * 50 / total) - Math.Min(40, 3 * JumpsFromCapital(c.Owner, planet.System)) + Bonus(c.Owner, Effect.Stability) - (starving ? 25 : 0) - (int)(c.Unemployed * 20 / total);
+        int mood = 100 - (int)(rebels * 50 / total) * (100 - Bonus(c.Owner, Effect.Welcome)) / 100 - Math.Min(40, 3 * JumpsFromCapital(c.Owner, planet.System)) * (100 - Bonus(c.Owner, Effect.Reach)) / 100 + Bonus(c.Owner, Effect.Stability) - (starving ? 25 : 0) - (int)(c.Unemployed * 20 / total);
         c.Stability = Math.Clamp(mood, 10, 100);
         for (int i = 0, n = c.Pops.Count; i < n; i++)
         {
@@ -344,7 +346,7 @@ public sealed partial class World
     private void Govern(Colony c, Empire e)
     {
         c.LastBuilt = -1;
-        long most = 0; foreach (var f in Content.Facilities) most = Math.Max(most, f.Cost);
+        long most = 0; for (int f = 0; f < Content.Facilities.Length; f++) most = Math.Max(most, FacilityCost(c.Owner, f));
         long grant = Math.Min(Math.Min(c.Budget, Math.Max(0, 2 * most - c.Funds)), e.Stock[(int)Res.Ore]);
         e.Stock[(int)Res.Ore] -= grant; c.Funds += grant;
         if (FreeSites(c) <= 0) { c.LastReason = (int)GovernorReason.Full; return; }
@@ -353,8 +355,8 @@ public sealed partial class World
         if (c.Population < jobs) { c.LastReason = (int)GovernorReason.NoWorkers; return; }
         var (res, reason) = Wanted(c.Owner, PolicyWeights[c.Policy], c);
         int def = Content.FacilityFor[(int)res];
-        if (c.Funds < Content.Facilities[def].Cost) { c.LastReason = (int)GovernorReason.NoBudget; return; }
-        c.Funds -= Content.Facilities[def].Cost; Enqueue(c, ship: false, def);
+        long cost = FacilityCost(c.Owner, def); if (c.Funds < cost) { c.LastReason = (int)GovernorReason.NoBudget; return; }
+        c.Funds -= cost; Enqueue(c, ship: false, def);
         c.LastBuilt = def; c.LastReason = (int)reason;
     }
 
@@ -399,10 +401,7 @@ public sealed partial class World
     private void CloseMonth(int id)
     {
         var e = Empires[id];
-        long bill = 0;
-        foreach (var s in Systems) if (s.Owner == id) bill += R.SystemUpkeep;
-        foreach (var f in Fleets) if (f.Owner == id) for (int t = 0; t < f.Ships.Length; t++) bill += (long)f.Ships[t] * Content.Ships[t].Upkeep;
-        Gain(e, Res.Power, -bill);
+        Gain(e, Res.Power, -Bill(id));
         if (e.Stock[(int)Res.Power] == 0) // crews that are not paid leave, one ship a month
             foreach (var f in Fleets) if (f.Owner == id) { for (int t = 0; t < f.Ships.Length; t++) if (f.Ships[t] > 0) { if (--f.Ships[t] == 0) f.Damage[t] = 0; break; } break; }
         RemoveEmptyFleets();
@@ -413,10 +412,10 @@ public sealed partial class World
             e.Progress += work ? e.Stock[(int)Res.Insight] * WorkPace(id) / 100 : e.Stock[(int)Res.Insight]; e.Stock[(int)Res.Insight] = 0;
             long cost = TechCost(id, e.Research);
             if (work && e.Progress >= cost) { e.Progress -= cost; e.Research = -1; CompleteStage(id); }
-            else if (!work && e.Progress >= cost) { e.Progress -= cost; e.Techs[e.Research]++; Events.Add(new(Day, EventKind.TechDone, id, e.Research)); e.Research = -1; }
+            else if (!work && e.Progress >= cost) { e.Progress -= cost; e.Techs[e.Research]++; Events.Add(new(Day, EventKind.TechDone, id, e.Research, e.Techs[e.Research])); e.Research = -1; }
         }
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o] && Day - e.Since[o] >= R.MaxWarDays) MakePeace(id, o);
-        Exchange(id); Listen(id);
+        Exchange(id); Harvest(id); Listen(id);
         long room = Storage(id); for (int r = 0; r < 4; r++) e.Stock[r] = Math.Min(e.Stock[r], room);
         Array.Copy(e.Accumulating, e.Income, 4); Array.Clear(e.Accumulating);
     }

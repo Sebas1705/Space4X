@@ -1,7 +1,7 @@
 namespace Space4X.Sim;
 
 public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided, PactOffered, PactSigned, PactEnded, Joined, WorkBegun, WorkStage, WorkLost }
-/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Events are not part of the state: they never influence the simulation.</summary>
+/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
 /// <summary>
@@ -84,6 +84,8 @@ public sealed partial class World
     {
         var home = Systems[system];
         var planet = new Planet { System = system, Size = 18, Habitability = 100, Richness = [100, 100, 100, 100] };
+        // No two starts ask for the same opening: every home world is rich in one thing and poor in another.
+        int rich = Rng.Range(Seed, Rng.Flow.Home, id, 1, 0, 3); planet.Richness[rich] += 40; planet.Richness[(rich + Rng.Range(Seed, Rng.Flow.Home, id, 2, 1, 3)) % 4] -= 20;
         home.Owner = id; home.Planets.Insert(0, Planets.Count);
         Planets.Add(planet);
         planet.Colony = Colonies.Count;
@@ -115,17 +117,21 @@ public sealed partial class World
         return sum;
     }
 
-    public long TechCost(int empire, int tech)
+    /// <summary>Insight for the next level of a technology, or for the one after <paramref name="level"/>.</summary>
+    public long TechCost(int empire, int tech, int level = -1)
     {
         if (tech == WorkResearch) return WorkInsight(empire);
         int colonies = 0; foreach (var c in Colonies) if (c.Owner == empire) colonies++;
-        return (long)Content.Techs[tech].Cost * (1 + Empires[empire].Techs[tech]) / 10 * (100 + R.TechCostPerColonyPercent * Math.Max(0, colonies - 1)) / 100;
+        long cost = (long)Content.Techs[tech].Cost * (1 + (level < 0 ? Empires[empire].Techs[tech] : level)) / 10 * (100 + R.TechCostPerColonyPercent * Math.Max(0, colonies - 1)) / 100;
+        if (Practised(empire, Content.Techs[tech].Practice)) cost = cost * (100 - R.PracticePercent) / 100;
+        return Known(empire, tech) && Bonus(empire, Effect.Borrow) is var b and > 0 ? cost * (100 - b) / 100 : cost;
     }
 
     /// <summary>The most an empire can keep of each resource. What does not fit is lost, so hoarding is never a plan.</summary>
     public long Storage(int empire) { long n = R.StorageBase; foreach (var c in Colonies) if (c.Owner == empire) n += R.StoragePerColony; return n; }
 
-    public bool CanResearch(int empire, int tech) => tech == WorkResearch ? Empires[empire].Work.Paid : Empires[empire].Techs[tech] < Content.Techs[tech].Levels && Content.TechRequires[tech].All(r => Empires[empire].Techs[r] > 0);
+    public bool CanResearch(int empire, int tech) => tech == WorkResearch ? Empires[empire].Work.Paid : Empires[empire].Techs[tech] < Content.Techs[tech].Levels
+        && (Content.SchoolOf[tech] is >= 0 and var s ? Empires[empire].Techs[s] >= R.SchoolLevel && Empires[empire].Techs[Content.Rival[tech]] == 0 : true) && Content.TechRequires[tech].All(r => Empires[empire].Techs[r] > 0);
 
     public long Housing(Colony c) => Planets[c.Planet].Size * 2000L * Planets[c.Planet].Habitability / 100 * (100 + Bonus(c.Owner, Effect.Housing)) / 100;
 
@@ -180,6 +186,7 @@ public sealed partial class World
             if (e.Alive && Colonies[e.Capital].Owner != i) p.Add($"empire {i} does not own its capital");
             if (!e.Alive && (Systems.Any(s => s.Owner == i) || Fleets.Any(f => f.Owner == i))) p.Add($"fallen empire {i} still owns something");
             if (e.Finds.Count > MaxFinds || e.Finds.Select(f => f.System).Distinct().Count() < e.Finds.Count) p.Add($"empire {i} has too many finds");
+            for (int t = 0; t < e.Techs.Length; t++) if (e.Techs[t] > 0 && Content.Rival[t] is >= 0 and var r && e.Techs[r] > 0) p.Add($"empire {i} follows two rival schools");
             if (e.Work.At >= 0 && Systems[e.Work.At].Owner != i) p.Add($"empire {i} builds in a system of another");
             if (e.Research == WorkResearch && !e.Work.Paid) p.Add($"empire {i} works on nothing");
             for (int j = 0; j < Empires.Count; j++) if (e.AtWar[j] != Empires[j].AtWar[i]) p.Add($"war between {i} and {j} is one-sided");

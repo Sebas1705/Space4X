@@ -10,7 +10,7 @@ public sealed record PlanetView(int System, int Size, int Habitability, int[] Ri
 public sealed record OrderView(bool Ship, int Def, int DaysLeft);
 public sealed record ColonyView(int Id, int Planet, int System, int Owner, int Species, int Size, int Habitability, long Population, long Housing, int Stability, int AutonomistPercent, long Unemployed,
     int[] Facilities, long[] Output, OrderView[] Queue, Policy Policy, long Budget, long Funds, GovernorReason Reason);
-public sealed record ProjectView(ProjectKind Kind, int Target, int DaysLeft);
+public sealed record ProjectView(ProjectKind Kind, int Target, int DaysLeft, int Days);
 /// <param name="DaysLeft">Until its last answer is taken, or until the signal fades.</param>
 public sealed record FindView(int System, int Def, bool Open, int DaysLeft);
 /// <param name="Trade">What each of the two earns a month of power, ore and insight; 0 while the way is cut.</param>
@@ -30,11 +30,18 @@ public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, in
     PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work);
 public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply, int[] Path);
 
+/// <summary>What things cost the player today: the schools change it.</summary>
+/// <param name="Supply">Fleet size that a system next to the border feeds.</param>
+/// <param name="FindGain">Percent of the written amounts that a find brings.</param>
+/// <param name="Practised">For each technology, whether the empire is living through what it is about.</param>
+/// <param name="Known">For each technology, whether another empire is ahead in it.</param>
+public sealed record TermsView(int[] Ships, int[] Facilities, int SurveyDays, int StudyDays, int ColonizeDays, int Supply, int FindGain, long[] Techs, bool[] Practised, bool[] Known);
+
 /// <summary>An immutable picture of the world. The screen only ever sees these, so it can never disturb or slow down the simulation.</summary>
 /// <param name="Human">The empire of the player, or -1 when only bots play.</param>
 /// <param name="Options">What the player could order now, with the answer the simulation would give.</param>
 public sealed record Snapshot(int Game, ulong Seed, int Day, int Winner, Victory WonBy, int Human, Duties Duties, SystemView[] Systems, (int A, int B)[] Lanes, PlanetView[] Planets, ColonyView[] Colonies, EmpireView[] Empires,
-    FleetView[] Fleets, WorldEvent[] News, long[] TechCosts, IReadOnlyDictionary<Command, Refusal> Options, RouteView[] Routes)
+    FleetView[] Fleets, WorldEvent[] News, TermsView? Terms, IReadOnlyDictionary<Command, Refusal> Options, RouteView[] Routes)
 {
     public EmpireView? Me => Human < 0 ? null : Empires[Human];
     public Refusal Can(Command c) => Options.TryGetValue(c, out var r) ? r : Refusal.None;
@@ -265,7 +272,7 @@ public sealed class SimHost : IDisposable
         var empires = w.Empires.Select((e, i) => new EmpireView(i, e.Species, e.Alive, systems.Count(s => s.Owner == i), colonies.Count(c => c.Owner == i),
             colonies.Where(c => c.Owner == i).Sum(c => c.Population), e.Techs.Sum(), Bot.Strength(w, i), [.. e.Stock], [.. e.Income], w.Storage(i), w.SystemOf(e.Capital),
             Enumerable.Range(0, w.Empires.Count).Where(o => e.AtWar[o]).ToArray(), [.. e.Techs], e.Research, e.Progress, e.Research < 0 ? 0 : w.TechCost(i, e.Research),
-            e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
+            e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft, p.Days)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
             e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray(),
             Others(o => e.Pact[o] > 0).Select(o => new PactView(o, w.Trust(i, o), w.Trade(i, o), w.Day + 1 - e.Pact[o])).ToArray(), Others(o => e.PactOffer[o] == 1).ToArray(),
             Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e))).ToArray();
@@ -277,8 +284,10 @@ public sealed class SimHost : IDisposable
             int to = f.Moving && f.DaysToNext > 0 ? f.Path[0] : f.System;
             return new FleetView(f.Id, f.Owner, f.System, to, f.DaysToNext, to == f.System ? 0 : w.TravelDays(f, f.System, to), [.. f.Ships], w.FleetSize(f), f.Supply, [.. f.Path]);
         }).ToArray();
-        var costs = _human < 0 ? [] : Enumerable.Range(0, Content.Techs.Length).Select(t => w.TechCost(_human, t)).ToArray();
-        return new Snapshot(_game, w.Seed, w.Day, w.Winner, (Victory)w.WonBy, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], costs, Options(), [.. routes]);
+        T[] Each<T>(int n, Func<int, T> of) => [.. Enumerable.Range(0, n).Select(of)]; int techs = Content.Techs.Length;
+        var terms = _human < 0 ? null : new TermsView(Each(Content.Ships.Length, i => w.ShipCost(_human, i)), Each(Content.Facilities.Length, i => w.FacilityCost(_human, i)), w.SurveyDays(_human), w.StudyDays(_human), w.ColonizeDays(_human),
+            Content.Rules.SystemSupply * (100 + w.Bonus(_human, Effect.Supply)) / 100, w.FindGain(_human), Each(techs, t => w.TechCost(_human, t)), Each(techs, t => w.Practised(_human, Content.Techs[t].Practice)), Each(techs, t => w.Known(_human, t)));
+        return new Snapshot(_game, w.Seed, w.Day, w.Winner, (Victory)w.WonBy, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], terms, Options(), [.. routes]);
     }
 
     public void Dispose() { _stop = true; _thread.Join(5000); }
