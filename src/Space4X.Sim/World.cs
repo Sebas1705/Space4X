@@ -1,7 +1,7 @@
 namespace Space4X.Sim;
 
-public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided }
-/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. Events are not part of the state: they never influence the simulation.</summary>
+public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided, PactOffered, PactSigned, PactEnded, Joined }
+/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. Joined: A the attacker, B the partner it helps. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
 /// <summary>
@@ -93,7 +93,7 @@ public sealed partial class World
         var e = new Empire
         {
             Species = species, Capital = Colonies.Count - 1, Techs = new int[Content.Techs.Length], Surveyed = new bool[Systems.Count],
-            Seen = new bool[Content.Finds.Length], AtWar = new bool[count], PeaceOffer = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(),
+            Seen = new bool[Content.Finds.Length], AtWar = new bool[count], PeaceOffer = new int[count], Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(),
         };
         e.Stock[(int)Res.Power] = R.StartPower; e.Stock[(int)Res.Ore] = R.StartOre; e.Stock[(int)Res.Food] = R.StartFood;
         e.Surveyed[system] = true;
@@ -140,8 +140,8 @@ public sealed partial class World
         return d;
     }
 
-    /// <summary>Borders are closed in peace: a fleet may enter free space, its own systems and those of an enemy.</summary>
-    public bool MayEnter(int empire, int system) { int o = Systems[system].Owner; return o < 0 || o == empire || AtWar(empire, o); }
+    /// <summary>Borders are closed in peace: a fleet may enter free space, its own systems and those of a partner or an enemy.</summary>
+    public bool MayEnter(int empire, int system) { int o = Systems[system].Owner; return o < 0 || o == empire || AtWar(empire, o) || Allied(empire, o); }
 
     /// <summary>Shortest way by distance, without the start; null when there is none.</summary>
     public List<int>? Route(int empire, int from, int to)
@@ -180,6 +180,8 @@ public sealed partial class World
             if (!e.Alive && (Systems.Any(s => s.Owner == i) || Fleets.Any(f => f.Owner == i))) p.Add($"fallen empire {i} still owns something");
             if (e.Finds.Count > MaxFinds || e.Finds.Select(f => f.System).Distinct().Count() < e.Finds.Count) p.Add($"empire {i} has too many finds");
             for (int j = 0; j < Empires.Count; j++) if (e.AtWar[j] != Empires[j].AtWar[i]) p.Add($"war between {i} and {j} is one-sided");
+            for (int j = 0; j < Empires.Count; j++) if (e.Pact[j] != Empires[j].Pact[i] || (e.Pact[j] > 0 && (e.AtWar[j] || !e.Alive))) p.Add($"the pact between {i} and {j} is broken");
+            if (Pacts(i) > MaxPacts) p.Add($"empire {i} has too many pacts");
         }
         foreach (var c in Colonies)
         {

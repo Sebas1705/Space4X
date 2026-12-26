@@ -46,12 +46,13 @@ public sealed partial class World
         return Math.Max(1, s * (100 + Bonus(f.Owner, Effect.Speed)) / 100);
     }
 
-    /// <summary>How much fleet size a system can feed for an empire: most at its colonies, some next to its border, none deep in foreign space.</summary>
+    /// <summary>How much fleet size a system can feed for an empire: most at its colonies, some with a partner or next to its border, none deep in foreign space.</summary>
     public int SupplyLimit(int empire, int system)
     {
         int b = R.SystemSupply * (100 + Bonus(empire, Effect.Supply)) / 100;
         var s = Systems[system];
         if (s.Owner == empire) { foreach (int p in s.Planets) if (Planets[p].Colony >= 0) return b * 4; return b * 2; }
+        if (Allied(empire, s.Owner)) return b;
         foreach (int v in s.Lanes) if (Systems[v].Owner == empire) return b;
         return 0;
     }
@@ -159,7 +160,7 @@ public sealed partial class World
             int by = -1; bool defended = false;
             foreach (var f in Fleets) if (!f.Moving && f.System == i)
             {
-                if (f.Owner == s.Owner) defended = true;
+                if (f.Owner == s.Owner || (Allied(f.Owner, s.Owner) && s.SiegeBy >= 0 && AtWar(f.Owner, s.SiegeBy))) defended = true;
                 else if (AtWar(f.Owner, s.Owner) && (by < 0 || f.Owner < by)) by = f.Owner;
             }
             if (by < 0 || defended) { if (s.Siege > 0) { s.Siege = Math.Max(0, s.Siege - 50); if (s.Siege == 0) s.SiegeBy = -1; } continue; }
@@ -182,7 +183,7 @@ public sealed partial class World
             foreach (var g in c.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal) Shift(c, g, Leaning.Autonomist, g.Amount / 2);
         }
         Events.Add(new(Day, EventKind.SystemTaken, by, system, old));
-        CheckAlive(old);
+        CheckAlive(old); if (Empires[old].Alive) Tally(by, old);
     }
 
     private void CheckAlive(int empire)
@@ -195,7 +196,7 @@ public sealed partial class World
         e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Research = -1;
         foreach (var s in Systems) if (s.Owner == empire) { s.Owner = -1; s.Siege = 0; s.SiegeBy = -1; }
         Fleets.RemoveAll(f => f.Owner == empire);
-        for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o]) SetWar(empire, o, false);
+        for (int o = 0; o < Empires.Count; o++) { if (e.AtWar[o]) SetWar(empire, o, false); if (e.Pact[o] > 0) SetPact(empire, o, false); Empires[o].PactOffer[empire] = 0; }
         Events.Add(new(Day, EventKind.EmpireFell, empire, -1));
     }
 
@@ -413,7 +414,7 @@ public sealed partial class World
             if (e.Progress >= cost) { e.Progress -= cost; e.Techs[e.Research]++; Events.Add(new(Day, EventKind.TechDone, id, e.Research)); e.Research = -1; }
         }
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o] && Day - e.Since[o] >= R.MaxWarDays) MakePeace(id, o);
-        Listen(id);
+        Exchange(id); Listen(id);
         long room = Storage(id); for (int r = 0; r < 4; r++) e.Stock[r] = Math.Min(e.Stock[r], room);
         Array.Copy(e.Accumulating, e.Income, 4); Array.Clear(e.Accumulating);
     }

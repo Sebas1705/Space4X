@@ -8,7 +8,7 @@ public sealed partial class World
     /// Checks a command and applies it at once. A refused command changes nothing.
     /// SetGovernor: A colony, B policy, C ore per month. BuildFacility / BuildShip: A colony, B definition. Survey / Claim: A system. Colonize: A planet.
     /// Research: A tech. Move: A fleet, B system. Split: A fleet, B percent that leaves. Merge: A fleet that stays, B fleet that joins.
-    /// DeclareWar / OfferPeace: A empire. Study: A system with a signal. Decide: A system with an open find, B answer.
+    /// DeclareWar / OfferPeace / OfferPact: A empire. LeavePact: A empire; it also takes back an offer. Study: A system with a signal. Decide: A system with an open find, B answer.
     /// </summary>
     public Refusal Submit(Command c)
     {
@@ -119,14 +119,29 @@ public sealed partial class World
             }
             case CommandKind.DeclareWar:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || e.AtWar[c.A]) return Refusal.BadTarget;
-                if (Day - e.Since[c.A] < R.TruceDays) return Refusal.NotAllowed;
+                if (Allied(me, c.A) || Day - e.Since[c.A] < R.TruceDays) return Refusal.NotAllowed;
                 if (dry) return Refusal.None;
-                SetWar(me, c.A, true); Events.Add(new(Day, EventKind.WarDeclared, me, c.A)); return Refusal.None;
+                SetWar(me, c.A, true); Events.Add(new(Day, EventKind.WarDeclared, me, c.A)); CallPartners(me, c.A); return Refusal.None;
             case CommandKind.OfferPeace:
                 if (c.A < 0 || c.A >= Empires.Count || !AtWar(me, c.A)) return Refusal.BadTarget;
                 if (dry) return Refusal.None;
                 e.PeaceOffer[c.A] = 1;
                 if (Empires[c.A].PeaceOffer[me] == 1) MakePeace(me, c.A);
+                return Refusal.None;
+            case CommandKind.OfferPact:
+                if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || Allied(me, c.A)) return Refusal.BadTarget;
+                if (AtWar(me, c.A) || Day < R.PactDay) return Refusal.NotAllowed;
+                if (Pacts(me) >= MaxPacts) return Refusal.Full;
+                if (e.PactOffer[c.A] == 1) return Refusal.Busy;
+                if (dry) return Refusal.None;
+                e.PactOffer[c.A] = 1;
+                if (Empires[c.A].PactOffer[me] == 1 && Pacts(c.A) < MaxPacts) { SetPact(me, c.A, true); Events.Add(new(Day, EventKind.PactSigned, me, c.A)); }
+                else Events.Add(new(Day, EventKind.PactOffered, me, c.A));
+                return Refusal.None;
+            case CommandKind.LeavePact:
+                if (c.A < 0 || c.A >= Empires.Count || c.A == me || (!Allied(me, c.A) && e.PactOffer[c.A] == 0)) return Refusal.BadTarget;
+                if (dry) return Refusal.None;
+                if (Allied(me, c.A)) EndPact(me, c.A); else e.PactOffer[c.A] = 0;
                 return Refusal.None;
             case CommandKind.Study:
             {
@@ -165,13 +180,21 @@ public sealed partial class World
 
     private void SetWar(int a, int b, bool war)
     {
-        foreach (var (x, y) in new[] { (a, b), (b, a) }) { Empires[x].AtWar[y] = war; Empires[x].Since[y] = Day; Empires[x].PeaceOffer[y] = 0; }
+        foreach (var (x, y) in new[] { (a, b), (b, a) }) { Empires[x].AtWar[y] = war; Empires[x].Since[y] = Day; Empires[x].PeaceOffer[y] = 0; Empires[x].PactOffer[y] = 0; Empires[x].Helping[y] = 0; Empires[x].Lost[y] = 0; Empires[x].Stake[y] = war ? Holds(x) : 0; }
     }
+
+    public int Holds(int empire) { int n = 0; foreach (var s in Systems) if (s.Owner == empire) n++; return n; }
 
     private void MakePeace(int a, int b)
     {
         SetWar(a, b, false);
-        Events.Add(new(Day, EventKind.PeaceSigned, a, b));
+        Events.Add(new(Day, EventKind.PeaceSigned, a, b)); GoHome(a, b);
+        // Whoever only came to help goes home as well.
+        for (int h = 0; h < Empires.Count; h++) { if (AtWar(h, a) && Empires[h].Helping[a] == b + 1) MakePeace(h, a); if (AtWar(h, b) && Empires[h].Helping[b] == a + 1) MakePeace(h, b); }
+    }
+
+    private void GoHome(int a, int b)
+    {
         foreach (var f in Fleets) if (f.Owner == a || f.Owner == b)
         {
             // Nobody stays inside a border that has just closed, and no planned way crosses one.

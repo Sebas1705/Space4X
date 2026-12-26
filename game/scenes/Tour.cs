@@ -40,6 +40,7 @@ public partial class Main
             _map.Leave(); _host.Speed = 4; await Until(() => Now.Day > 70 * 360, "seventy years", 60); _host.Speed = 1; _tab = Tab.Empires; int home = Now.Me!.Capital;
             if (Want("galaxy")) { _map.ResetView(); await Settle(3); await Picture("galaxy"); }
             if (Want("closer")) { _map.Centre(home); _map.Closer(5); await Settle(2.5); await Picture("closer"); }
+            if (Want("pact")) { int with = Now.Me!.Pacts.OrderByDescending(p => p.Trade).Select(p => p.With).FirstOrDefault(-1); GD.Print($"pacts {string.Join(" ", Now.Empires.Select(e => e.Id + ":" + string.Join(",", e.Pacts.Select(p => $"{p.With}/{p.Trust}%/{p.Trade}"))))}"); if (Now.Routes.Length > 0) { var way = Now.Routes.OrderByDescending(r => r.Trade).First().Way; _map.Centre(way[way.Length / 2]); _map.Closer(6); await Settle(2.5); await Picture("pact"); } }
             if (Want("home")) { _tab = Tab.System; Choose(home); await Visit(home); await Picture("home"); }
             if (Want("world")) { await Visit(home); _map.Follow(_map.Near.Main(Now)!.Planet); await Settle(2.5); await Picture("world"); }
             if (Want("fleet")) { int at = Now.Fleets.Where(f => f.From == f.To).GroupBy(f => f.From).OrderByDescending(g => g.Sum(f => f.Size)).First().Key; Choose(at); _tab = Tab.Fleets; await Visit(at); _map.Approach(); await Settle(2); await Picture("fleet"); }

@@ -24,6 +24,7 @@ public static class Icons
         ["speed1"] = "<path d='M8 5l9 7-9 7z' fill='#dfe9ff'/>", ["speed2"] = "<path d='M4 5l8 7-8 7zM12 5l8 7-8 7z' fill='#dfe9ff'/>",
         ["speed3"] = "<path d='M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6l6 6-6 6z' fill='#dfe9ff'/>", ["speed4"] = "<path d='M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6v12M20 6v12' fill='#dfe9ff'/>",
         ["find"] = "<path d='M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='#ffd27a' fill-opacity='.35' stroke='#ffd27a'/><circle cx='12' cy='12' r='1.8' fill='#fff'/>",
+        ["pact"] = "<circle cx='8.500' cy='12' r='6' stroke='#ffd27a'/><circle cx='15.500' cy='12' r='6'/><path d='M12 7.200a6 6 0 0 1 0 9.600 6 6 0 0 1 0-9.600z' fill='#ffd27a' fill-opacity='.5' stroke='none'/>",
         ["warn"] = "<path d='M12 3 22 20H2z' fill='#ffb347' fill-opacity='.25' stroke='#ffb347'/><path d='M12 9v5M12 17v.500' stroke='#ffb347'/>",
         ["enter"] = "<circle cx='11' cy='11' r='7'/><path d='M16 16l6 6M11 8v6M8 11h6'/>", ["galaxy"] = "<circle cx='12' cy='12' r='2' fill='#dfe9ff'/><path d='M12 8c5-1 8 3 6 7M12 16c-5 1-8-3-6-7M17 5c4 3 5 9 1 13M7 19c-4-3-5-9-1-13'/>",
         ["survey"] = "<path d='M12 21a9 9 0 0 1-9-9M12 17a5 5 0 0 1-5-5'/><path d='M12 12 20 4M16 3h5v5'/><circle cx='12' cy='12' r='1.800' fill='#dfe9ff'/>", ["claim"] = "<path d='M6 22V3M6 4l13 4-13 5' fill='#dfe9ff' fill-opacity='.35'/>",

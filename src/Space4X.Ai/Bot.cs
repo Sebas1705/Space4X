@@ -5,8 +5,9 @@ namespace Space4X.Ai;
 /// <param name="Delegate">Governors run the colonies; otherwise the bot orders every facility itself.</param>
 /// <param name="Concentrate">Keep the whole navy in one pile; otherwise use up to three groups.</param>
 /// <param name="Peaceful">Never declares a war (for measuring economies).</param>
+/// <param name="Pacts">Looks for partners.</param>
 /// <param name="Finds">How it answers finds (for measuring whether the answers matter).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best);
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true);
 public enum Answers { Best, Random, Last }
 
 /// <summary>The areas of an empire that a bot can run. A player can hand over any of them.</summary>
@@ -183,13 +184,37 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             int days = w.Day - e.Since[o];
             if (style.Peaceful || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > 1080) Do(w, CommandKind.OfferPeace, o);
         }
-        if (war || style.Peaceful || mine < 500_000 || w.Day < 3600) return;
+        if (style.Pacts) Partners(w, mine);
+        if (war || style.Peaceful || mine < Threat || w.Day < 3600) return;
         int quiet = int.MaxValue; for (int o = 0; o < w.Empires.Count; o++) if (o != me) quiet = Math.Min(quiet, w.Day - Math.Max(0, e.Since[o]));
         // A clear advantage is worth a war; after decades of peace an even chance is enough.
         int target = -1; long weakest = mine * 10 / Math.Max(9, 13 - quiet / 1800);
         for (int o = 0; o < w.Empires.Count; o++)
-            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Content.Rules.TruceDays && Touches(w, o) && Strength(w, o) is var s && s < weakest) { target = o; weakest = s; }
+            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Content.Rules.TruceDays && Touches(w, o) && !w.Allied(me, o) && Defence(w, o) is var s && s < weakest) { target = o; weakest = s; }
         if (target >= 0) Do(w, CommandKind.DeclareWar, target);
+    }
+
+    /// <summary>What an attacker of an empire would meet: its ships and a part of its partners', who come late and guard their own homes too.</summary>
+    private long Defence(World w, int empire) { long n = Strength(w, empire); for (int p = 0; p < w.Empires.Count; p++) if (p != me && w.Allied(empire, p)) n += Strength(w, p) * 3 / 10; return n; }
+
+    private const long Threat = 500_000; // a navy that can start a war
+    private const int Loyal = 3600; // a signature is worth ten years, unless the partner is about to take the galaxy
+
+    /// <summary>Peaceful empires always want partners. The others want them while somebody is far stronger than they are, and never that one.</summary>
+    private void Partners(World w, long mine)
+    {
+        var e = w.Empires[me]; int first = me; long most = mine;
+        for (int o = 0; o < w.Empires.Count; o++) if (w.Empires[o].Alive && Strength(w, o) is var s && s > most) { first = o; most = s; }
+        bool afraid = first != me && most >= Threat && most * 10 > mine * 16;
+        for (int o = 0; o < w.Empires.Count; o++)
+        {
+            if (o == me || !w.Empires[o].Alive || w.AtWar(me, o)) continue;
+            bool big = w.Holds(o) * 100 > w.Systems.Count * 40;
+            bool want = !big && (style.Peaceful || (afraid && o != first));
+            if (w.Allied(me, o)) { if (!want && (big || w.Day - e.Pact[o] >= Loyal)) Do(w, CommandKind.LeavePact, o); }
+            else if (want && e.PactOffer[o] == 0) Do(w, CommandKind.OfferPact, o);
+            else if (!want && e.PactOffer[o] == 1) Do(w, CommandKind.LeavePact, o);
+        }
     }
 
     private bool Touches(World w, int other)
@@ -289,12 +314,12 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         for (int s = 0; s < w.Systems.Count; s++)
         {
             var sys = w.Systems[s];
-            bool defend = sys.Owner == me && sys.SiegeBy >= 0, attack = w.AtWar(me, sys.Owner);
+            bool defend = sys.SiegeBy >= 0 && (sys.Owner == me || (w.Allied(me, sys.Owner) && w.AtWar(me, sys.SiegeBy))), attack = w.AtWar(me, sys.Owner);
             if ((!defend && !attack) || taken.Contains(s) || d[s] == 99) continue;
             if (attack && !sys.Lanes.Exists(v => w.Systems[v].Owner == me)) continue; // stay within reach of supply
             long enemy = 0; foreach (var o in w.Fleets) if (o.System == s && w.AtWar(me, o.Owner)) enemy += w.FleetValue(o);
             if (enemy * 11 > mine * 10) continue;
-            long score = (defend ? 300 : 0) - 40L * d[s];
+            long score = (defend ? sys.Owner == me ? 300 : 100 : 0) - 40L * d[s];
             foreach (int p in sys.Planets) if (w.Planets[p].Colony >= 0) score += 60 + w.Colonies[w.Planets[p].Colony].Population / 500;
             if (score > bestScore) { best = s; bestScore = score; }
         }

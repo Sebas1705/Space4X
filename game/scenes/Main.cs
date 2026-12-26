@@ -22,7 +22,7 @@ public partial class Main : Control
     private readonly Counter[] _stock = new Counter[4];
     private Label _date = null!, _status = null!, _alertText = null!;
     private ButtonRow _speeds = null!, _tabs = null!, _warnings = null!, _menuButton = null!;
-    private ButtonRow _back = null!; private Control _bar = null!, _side = null!, _shade = null!; private PanelContainer _alert = null!; private ButtonRow _alertButtons = null!;
+    private ButtonRow _back = null!; private Control _bar = null!, _side = null!, _shade = null!; private Glass _alert = null!; private Hero _alertWho = null!; private ButtonRow _alertButtons = null!;
     private ScrollContainer _scroll = null!;
     private Page _page = null!;
     private Tree _tree = null!;
@@ -69,7 +69,7 @@ public partial class Main : Control
         var inside = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; margin.AddThemeConstantOverride("margin_right", 10); margin.AddThemeConstantOverride("margin_bottom", 16);
         _scroll.AddChild(margin); margin.AddChild(inside); inside.AddChild(_page = new Page()); inside.AddChild(_tree = new Tree { Visible = false }); SetUpTree();
 
-        var alert = new VBoxContainer(); alert.AddThemeConstantOverride("separation", 12); _alert = new Glass(alert, 20, new Color("ff8a6a"), .82f, body: new Color("2a1219")); _alert.Visible = false; AddChild(_alert);
+        var alert = new VBoxContainer(); alert.AddThemeConstantOverride("separation", 12); _alertWho = new Hero(); alert.AddChild(_alertWho); _alert = new Glass(alert, 20, new Color("ff8a6a"), .82f, body: new Color("2a1219")); _alert.Visible = false; AddChild(_alert);
         alert.AddChild(_alertText = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(420, 0) }); alert.AddChild(_alertButtons = new ButtonRow());
         Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind();
 
@@ -180,10 +180,11 @@ public partial class Main : Control
         bool told = !_host.Alerts.IsEmpty; var now = _host.Current; bool other = _shown is null || now.Game != _shown.Game, news = !ReferenceEquals(now, _shown);
         _map.View = _shown = now;
         if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; Dress(); _tab = Tab.System; Say(Texts.Get("loaded")); }
-        if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askWar = -1; _treeKey = ""; }
+        if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askWar = _askLeave = -1; _treeKey = ""; }
         if (_map.Chosen.Count > 0) _map.Chosen.IntersectWith(now.Fleets.Where(f => f.Owner == now.Human).Select(f => f.Id));
         if (told && _find.Visible && _host.Alerts.TryPeek(out var answer) && answer.Kind == EventKind.Decided && answer.A == _findAt && _host.Alerts.TryDequeue(out _)) ShowDecided(answer);
         else if (told && !_alert.Visible && !_find.Visible && !_shade.Visible && _host.Alerts.TryDequeue(out var alert)) ShowAlert(alert);
+        if (_fit > 0) { _fit--; _alert.ResetSize(); PlaceAlert(); }
         _map.Speed = _host.Speed;
         if (_home && _map.Knows) { _home = false; _map.Enter(now.Me!.Capital); }
         if (_title && _map.Settled) { _title = false; int home = now.Empires[0].Capital; _map.Enter(home); _map.Admire(); }
@@ -191,14 +192,24 @@ public partial class Main : Control
         if (other || (news && (_sinceText > 0.2 || _host.Speed == 0))) WriteTexts(); else WriteSpeeds();
     }
 
+    private int _fit; // frames left in which the alert takes the height of its wrapped text
     private void ShowAlert(WorldEvent e)
     {
         if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; }
-        var v = _shown!; int place = e.Kind == EventKind.SystemTaken ? e.A : e.Kind == EventKind.WarDeclared ? v.Empires[e.Empire].Capital : -1;
-        _alertText.Text = e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get("al.win") : Texts.Get("al.lose", Texts.Empire(v, e.Empire)) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind == EventKind.SystemTaken ? Texts.SystemName(v.Seed, e.A) : "");
+        var v = _shown!; int place = e.Kind switch { EventKind.SystemTaken => e.A, EventKind.WarDeclared or EventKind.PactOffered => v.Empires[e.Empire].Capital, EventKind.Joined => v.Empires[e.Empire == v.Human ? e.A : e.Empire].Capital, _ => -1 };
+        _alertText.Text = e.Kind == EventKind.Joined ? e.Empire == v.Human ? Texts.Get("al.Joined.me", Texts.Empire(v, e.A), Texts.Empire(v, e.B)) : Texts.Get("al.Joined.them", Texts.Empire(v, e.Empire), Texts.Empire(v, e.B))
+            : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), C.Rules.TruceDays / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get("al.win") : Texts.Get("al.lose", Texts.Empire(v, e.Empire)) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind == EventKind.SystemTaken ? Texts.SystemName(v.Seed, e.A) : "");
+        int who = e.Kind == EventKind.Joined && e.Empire == v.Human ? e.A : e.Empire; bool kind = e.Kind == EventKind.PactOffered || (e.Kind == EventKind.Victory && e.Empire == v.Human);
+        _alertWho.Set(Emblem(v, who), Texts.Empire(v, who), "", Looks.Of(who).Lightened(.15f), 54, 18, null, null); _alert.Accent = new Color(kind ? "ffd27a" : "ff8a6a"); _alert.Body = new Color(kind ? "14203a" : "2a1219");
         var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true);
-        _alertButtons.Set(place < 0 ? [ok] : [ok, new Act(Texts.Get(e.Kind == EventKind.WarDeclared ? "show" : "tab.System"), () => { _alert.Visible = false; Choose(place); _map.Centre(place); })]);
-        _alert.Visible = true; Callable.From(() => { _alert.ResetSize(); PlaceAlert(); }).CallDeferred();
+        if (e.Kind == EventKind.PactOffered)
+        {
+            if (!v.Empires[e.Empire].Offers.Contains(v.Human)) { _host.Resume(); return; } // they have thought better of it
+            ok = Try(Texts.Get("pact.accept"), CommandKind.OfferPact, e.Empire, tip: Texts.Get("pact.tip", World.MaxPacts), icon: "pact") with { Do = () => { _alert.Visible = false; Order(CommandKind.OfferPact, e.Empire); _host.Resume(); }, On = true };
+            _alertButtons.Set(ok, new Act(Texts.Get("not.now"), () => { _alert.Visible = false; _host.Resume(); }), new Act(Texts.Get("show"), () => { SetTab(Tab.Empires); WriteTexts(); _alert.Visible = false; Choose(place); _map.Centre(place); }));
+        }
+        else _alertButtons.Set(place < 0 ? [ok] : [ok, new Act(Texts.Get(e.Kind != EventKind.SystemTaken ? "show" : "tab.System"), () => { _alert.Visible = false; Choose(place); _map.Centre(place); })]);
+        _alert.Visible = true; _fit = 4; Callable.From(() => { _alert.ResetSize(); PlaceAlert(); }).CallDeferred();
     }
 
     private int _speedShown = -1;
@@ -236,6 +247,7 @@ public partial class Main : Control
         foreach (int r in new[] { 0, 2 }) if (me.Income[r] < 0 && me.Stock[r] < -me.Income[r] * 12) yield return Open(Texts.Get(r == 0 ? "warn.power" : "warn.food"), Tab.Colonies);
         if (me.Stock[1] >= me.Storage * 95 / 100) yield return Open(Texts.Get("warn.full"), Tab.Fleets);
         foreach (var e in v.Empires) if (e.OffersPeace && me.Enemies.Contains(e.Id)) yield return Open(Texts.Get("warn.peace", Texts.Empire(v, e.Id)), Tab.Empires);
+        foreach (var e in v.Empires) if (e.Offers.Contains(v.Human) && me.Pacts.Length < World.MaxPacts) yield return Open(Texts.Get("warn.pact", Texts.Empire(v, e.Id)), Tab.Empires) with { Icon = "pact" };
         for (int i = 0, n = 0; i < v.Systems.Length && n < 3; i++) if (v.Systems[i].Owner == v.Human && v.Systems[i].SiegePercent > 0) { int at = i; n++; yield return new(Texts.Get("warn.siege", Texts.SystemName(v.Seed, i)), () => { Choose(at); if (_map.Inside < 0) _map.Centre(at); }, Icon: "warn"); }
     }
 }

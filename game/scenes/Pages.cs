@@ -15,6 +15,8 @@ public enum Tab { System, Colonies, Fleets, Research, Empires, Advisors, News, H
 public partial class Main
 {
     private static readonly Color Good = new("7fe0a0"), Bad = new("ff9a8a");
+    private static readonly RulesDef Rules = SimHost.LoadContent().Rules;
+    private int _askLeave = -1; // the same for the button that leaves a pact
     private int _askWar = -1; // the empire whose war button waits for a second press
 
     private static string T(string key, params object[] args) => Texts.Get(key, args); // Godot objects have a Get of their own
@@ -34,7 +36,7 @@ public partial class Main
 
     private static string Why(Command c, Refusal r) => (c.Kind, r) switch
     {
-        (CommandKind.DeclareWar, Refusal.NotAllowed) => T("no.truce"), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"),
+        (CommandKind.DeclareWar, Refusal.NotAllowed) => T("no.truce"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"),
         (CommandKind.Survey or CommandKind.Claim or CommandKind.Move, Refusal.OutOfReach) => T("no.reach." + c.Kind), _ => T("no." + r),
     };
 
@@ -235,14 +237,27 @@ public partial class Main
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
             if (!e.Alive) continue;
-            if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }
+            if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (v.Me is null && e.Pacts.Length > 0) p.Note(T("pacts", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With))))); if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }
+            var others = e.Pacts.Where(x => x.With != v.Human).Select(x => Empire(v, x.With)).ToArray(); if (others.Length > 0) p.Note(T(others.Length < e.Pacts.Length ? "pacts.also" : "pacts", string.Join(", ", others)));
             bool war = me.Enemies.Contains(e.Id); int since = v.Day - me.Since[e.Id], truce = C.Rules.TruceDays - since;
+            if (me.Pacts.FirstOrDefault(x => x.With == e.Id) is { } pact)
+            {
+                p.Text(pact.Days < SimHost.Year ? T("rel.pact.new") : T("rel.pact", pact.Days / SimHost.Year), Good); p.Bar(T("m.trust"), pact.Trust + " %", pact.Trust / 100.0, new Color("ffd27a"));
+                if (pact.Trade > 0) p.Note(T("pact.trade", Texts.Fine(pact.Trade))); else p.Text(T("pact.cut"), Bad);
+                var look = new Act(T("show"), () => { Choose(e.Capital); _map.Centre(e.Capital); }, Icon: "enter");
+                if (_askLeave == e.Id) p.Buttons(Try(T("pact.leave.sure"), CommandKind.LeavePact, e.Id) with { On = true, Do = () => { _askLeave = -1; Order(CommandKind.LeavePact, e.Id); } }, look); else p.Buttons(new Act(T("pact.leave"), () => { _askLeave = e.Id; WriteTexts(); }, Icon: "pact"), look);
+                continue;
+            }
             p.Text(war ? T("rel.war", since / 30) : truce > 0 && me.Since[e.Id] > 0 ? T("rel.truce", truce / 30 + 1) : T("rel.peace"), war ? Bad : null);
             int id = e.Id; var show = new Act(T("show"), () => { Choose(e.Capital); _map.Centre(e.Capital); }, Icon: "enter");
+            if (war && me.Wars.First(x => x.With == e.Id) is var mine && e.Wars.First(x => x.With == v.Human) is var theirs) { p.Note(T("war.limits", theirs.Limit - theirs.Lost, mine.Limit - mine.Lost)); if (mine.HelpingWith >= 0) p.Note(T("war.helping", Empire(v, mine.HelpingWith))); }
+            if (!war && _askWar == id && e.Pacts.Length > 0) p.Text(T("war.defended", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With)))), Bad);
+            bool asks = e.Offers.Contains(v.Human), asked = me.Offers.Contains(id); if (!war && asks) p.Text(T("pact.asks"), Good); else if (!war && asked) p.Note(T("pact.sent"));
+            var deal = asked && !asks ? Try(T("pact.undo"), CommandKind.LeavePact, id) : Try(T(asks ? "pact.accept" : "pact"), CommandKind.OfferPact, id, tip: T("pact.tip", World.MaxPacts), icon: "pact") with { On = asks };
             if (war && e.GotOffer) p.Note(T("peace.sent"));
             if (war) p.Buttons(Try(T(e.OffersPeace ? "peace.accept" : "peace"), CommandKind.OfferPeace, id, icon: "peace"), show);
-            else if (_askWar == id) p.Buttons(Try(T("war.sure"), CommandKind.DeclareWar, id, icon: "war") with { On = true }, show);
-            else p.Buttons(Try(T("war"), CommandKind.DeclareWar, id, icon: "war") with { Do = () => { _askWar = id; WriteTexts(); } }, show);
+            else if (_askWar == id) p.Buttons(Try(T("war.sure"), CommandKind.DeclareWar, id, icon: "war") with { On = true }, deal, show);
+            else p.Buttons(Try(T("war"), CommandKind.DeclareWar, id, icon: "war") with { Do = () => { _askWar = id; WriteTexts(); } }, deal, show);
         }
     }
 

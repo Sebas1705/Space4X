@@ -17,7 +17,7 @@ public partial class GalaxyStage : Node3D
     private sealed class Mark { public Vector3 At, Way = Vector3.Forward; public int Type, Owner, Count, Size; public bool Seen, Fresh = true; public int[] Fleets = []; public Vector3 Goal, GoalWay; }
 
     private Vector3[] _at = []; private int _game = -1, _owners; private Snapshot? _view; private double _time;
-    private MultiMeshInstance3D _stars = null!, _marks = null!, _flashes = null!; private MeshInstance3D _lanes = null!, _haze = null!, _area = null!;
+    private MultiMeshInstance3D _stars = null!, _marks = null!, _flashes = null!; private MeshInstance3D _routes = null!, _lanes = null!, _haze = null!, _area = null!;
     private readonly Dictionary<(int Type, int Owner), MultiMeshInstance3D> _ships = []; private readonly Dictionary<int, Mark> _fleets = [];
     private readonly List<(int System, int A, int B)> _battles = []; private readonly List<(Vector3 At, float Born, float Size, float Seed)> _sparks = [];
     private Task<byte[]>? _painting; private ShaderMaterial _areaPaint = null!; private Texture2D? _areaNow; private float _change = 1; private bool _again;
@@ -31,6 +31,7 @@ public partial class GalaxyStage : Node3D
         _haze = this.Put(new PlaneMesh { Size = Vector2.One * 420, SubdivideWidth = 1 }, Art.Shade("haze"), new Vector3(0, -9, 0));
         _areaPaint = Art.Shade("territory"); _area = this.Put(new PlaneMesh { Size = Vector2.One * Half * 2 }, _areaPaint, new Vector3(0, -2.2f, 0));
         _lanes = this.Put(new ArrayMesh(), Art.Shade("lane"));
+        _routes = this.Put(new ArrayMesh(), Art.Shade("route"));
         _stars = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("sun_sprite"), 0);
         _marks = this.Many(new PlaneMesh { Size = Vector2.One * 2 }, Art.Shade("mark"), 160);
         _flashes = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("flash"), 64);
@@ -57,6 +58,8 @@ public partial class GalaxyStage : Node3D
         }
         var h = new HashCode(); h.Add(v.Game); foreach (var s in v.Systems) h.Add(s.Owner); int key = h.ToHashCode(); if (key != _owners) { _owners = key; Lanes(v); _again = true; }
 
+        var r = new HashCode(); r.Add(v.Game); foreach (var x in v.Routes) { r.Add(x.A); r.Add(x.B); foreach (int s in x.Way) r.Add(s); } int ways = r.ToHashCode(); if (ways != _ways) { _ways = ways; Routes(v); }
+
         foreach (var f in _fleets.Values) f.Seen = false;
         foreach (var g in v.Fleets.GroupBy(f => (f.Owner, f.From, f.To, f.DaysLeft)))
         {
@@ -79,6 +82,47 @@ public partial class GalaxyStage : Node3D
         }
         st.Commit(mesh); _lanes.Mesh = mesh;
     }
+
+    private int _ways; private double _sail; private Vector3[][] _tracks = [];
+    /// <summary>How fast the game runs: freighters wait while it is paused.</summary>
+    public int Speed { get; set; }
+
+    /// <summary>A ribbon over the lanes for every pair of partners that trade.</summary>
+    private void Routes(Snapshot v)
+    {
+        _tracks = [.. v.Routes.Select((r, i) => r.Way.Select(s => _at[s] + Vector3.Up * Unit * (.05f + .02f * (i % 4))).ToArray())];
+        var mesh = new ArrayMesh(); if (v.Routes.Length == 0) { _routes.Mesh = mesh; return; }
+        var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < _tracks.Length; i++)
+        {
+            var way = _tracks[i]; Color a = Looks.Of(v.Routes[i].A), b = Looks.Of(v.Routes[i].B); float run = 0, all = way.Zip(way.Skip(1), (x, y) => x.DistanceTo(y)).Sum();
+            for (int k = 0; k + 1 < way.Length; k++)
+            {
+                Vector3 p = way[k], q = way[k + 1], side = (q - p).Normalized().Cross(Vector3.Up).Normalized() * Unit * .075f; float l = p.DistanceTo(q); Color c = a.Lerp(b, run / all), d = a.Lerp(b, (run + l) / all);
+                foreach (var (at, uv, tint) in new[] { (p - side, new Vector2(0, run), c), (p + side, new Vector2(1, run), c), (q + side, new Vector2(1, run + l), d), (p - side, new Vector2(0, run), c), (q + side, new Vector2(1, run + l), d), (q - side, new Vector2(0, run + l), d) }) { st.SetColor(tint); st.SetUV(uv); st.AddVertex(at); }
+                run += l;
+            }
+        }
+        st.Commit(mesh); _routes.Mesh = mesh;
+    }
+
+    /// <summary>Freighters of both partners sail the whole way. The more they trade, the more there are.</summary>
+    private void Convoys(Snapshot v, float delta)
+    {
+        _sail += delta * (Speed == 0 ? .05f : .35f + .25f * Speed) * Unit;
+        for (int i = 0; i < _tracks.Length && i < v.Routes.Length; i++)
+        {
+            var way = _tracks[i]; float all = way.Zip(way.Skip(1), (x, y) => x.DistanceTo(y)).Sum(); int each = Math.Clamp(1 + (int)(v.Routes[i].Trade / 6000), 1, 5);
+            for (int n = 0; n < each * 2; n++)
+            {
+                bool back = n % 2 == 1; int owner = back ? v.Routes[i].B : v.Routes[i].A; float at = (float)((_sail * (.9 + .1 * (n % 3)) + all * (n / 2 + (back ? .5f : 0)) / each) % all); if (back) at = all - at;
+                int k = 0; float left = at; for (; k + 2 < way.Length && left > way[k].DistanceTo(way[k + 1]); k++) left -= way[k].DistanceTo(way[k + 1]);
+                Vector3 a = way[k], b = way[k + 1], ahead = (b - a).Normalized() * (back ? -1 : 1), side = ahead.Cross(Vector3.Up).Normalized() * Unit * .05f; if (!_ships.TryGetValue((Freighter, owner), out var m)) _ships[(Freighter, owner)] = m = this.Many(Art.FarMesh("freighter", owner), null, 128, custom: false);
+                if (m.Multimesh.VisibleInstanceCount >= 128) continue; m.Multimesh.SetInstanceTransform(m.Multimesh.VisibleInstanceCount++, new Transform3D(Basis.LookingAt(ahead, Vector3.Up).Scaled(Vector3.One * Unit * .045f), a.Lerp(b, Mathf.Clamp(left / a.DistanceTo(b), 0, 1)) + side + Vector3.Up * Unit * .03f));
+            }
+        }
+    }
+    private const int Freighter = 9; // next to the types of warships
 
     /// <summary>For every point, whose space it is and how far the nearest border is.</summary>
     private static byte[] PaintArea(Vector3[] at, int[] owner, float reach)
@@ -123,6 +167,7 @@ public partial class GalaxyStage : Node3D
             k.At = k.At.Lerp(k.Goal, s); k.Way = k.Way.Slerp(k.GoalWay, snap ? 1 : 1 - Mathf.Exp(-5 * delta)).Normalized();
         }
         foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
+        Convoys(v, delta);
         foreach (var k in _fleets.Values)
         {
             if (!_ships.TryGetValue((k.Type, k.Owner), out var m)) _ships[(k.Type, k.Owner)] = m = this.Many(Art.FarMesh(Art.Ships[k.Type], k.Owner), null, 512, custom: false);

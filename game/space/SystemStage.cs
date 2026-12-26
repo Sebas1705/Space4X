@@ -201,11 +201,14 @@ public partial class SystemStage : Node3D
     private int Stops => _globes.Count + _gates.Count;
     private Vector3 Stop(int i) => i < _globes.Count ? _globes[i].Root.Position + new Vector3(0, .5f, _globes[i].Radius + 1.2f) : _gates[i - _globes.Count].Way * Edge;
 
+    private string _mix = "";
     private void Trade(Snapshot v, SystemView s)
     {
         int want = s.Owner < 0 || s.Population == 0 || s.SiegeBy >= 0 ? 0 : Math.Min(12, 2 + (int)(s.Population / 5000)); while (_traders.Count > want) { _traders[^1].Craft.QueueFree(); _traders.RemoveAt(_traders.Count - 1); }
         var towns = Enumerable.Range(0, _globes.Count).Where(i => v.Planets[_globes[i].Planet].Colony >= 0).ToArray(); if (towns.Length == 0) return;
-        while (_traders.Count < want) { var c = Art.Model("freighter", s.Owner); c.Scale = Vector3.One * (.07f + .04f * GD.Randf()); _all.AddChild(c); _traders.Add(new Trader { Craft = c, From = towns[GD.Randi() % towns.Length], To = (int)(GD.Randi() % Stops), T = GD.Randf(), Speed = .8f + GD.Randf() * .6f }); }
+        var guests = v.Routes.Where(r => r.Way.Contains(_system)).SelectMany(r => new[] { r.A, r.B }).Where(o => o != s.Owner).ToArray(); // freighters of partners that pass here
+        string mix = s.Owner + ":" + string.Join(",", guests); if (mix != _mix) { _mix = mix; foreach (var t in _traders) t.Craft.QueueFree(); _traders.Clear(); }
+        while (_traders.Count < want) { var c = Art.Model("freighter", guests.Length > 0 && _traders.Count % 2 == 1 ? guests[_traders.Count / 2 % guests.Length] : s.Owner); c.Scale = Vector3.One * (.07f + .04f * GD.Randf()); _all.AddChild(c); _traders.Add(new Trader { Craft = c, From = towns[GD.Randi() % towns.Length], To = (int)(GD.Randi() % Stops), T = GD.Randf(), Speed = .8f + GD.Randf() * .6f }); }
     }
 
     private void Projects(Snapshot v)

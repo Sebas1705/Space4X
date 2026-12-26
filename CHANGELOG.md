@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-26
+
+- Pacts: two empires trade, open their borders and defend each other. Rivals offer them to you, and form alliances against whoever is too strong.
+- Trade grows with trust and colonies. Golden ways with the freighters of both partners cross the galaxy, and a war or a siege cuts them.
+- Wars end by themselves when one side has lost 40 % of its systems. The page of empires tells how much is left.
+- Alerts show the emblem of the empire they are about, and good news no longer looks like a threat.
+- The same bots as before, but a peaceful one now survives and can lead the galaxy.
+- Saves of earlier versions cannot be opened.
+
 ## 0.4.0 - 2026-12-26
 
 - Explorers find things: 23 finds with 2 or 3 answers each, some of them with a risk, and some that lead to another one.

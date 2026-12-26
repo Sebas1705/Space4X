@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "play,finds,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
+            string only = Arg("--only", "play,finds,pacts,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("pacts", Pacts), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -127,6 +127,21 @@ public partial class Main
         Expect(_map.Inside < 0, "and out"); await Push(_tabs, Texts.Get("tab.System")); await Picture("before-enter"); await Push(_page, Texts.Get("enter")); Expect(_map.Inside == home, "and so does the button of the page"); await Outside();
     }
 
+    /// <summary>A pact from the offer to the farewell.</summary>
+    private async Task Pacts()
+    {
+        _host.AutoPause = true; StartGame(new Setup(15, 100, 4, 0), true); await Until(() => Now.Human == 0 && Now.Seed == 15 && Now.Day < 30, "a game to look for partners"); _host.Delegate(Duties.All & ~Duties.Diplomacy, true); await Outside();
+        await Push(_tabs, Texts.Get("tab.Empires")); Expect(Now.Can(new(CommandKind.OfferPact, 0, 1)) == Refusal.NotAllowed, "nobody signs pacts in the first years");
+        ulong end = Time.GetTicksMsec() + 40_000; int asks = -1; string accept = Texts.Get("pact.accept");
+        while (Time.GetTicksMsec() < end && Now.Me!.Alive) { if (_alert.Visible && All<Button>(_alert).Any(b => b.Text == accept)) { asks = Now.Empires.First(e => _alertText.Text == Texts.Get("al.PactOffered", Texts.Empire(Now, e.Id))).Id; break; } _alert.Visible = false; if (_host.Speed == 0) _host.Speed = 4; await Frames(2); }
+        Expect(asks > 0, "an empire that is afraid offers a pact"); if (asks < 0) return; Expect(_host.Speed == 0, "and the game waits"); await Picture("pact-offer");
+        int day = Now.Day; await Push(_alert, accept); await Until(() => Now.Me!.Pacts.Any(p => p.With == asks), "one press signs it"); _host.AutoPause = false; _host.Alerts.Clear(); _alert.Visible = false; _host.Speed = 3;
+        await Until(() => Now.Day > day + 90, "three months pass"); _host.Speed = 0; await Frames(10); var pact = Now.Me!.Pacts.FirstOrDefault(p => p.With == asks); Expect(pact is not null, "they are still partners"); if (pact is null) return;
+        Expect(pact.Trust >= C.Rules.TrustStart && (pact.Trade > 0) == Now.Routes.Any(r => r.A == 0 && r.B == asks), "partners trade while the way is open"); await Picture("pact");
+        Expect(Now.Can(new(CommandKind.DeclareWar, 0, asks)) == Refusal.NotAllowed, "nobody attacks a partner"); await Push(_page, Texts.Get("pact.leave")); Expect(Now.Me!.Pacts.Any(p => p.With == asks), "one press on leaving only asks");
+        await Push(_page, Texts.Get("pact.leave.sure")); await Until(() => Now.Me!.Pacts.All(p => p.With != asks), "the second one leaves"); Expect(Now.Can(new(CommandKind.DeclareWar, 0, asks)) == Refusal.NotAllowed, "and a truce begins"); _host.Alerts.Clear(); _alert.Visible = false; _host.Delegate(Duties.All, true);
+    }
+
     /// <summary>What explorers find: the pause, the question, the answer and the signals that come later.</summary>
     private async Task Finds()
     {
@@ -138,8 +153,8 @@ public partial class Main
         await Push(_findPage, Texts.Get("find.look")); await Frames(5); Expect(!_find.Visible && _map.Inside == at && _map.Selected == at && (_map.GlobalPosition + _map.PositionOf(_map.Near.Thing!.Value)).DistanceTo(_map.GetGlobalRect().GetCenter()) < 30, "one press goes to the thing itself"); await Picture("there");
         await Push(_page, Texts.Get("find.decide")); Expect(_find.Visible, "its system asks as well"); var c = def.Choices[^1]; await Push(_findPage, Texts.Get($"find.{def.Id}.{c.Id}")); await Until(() => _findDone is not null, "an answer is told at once, while paused"); await Picture("told");
         Expect(FindAt(at) is null && Now.News.Any(n => n.Kind == EventKind.Decided && n.A == at), "it is over and in the news"); await Push(_findPage, Texts.Get("ok")); Expect(!_find.Visible, "and the card closes"); await Outside();
-        _host.AutoPause = false; _host.Delegate(Duties.Survey, false); _host.Delegate(Duties.All & ~Duties.Survey & ~Duties.Finds, true); _host.Speed = 4; await Until(() => { _alert.Visible = false; if (_find.Visible) CloseFind(false); _host.Alerts.Clear(); if (!Now.Me!.Finds.Any(f => !f.Open && f.DaysLeft > 120) || World.MaxSurveys <= Now.Me.Projects.Count(p => p.Kind is ProjectKind.Survey or ProjectKind.Study)) return false; _host.Speed = 0; return true; }, "years later a signal comes", 30);
-        await Frames(10); if (Now.Me!.Finds.FirstOrDefault(f => !f.Open) is not { } signal) { Expect(false, "the signal is gone"); return; }
+        _host.AutoPause = false; _host.Delegate(Duties.Survey, false); _host.Delegate(Duties.All & ~Duties.Survey & ~Duties.Finds, true); for (int i = 0; i < 8 && (i == 0 || Now.Me!.Finds.All(f => f.Open)); i++) { _host.Speed = 4; await Until(() => { _alert.Visible = false; if (_find.Visible) CloseFind(false); _host.Alerts.Clear(); if (!Now.Me!.Finds.Any(f => !f.Open && f.DaysLeft > 120) || World.MaxSurveys <= Now.Me.Projects.Count(p => p.Kind is ProjectKind.Survey or ProjectKind.Study)) return false; _host.Speed = 0; return true; }, "years later a signal comes", 30); await Frames(10); } // at full speed a signal can fade before the clock stops
+        if (Now.Me!.Finds.FirstOrDefault(f => !f.Open) is not { } signal) { Expect(false, "the signal is gone"); return; }
         await Push(_warnings, Texts.Get("warn.signal", Texts.SystemName(Now.Seed, signal.System))); Expect(_map.Selected == signal.System, "its button shows where"); await Push(_page, Texts.Get("do.study", C.Rules.StudyDays)); await Until(() => Now.Me!.Projects.Any(p => p.Kind == ProjectKind.Study), "an explorer goes there");
         _map.VisitFind(signal.System); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Frames(20); await Picture("study"); _host.AutoPause = true; _host.Speed = 3; await Until(() => _find.Visible && _findAt == signal.System, "and finds out what it is"); await Picture("signal"); CloseFind(false); _host.Speed = 0; await Outside();
     }
@@ -159,7 +174,7 @@ public partial class Main
                 var wide = All<Button>(_side).Where(b => b.IsVisibleInTree() && b.GetGlobalRect().End.X > _side.GetGlobalRect().End.X + 1).Select(b => b.Text).ToArray(); if (wide.Length > 0) Expect(false, $"{name} {tab}: buttons leave the panel: {string.Join(" | ", wide)}");
                 if (tab == Tab.System || size.X == 1280) await Picture($"{name}-{tab}");
             }
-            _host.Alerts.Enqueue(new WorldEvent(0, EventKind.WarDeclared, 1, 0)); await Frames(4); if (!_alert.Visible || !screen.Encloses(_alert.GetGlobalRect())) Expect(false, $"{name}: the alert is at {_alert.GetGlobalRect()}"); if (size.X == 1024) await Picture(name + "-alert"); await Push(_alertButtons, Texts.Get("ok")); if (_alert.Visible) Expect(false, $"{name}: the alert does not close");
+            _host.Alerts.Enqueue(new WorldEvent(0, EventKind.Joined, 1, 0, 2)); await Frames(4); if (!_alert.Visible || !screen.Encloses(_alert.GetGlobalRect())) Expect(false, $"{name}: the alert is at {_alert.GetGlobalRect()}"); if (size.X == 1024) await Picture(name + "-alert"); await Push(_alertButtons, Texts.Get("ok")); if (_alert.Visible) Expect(false, $"{name}: the alert does not close");
             for (int i = 0; i < C.Finds.Length; i++)
             {
                 _sample = new FindView(home, i, true, 300); OpenFind(home); await Frames(size.X == 1024 ? 4 : 2); var box = _find.GetGlobalRect(); if (!screen.Encloses(box)) Expect(false, $"{name}: the card of {C.Finds[i].Id} is at {box}"); if (size.X == 1024 && i == 5) await Picture(name + "-find");
@@ -189,7 +204,7 @@ public partial class Main
         if (!_started) StartGame(new Setup(2), true); _host.NewGame(new Setup(2, 60, 4), 0); await Until(() => Now.Seed == 2 && Now.Human == 0, "a game where the player does nothing"); bool war = false; ulong end = Time.GetTicksMsec() + 25_000; await Frames(3);
         while (Now.Me!.Alive && Now.Day < 150 * 360 && Time.GetTicksMsec() < end)
         {
-            if (_alert.Visible) { if (!war) { war = true; Expect(_host.Speed == 0, "a declaration of war pauses the game and tells the player"); await Picture("alert"); } await Push(_alertButtons, Texts.Get("ok")); }
+            if (_alert.Visible) { if (_alertButtons.GetChildren().OfType<Button>().Any(b => b.Text == Texts.Get("pact.accept"))) { await Push(_alertButtons, Texts.Get("not.now")); continue; } if (!war) { war = true; Expect(_host.Speed == 0, "a declaration of war pauses the game and tells the player"); await Picture("alert"); } await Push(_alertButtons, Texts.Get("ok")); }
             // The host queues an alert before it pauses, so a stopped clock without an alert is one that may start again.
             if (_host.Speed == 0 && _host.Alerts.IsEmpty && !_alert.Visible) _host.Speed = 4; await Frames(4);
         }

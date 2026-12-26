@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.4.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
+**State: 0.5.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
 
 ## Run it
 
@@ -29,6 +29,7 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 - A click shows a system or chooses one of your fleets (`Shift` adds more). A right click sends the chosen fleets.
 - A button that is off says why when the mouse rests on it.
 - Explorers find something in about one of three systems, and signals appear for the whole game. Each find asks what to do with it; if you never answer, its last answer is taken.
+- You need not fight: offer pacts in **Empires**. Partners trade with you and join your side when somebody attacks you, and you join theirs.
 - **Advisors** take over exploration, finds, science, expansion, colonies, shipyards, the navy or diplomacy, and you can take each one back at any time.
 - The game saves itself every 20 seconds while it runs and when you quit. **Continue** opens that game; **Save** and **Load** use a second file of your own.
 
@@ -40,6 +41,7 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 | `delegation` | Do governors reach 80 % of what direct orders produce? |
 | `fleets` | Does one big pile win at most 60 % of balanced wars? |
 | `finds` | Is there a find in 25–41 % of the systems, and do they still appear in years 30–40? It also shows how bots answer |
+| `peace` | Does an empire that never attacks lead about its share of the games (15–30 % of 100, with 4 empires)? |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 
 ## Layout

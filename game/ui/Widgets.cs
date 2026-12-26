@@ -16,6 +16,7 @@ public partial class Glass : PanelContainer
         if (accent is { } a) _m.SetShaderParameter("accent", a); if (body is { } b) _m.SetShaderParameter("body", b); Resized += QueueRedraw;
     }
 
+    public Color Body { set => _m.SetShaderParameter("body", value); }
     public Color Accent { set => _m.SetShaderParameter("accent", value); }
     public override void _Draw() { _m.SetShaderParameter("size", Size); DrawRect(new Rect2(Vector2.Zero, Size), Colors.White); }
 }
