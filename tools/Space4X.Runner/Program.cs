@@ -31,7 +31,8 @@ public static class Program
             case "regions": return Regions();
             case "species": return Species();
             case "bench": return Bench();
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, ships, finds, peace, research, schools, regions, species, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
+            case "sounds": return Listening.Report(args.SkipWhile(a => a != "--out").Skip(1).FirstOrDefault(), seed, games);
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, ships, finds, peace, research, schools, regions, species, bench, sounds. Options: --games --years --systems --empires --seed --threads"); return 2;
         }
 
         int Run()

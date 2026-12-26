@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.11.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
+**State: 0.12.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. It has no tutorial beyond the help page, and people have not balanced it yet.
 
 ## Run it
 
@@ -19,12 +19,12 @@ godot --path game -- --tour --out <folder>                         # pictures of
 blender -b --factory-startup -P tools/models/build.py -- game/models  # make the models again (Blender 5.3)
 ```
 
-On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the check with no visible window.
+On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game -- --check` runs the check with no visible window and no sound.
 
 ## Play
 
 - You win when you hold 60 % of the systems, or when you complete the Threshold: a ring around one of your stars that begins in **Research** once you have 34 technology levels. Everybody sees it, and whoever takes that star stops it. The game starts paused: read the help page, then press `Space`.
-- `Space` pauses, `1`–`4` choose the speed, `C` goes to your capital, `Esc` leaves a system or opens the menu. Drag moves the map, the wheel zooms and the middle button turns it.
+- `Space` pauses, `1`–`4` choose the speed, `C` goes to your capital, `M` silences the game, `Esc` leaves a system or opens the menu. Drag moves the map, the wheel zooms and the middle button turns it.
 - Two clicks on a system, or the wheel, take you inside. There a click on a world brings the camera to it.
 - A click shows a system or chooses one of your fleets (`Shift` adds more). A right click sends the chosen fleets.
 - A button that is off says why when the mouse rests on it.
@@ -52,6 +52,7 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 | `banners` | Are banners as good in a war as orders by hand, with fewer than 10 orders a year? |
 | `ships` | Is every type of ship worth building, and who beats whom? |
 | `species` | Does each species win 15 to 35 % of the games when all start from the same places? Does its rule show? |
+| `sounds` | Is every sound clean, centred and as loud as asked? `--out <folder>` writes them, and some music, as WAV files |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 
 ## Layout
@@ -62,6 +63,7 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 | `src/Space4X.Sim` | The simulation: integers only, no engine, no clock, no I/O except saves |
 | `src/Space4X.Ai` | Bots and advisors, which use the same commands as a player |
 | `src/Space4X.Host` | Runs a game on its own thread and publishes snapshots; texts (en, es) |
-| `game` | Godot game: `space` (3D views), `ui` (widgets), `scenes` (pages, menu, self-check), `shaders`, `models` |
+| `src/Space4X.Sound` | Makes every sound and writes the music; no engine and no audio files |
+| `game` | Godot game: `space` (3D views), `sound` (player and mixer), `ui` (widgets), `scenes` (pages, menu, self-check), `shaders`, `models` |
 | `tools` | Headless runner, model builder and hidden-desktop launcher |
 | `docs` | [Measurements](docs/p0-results.md) [what is missing](docs/gaps.md) and [decisions](docs/adr) |

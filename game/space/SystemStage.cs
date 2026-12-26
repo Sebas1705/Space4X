@@ -231,7 +231,7 @@ public partial class SystemStage : Node3D
         var signs = v.Empires.SelectMany(e => e.Banners.Select(b => (e.Id, Banner: b, Enemy: e.Enemies.Length > 0))).Where(x => _boats.Any(b => b.Key.Item1 == x.Banner.Fleet && b.Value.Seen)).ToArray();
         foreach (int id in _signs.Keys.Where(id => !signs.Any(x => x.Banner.Fleet == id && x.Banner.Id == _signs[id].Number)).ToArray()) { _signs[id].QueueFree(); _signs.Remove(id); }
         foreach (var (owner, b, enemy) in signs) { if (!_signs.TryGetValue(b.Fleet, out var s)) _all.AddChild(_signs[b.Fleet] = s = new Standard(b.Id, owner, .85f)); s.War = enemy; }
-        foreach (var k in _boats.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) { var c = _boats[k].Craft; if (Fighting(v)) Burst(c.Position, 1.6f, 1.1f, 0, Colors.White); c.QueueFree(); _boats.Remove(k); }
+        foreach (var k in _boats.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) { var c = _boats[k].Craft; if (Fighting(v)) { Burst(c.Position, 1.6f, 1.1f, 0, Colors.White); Sounded?.Invoke("space.blast", c.Position); } c.QueueFree(); _boats.Remove(k); }
     }
 
     /// <summary>What was thrown at the world and has not landed yet.</summary>
@@ -283,6 +283,9 @@ public partial class SystemStage : Node3D
     // ---- motion --------------------------------------------------------------------------------------------------------------
 
     private float Turn(Globe g) => g.Angle + (float)_clock * g.Speed * .12f;
+    /// <summary>Something here can be heard, and where.</summary>
+    public event Action<string, Vector3>? Sounded;
+    private static string Gun(Boat b) => b.Type == 0 ? "space.needle" : "space.arc";
     private void Burst(Vector3 at, float size, float life, float kind, Color c) { if (_bursts.Count < 96) _bursts.Add((at, (float)_time, size, life, kind, c)); }
 
     public void Animate(float delta, int speed, bool snap)
@@ -373,15 +376,15 @@ public partial class SystemStage : Node3D
         {
             foreach (var b in boats) if (b.Craft.Aim is null || GD.Randf() < delta * .4f) { var foes = boats.Where(o => v.Empires[b.Owner].Enemies.Contains(o.Owner)).ToArray(); if (foes.Length > 0) b.Craft.Aim = foes[GD.Randi() % foes.Length].Craft.Position; }
             if (GD.Randf() > delta * Mathf.Min(22, 4 + boats.Length) * Mathf.Min(1, _rate)) return; var from = boats[GD.Randi() % boats.Length]; var enemies = boats.Where(o => v.Empires[from.Owner].Enemies.Contains(o.Owner)).ToArray(); if (enemies.Length == 0) return; var to = enemies[GD.Randi() % enemies.Length];
-            var hit = to.Craft.Position + new Vector3(GD.Randf() - .5f, GD.Randf() * .3f - .1f, GD.Randf() - .5f) * .6f; if (Stopped(v, boats, from.Craft.Position, to, out var skin)) { _shots.Add((from.Craft.Position, skin, (float)_time, Looks.Of(from.Owner))); Burst(skin, .28f, .4f, 1, Looks.Of(to.Owner).Lightened(.4f)); return; }
-            _shots.Add((from.Craft.Position, hit, (float)_time, Looks.Of(from.Owner))); if (GD.Randf() < .5f) Burst(hit, .5f, .5f, 1, Looks.Of(to.Owner)); else Burst(hit, .35f + .5f * GD.Randf(), .7f, 0, Colors.White);
+            var hit = to.Craft.Position + new Vector3(GD.Randf() - .5f, GD.Randf() * .3f - .1f, GD.Randf() - .5f) * .6f; if (Stopped(v, boats, from.Craft.Position, to, out var skin)) { _shots.Add((from.Craft.Position, skin, (float)_time, Looks.Of(from.Owner))); Burst(skin, .28f, .4f, 1, Looks.Of(to.Owner).Lightened(.4f)); Sounded?.Invoke(Gun(from), from.Craft.Position); Sounded?.Invoke("space.skin", skin); return; }
+            Sounded?.Invoke(Gun(from), from.Craft.Position); _shots.Add((from.Craft.Position, hit, (float)_time, Looks.Of(from.Owner))); if (GD.Randf() < .5f) Burst(hit, .5f, .5f, 1, Looks.Of(to.Owner)); else Burst(hit, .35f + .5f * GD.Randf(), .7f, 0, Colors.White);
         }
         else
         {
             var siege = boats.Where(b => s.SiegeBy == b.Owner).ToArray(); if (siege.Length == 0) { foreach (var b in boats) b.Craft.Aim = null; return; }
             var main = Main(v); if (main is null || GD.Randf() > delta * 5 * Mathf.Min(1, _rate)) return; var from = siege[GD.Randi() % siege.Length]; if (GD.Randf() < .5f && siege.FirstOrDefault(b => b.Type == 2) is not null) { var heavy = siege.Where(b => b.Type == 2).ToArray(); from = heavy[GD.Randi() % heavy.Length]; }
-            var at = main.Root.Position; from.Craft.Aim = at; var hit = at + ((from.Craft.Position - at).Normalized() + new Vector3(GD.Randf() - .5f, GD.Randf() - .5f, GD.Randf() - .5f) * .8f).Normalized() * main.Radius; if (from.Type == 2) { if (_bolts.Count < 24) _bolts.Add((from, from.Craft.Position, hit - at, (float)_time)); return; } // an aegis does not shoot at a world: it throws
-            _shots.Add((from.Craft.Position, hit, (float)_time, Looks.Of(from.Owner))); Burst(hit, .5f, .9f, 0, Colors.White);
+            var at = main.Root.Position; from.Craft.Aim = at; var hit = at + ((from.Craft.Position - at).Normalized() + new Vector3(GD.Randf() - .5f, GD.Randf() - .5f, GD.Randf() - .5f) * .8f).Normalized() * main.Radius; if (from.Type == 2) { if (_bolts.Count < 24) { _bolts.Add((from, from.Craft.Position, hit - at, (float)_time)); Sounded?.Invoke("space.throw", from.Craft.Position); } return; } // an aegis does not shoot at a world: it throws
+            Sounded?.Invoke(Gun(from), from.Craft.Position); _shots.Add((from.Craft.Position, hit, (float)_time, Looks.Of(from.Owner))); Burst(hit, .5f, .9f, 0, Colors.White);
         }
     }
 
@@ -415,7 +418,7 @@ public partial class SystemStage : Node3D
         const float Fall = 1.5f; var main = _bolts.Count > 0 && _view is { } v ? Main(v) : null; if (main is null) _bolts.Clear();
         for (int i = _bolts.Count - 1; i >= 0; i--)
         {
-            var x = _bolts[i]; float t = (float)(_time - x.Born) / Fall; var end = main!.Root.Position + x.Off; if (t >= 1) { Burst(end, 1.15f, 1.3f, 0, Colors.White); _bolts.RemoveAt(i); continue; } if (n >= 96) continue;
+            var x = _bolts[i]; float t = (float)(_time - x.Born) / Fall; var end = main!.Root.Position + x.Off; if (t >= 1) { Burst(end, 1.15f, 1.3f, 0, Colors.White); Sounded?.Invoke("space.land", end); _bolts.RemoveAt(i); continue; } if (n >= 96) continue;
             Vector3 Way(float k) => x.Start.Lerp(end, k * k) + (x.Off.Normalized() + Vector3.Up * .5f) * 1.5f * Mathf.Sin(k * Mathf.Pi); Vector3 a = Way(Mathf.Max(0, t - .07f)), b = Way(t), to = b - a; float l = to.Length(); if (l < .01f) continue; // only just thrown
             m.SetInstanceTransform(n, new Transform3D(new Basis(new Quaternion(Vector3.Up, to / l)) * Basis.FromScale(new Vector3(.016f, l, .016f)), (a + b) / 2)); m.SetInstanceColor(n, new Color(1, .30f, .06f)); m.SetInstanceCustomData(n++, new Color(.75f, 0, 0, 0)); if (_bursts.Count < 80 && GD.Randf() < .5f) Burst(a, .10f + .08f * GD.Randf(), .45f, 0, Colors.White); // it leaves sparks behind
         }

@@ -10,4 +10,5 @@
 - The interface reads snapshots and sends orders through `SimHost`. It never touches the simulation, and `Snapshot.Can` decides which buttons are on.
 - After changing the interface: run its self-check, which must keep using its own temporary saves. On the owner's PC use `tools/run-hidden.py`, so that no window appears.
 - After changing looks: take pictures with `--tour` and look at them. Models come from `tools/models/build.py`; change the program, never the `.glb`.
+- Sounds and music are made by `src/Space4X.Sound`; add no audio files. A new order or event needs a cue in `Cues.cs` and an entry in `Hearing.cs`. After changing sounds: runner mode `sounds` with several seeds, and the self-check part `sound`. Tests on the owner's PC must be silent: `--audio-driver Dummy`.
 - Commits: short imperative subject, conventional commits, no trailers.

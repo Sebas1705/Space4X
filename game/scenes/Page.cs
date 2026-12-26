@@ -28,6 +28,8 @@ public partial class Page : VBoxContainer
         foreach (var c in GetChildren().OfType<CanvasItem>()) { float a = Mathf.Clamp(_in * 2 - Mathf.Min(n++, 14) / Mathf.Max(1, all), 0, 1); c.Modulate = new Color(1, 1, 1, _in >= 1 ? 1 : 1 - Mathf.Pow(1 - a, 3)); }
     }
 
+    public void Slide(string name, float value, Action<float> set) => Next<Slide>().Set(name, value, set);
+
     private T Next<T>() where T : Control, new()
     {
         if (_at < GetChildCount() && GetChild(_at) is T t) { _at++; return t; }
@@ -160,7 +162,7 @@ public partial class ActButton : Button
         CustomMinimumSize = new Vector2(0, 32); AddThemeFontSizeOverride("font_size", 14); AddThemeConstantOverride("icon_max_width", 18); AddThemeConstantOverride("h_separation", 7); foreach (var (state, box) in Boxes) AddThemeStyleboxOverride(state, box);
         AddThemeColorOverride("icon_disabled_color", new Color(1, 1, 1, .35f));
         // The action is the one on the button when the mouse went down, even if the page changes before it goes up.
-        ButtonDown += () => { _held = _do; _press = 1; }; Pressed += () => { SetPressedNoSignal(!ButtonPressed); _held?.Invoke(); };
+        ButtonDown += () => { _held = _do; _press = 1; Audio.Now?.Press("ui.click"); }; Pressed += () => { SetPressedNoSignal(!ButtonPressed); _held?.Invoke(); };
     }
 
     public void Set(Act a)

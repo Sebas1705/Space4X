@@ -37,9 +37,12 @@ public partial class Main : Control
         _folder = check || tour ? System.IO.Directory.CreateTempSubdirectory("space4x-check").FullName : ProjectSettings.GlobalizePath("user://");
         Texts.Language = OS.GetLocaleLanguage() == "es" ? "es" : "en";
         _host = new SimHost(new Setup(1), autosave: AutosavePath);
-        Build(); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
+        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); ReadSettings(); Build(); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
         if (check) _ = Check(); else if (tour) _ = Tour();
     }
+
+    private async void Quit(int code = 0) { await _audio.End(); GetTree().Quit(code); }
+    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Quit(); }
 
     public override void _ExitTree() => _host.Dispose();
 
@@ -57,12 +60,12 @@ public partial class Main : Control
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 0); root.AddChild(body);
         body.AddChild(_map = new SpaceView(_host.Content) { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill });
         _warnings = new ButtonRow { Position = new Vector2(10, 10), MouseFilter = MouseFilterEnum.Ignore }; _map.AddChild(_warnings); _map.Resized += () => { _warnings.Size = new Vector2(_map.Size.X - 20, 0); };
-        _map.AddChild(_back = new ButtonRow { Visible = false, MouseFilter = MouseFilterEnum.Ignore }); _back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 10); _back.GrowVertical = GrowDirection.Begin; _back.GrowHorizontal = GrowDirection.End; _back.CustomMinimumSize = new Vector2(160, 32); _map.Entered += _ => { if (_shown is not null) WriteTexts(); };
+        _map.AddChild(_back = new ButtonRow { Visible = false, MouseFilter = MouseFilterEnum.Ignore }); _back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 10); _back.GrowVertical = GrowDirection.Begin; _back.GrowHorizontal = GrowDirection.End; _back.CustomMinimumSize = new Vector2(160, 32); _map.Entered += at => { if (_started) _audio.Press(at >= 0 ? "ui.dive" : "ui.rise"); if (_shown is not null) WriteTexts(); };
         // Messages lie over the map, so that nothing moves under the mouse when one appears.
         _status = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center, GrowVertical = GrowDirection.Begin, MouseFilter = MouseFilterEnum.Ignore };
         var under = new StyleBoxFlat { BgColor = new Color("141926", 0.92f) }; under.SetCornerRadiusAll(6); under.SetContentMarginAll(8); _status.AddThemeStyleboxOverride("normal", under); _status.AddThemeColorOverride("font_color", new Color("ffcf70"));
         _map.AddChild(_status); _status.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide, LayoutPresetMode.Minsize, 10);
-        _map.Picked += Choose; _map.FleetPicked += PickFleets; _map.Ordered += Send;
+        _map.Picked += Choose; _map.Sounded += _audio.Near; _map.FleetPicked += PickFleets; _map.Ordered += Send;
         var side = new VBoxContainer(); _side = new Glass(side, 12, radius: 0); _side.CustomMinimumSize = new Vector2(450, 0); body.AddChild(_side);
         side.AddChild(_tabs = new ButtonRow());
         _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; side.AddChild(_scroll);
@@ -74,13 +77,14 @@ public partial class Main : Control
         Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind();
 
         _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
-        _menu = new Menu(_host.Content); _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => _guest.Meet(C.Species[s].Id, 0); _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
+        _menu = new Menu(_host.Content, _audio); _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { _guest.Meet(C.Species[s].Id, 0); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
         _shade.Resized += PlaceMenu;
     }
 
     /// <summary>In the middle of the map, below the warnings.</summary>
     private void PlaceAlert() => _alert.Position = new Vector2(Mathf.Max(8, (_map.Size.X - _alert.Size.X) / 2), _map.GlobalPosition.Y + 56).Round();
 
+    private int _met = -1;
     private readonly Showcase _guest = new(); // the chosen species, as large as the window allows
     private void PlaceMenu() { _guest.Visible = !_started && _shade.Size.X >= 1250; float tall = _shade.Size.Y * .94f; _guest.Size = new Vector2(tall * .95f, tall); _guest.Position = new Vector2(Mathf.Min(_shade.Size.X - tall * .95f, _shade.Size.X * .05f + 620 + (_shade.Size.X * .95f - 620 - tall * .95f) * .35f), _shade.Size.Y * .05f).Round(); var s = new Vector2(Mathf.Min(620, _shade.Size.X - 20), Mathf.Min(_menu.Tall, _shade.Size.Y - 20)); _menu.Size = s; _menu.Position = _started || _shade.Size.X < 1250 ? ((_shade.Size - s) / 2).Round() : new Vector2(_shade.Size.X * .05f, (_shade.Size.Y - s.Y) / 2).Round(); }
 
@@ -114,8 +118,9 @@ public partial class Main : Control
             case "continue": Load(AutosavePath); break;
             case "load": Load(SavePath); break;
             case "save": _host.Save(SavePath); break;
-            case "language": Texts.Language = Texts.Language == "es" ? "en" : "es"; _menu.Message = ""; _menu.Refresh(); _treeKey = ""; if (_shown is not null) WriteTexts(); break;
-            case "quit": GetTree().Quit(); break;
+            case "language": Texts.Language = Texts.Language == "es" ? "en" : "es"; _menu.Message = ""; KeepSettings(); _menu.Refresh(); _treeKey = ""; if (_shown is not null) WriteTexts(); break;
+            case "sound": KeepSettings(); break;
+            case "quit": Quit(); break;
         }
     }
 
@@ -128,21 +133,21 @@ public partial class Main : Control
     {
         if (what == SimHost.Notice.LoadFailed) _loading = false;
         string text = Texts.Get(what switch { SimHost.Notice.Saved => "saved", SimHost.Notice.SaveFailed => "nosave", _ => "badsave" });
-        if (_shade.Visible) OpenMenu(text); else Say(text);
+        _audio.Press(what == SimHost.Notice.Saved ? "ui.saved" : "ui.no"); if (_shade.Visible) OpenMenu(text); else Say(text);
     }
 
     // ---- choices on the map ----------------------------------------------------------------------------------------------------
 
     private void Choose(int system)
     {
-        if (system != _map.Selected && _tab == Tab.System) _page.Arrive(); _map.Selected = system; _host.Focus(system); if (system >= 0 && _map.Inside >= 0) _map.Enter(system); if (system < 0) _map.Chosen.Clear(); else if (_tab != Tab.Fleets || _adjust < 0) SetTab(Tab.System);
+        if (system != _map.Selected && _tab == Tab.System) _page.Arrive(); _audio.Press("ui.star"); _map.Selected = system; _host.Focus(system); if (system >= 0 && _map.Inside >= 0) _map.Enter(system); if (system < 0) _map.Chosen.Clear(); else if (_tab != Tab.Fleets || _adjust < 0) SetTab(Tab.System);
         if (_shown is not null) WriteTexts();
     }
 
     private void PickFleets(int[] fleets, bool add)
     {
         if (Has(Duties.Fleets) && !_shown!.Fleets.Any(f => fleets.Contains(f.Id) && f.Banner > 0)) { Say(Texts.Get("locked")); return; }
-        if (!add) _map.Chosen.Clear(); _map.Chosen.UnionWith(fleets); SetTab(Tab.Fleets); WriteTexts();
+        if (!add) _map.Chosen.Clear(); _map.Chosen.UnionWith(fleets); SetTab(Tab.Fleets); _audio.Press("ui.fleet"); WriteTexts();
     }
 
     private void Send(int system)
@@ -153,11 +158,12 @@ public partial class Main : Control
         foreach (int f in _map.Chosen) Order(CommandKind.Move, f, system);
     }
 
-    private void SetTab(Tab t) { if (_tab == t) return; _tab = t; _askWar = _tech = -1; _scroll.ScrollVertical = 0; _page.Arrive(); }
+    private void SetTab(Tab t) { if (_tab == t) return; _audio.Press("ui.tab"); _tab = t; _askWar = _tech = -1; _scroll.ScrollVertical = 0; _page.Arrive(); }
 
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
+        if (k.Keycode == Key.M) { _audio.Mute = !_audio.Mute; KeepSettings(); if (_shade.Visible) _menu.Refresh(); else Say(Texts.Get(_audio.Mute ? "sound.off" : "sound.on")); GetViewport().SetInputAsHandled(); return; }
         if (_shade.Visible) { if (k.Keycode == Key.Escape && _started) MenuChoice("back"); return; }
         if (k.Keycode == Key.Space) _host.Speed = _host.Speed == 0 ? 2 : 0;
         else if (k.Keycode is >= Key.Key1 and <= Key.Key4) _host.Speed = (int)(k.Keycode - Key.Key0);
@@ -177,9 +183,9 @@ public partial class Main : Control
         _sinceText += delta; if (_statusTime > 0 && (_statusTime -= delta) <= 0) Say("");
         if (_host.Error != _error) { _error = _host.Error; if (_error is not null && _host.Notices.IsEmpty) Say(Texts.Get("error", _error)); }
         while (_host.Notices.TryDequeue(out var notice)) Hear(notice);
-        while (_host.Refused.TryDequeue(out var no)) Say(Why(no.Command, no.Refusal));
+        while (_host.Refused.TryDequeue(out var no)) { _audio.Press("ui.no"); Say(Why(no.Command, no.Refusal)); } while (_host.Heard.TryDequeue(out var cue)) _audio.Hear(cue);
         bool told = !_host.Alerts.IsEmpty; var now = _host.Current; bool other = _shown is null || now.Game != _shown.Game, news = !ReferenceEquals(now, _shown);
-        _map.View = _shown = now;
+        _map.View = _shown = now; if (other && _started || _loading && other) _audio.Galaxy(now.Seed, now.Me?.Species ?? 0); _audio.Follow(now, _started, _map.Inside, _host.Speed);
         if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; Dress(); _tab = Tab.System; Say(Texts.Get("loaded")); }
         if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askWar = _askLeave = -1; _treeKey = ""; }
         if (_map.Chosen.Count > 0) _map.Chosen.IntersectWith(now.Fleets.Where(f => f.Owner == now.Human).Select(f => f.Id));
@@ -202,6 +208,7 @@ public partial class Main : Control
         _alertText.Text = e.Kind == EventKind.Joined ? e.Empire == v.Human ? Texts.Get("al.Joined.me", Texts.Empire(v, e.A), Texts.Empire(v, e.B)) : Texts.Get("al.Joined.them", Texts.Empire(v, e.Empire), Texts.Empire(v, e.B))
             : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), C.Rules.TruceDays / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get(e.B == 1 ? "al.win.1" : "al.win") : Texts.Get(e.B == 1 ? "al.lose.1" : "al.lose", Texts.Empire(v, e.Empire)) : e.Kind is EventKind.WorkStage or EventKind.WorkLost ? Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), Texts.SystemName(v.Seed, e.A), e.B, C.Rules.WorkStages) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind is EventKind.SystemTaken or EventKind.Seceded or EventKind.PromiseBroken ? Texts.SystemName(v.Seed, e.A) : "");
         int who = e.Kind == EventKind.Joined && e.Empire == v.Human ? e.A : e.Empire; bool kind = e.Kind == EventKind.PactOffered || (e.Kind == EventKind.Victory && e.Empire == v.Human);
+        if (e.Kind is EventKind.WarDeclared or EventKind.PactOffered or EventKind.Joined) _audio.Say("voice." + C.Species[v.Empires[who].Species].Id, 1.1);
         _alertWho.Set(Emblem(v, who), Texts.Empire(v, who), "", Looks.Of(who).Lightened(.15f), 54, 18, null, null); _alert.Accent = new Color(kind ? "ffd27a" : "ff8a6a"); _alert.Body = new Color(kind ? "14203a" : "2a1219");
         var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true);
         if (e.Kind == EventKind.PactOffered)
@@ -223,7 +230,7 @@ public partial class Main : Control
     private int _speedShown = -1;
     private void WriteSpeeds(bool force = false)
     {
-        if (!force && _speedShown == _host.Speed) return; _speedShown = _host.Speed;
+        if (!force && _speedShown == _host.Speed) return; if (_speedShown >= 0 && _speedShown != _host.Speed && _started && !_shade.Visible) _audio.Press(_host.Speed == 0 ? "ui.pause" : _speedShown == 0 ? "ui.go" : "ui.faster"); _speedShown = _host.Speed;
         _speeds.Set([.. Enumerable.Range(0, SimHost.Speeds.Length).Select(i => new Act(Texts.Get(i == 0 ? "pause" : "speed." + i), () => { _host.Speed = i; WriteSpeeds(); }, On: _host.Speed == i, Icon: i == 0 ? "pause" : "speed" + i, Short: true))]);
     }
 

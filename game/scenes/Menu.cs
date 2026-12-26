@@ -22,9 +22,10 @@ public partial class Menu : Glass
     public int Species => _species;
     private int _species, _systems = 100, _rivals = 3;
 
-    public Menu(Content content) : base(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }, 24, dark: .70f)
+    private readonly Audio _audio;
+    public Menu(Content content, Audio audio) : base(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }, 24, dark: .70f)
     {
-        _content = content; _seed.Text = (GD.Randi() % 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _content = content; _audio = audio; _seed.Text = (GD.Randi() % 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var scroll = GetChild<ScrollContainer>(0);
         var all = _all = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; all.MinimumSizeChanged += () => Resettled?.Invoke(); scroll.AddChild(all); all.AddChild(_page);
         var line = new HBoxContainer(); all.AddChild(line); line.AddChild(_seedLabel); line.AddChild(_seed); all.AddChild(_bottom);
@@ -44,7 +45,8 @@ public partial class Menu : Glass
         if (Playing) go.Add(new(Texts.Get("back"), () => Chosen?.Invoke("back"))); else if (HasAutosave) go.Add(new(Texts.Get("continue"), () => Chosen?.Invoke("continue")));
         if (Playing) go.Add(new(Texts.Get("save"), () => Chosen?.Invoke("save")));
         go.Add(new(Texts.Get("load"), () => Chosen?.Invoke("load"), HasSave)); go.Add(new(Texts.Get("language"), () => Chosen?.Invoke("language"))); go.Add(new(Texts.Get("quit"), () => Chosen?.Invoke("quit")));
-        p.Buttons([.. go]); if (Message.Length > 0) p.Text(Message, new Color("ffcf70")); p.Line();
+        p.Buttons([.. go]); if (Message.Length > 0) p.Text(Message, new Color("ffcf70"));
+        p.Slide(Texts.Get("music"), _audio.Mute ? 0 : _audio.Music, v => { Hear(); _audio.Music = v; Chosen?.Invoke("sound"); }); p.Slide(Texts.Get("effects"), _audio.Mute ? 0 : _audio.Effects, v => { Hear(); _audio.Effects = v; _audio.Press("ui.star"); Chosen?.Invoke("sound"); }); p.Line();
         p.Title(Texts.Get("choose"));
         p.Beings([.. _content.Species.Select(x => (x.Id, Texts.Get("being." + x.Id)))], _species, i => { _species = i; Refresh(); });
         var s = _content.Species[_species]; static string Sign(int v) => (v - 100).ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture) + " %";
@@ -55,6 +57,9 @@ public partial class Menu : Glass
         p.End(); Met?.Invoke(_species); _seedLabel.Text = Texts.Get("seed.label");
         var b = _bottom; b.Begin(); b.Buttons(new Act(Texts.Get("start"), () => Go(true), On: true), new Act(Texts.Get("watch"), () => Go(false))); b.Note(Texts.Get("autosaved")); b.End();
     }
+
+    /// <summary>Whoever moves a volume wants to hear it.</summary>
+    private void Hear() { if (!_audio.Mute) return; _audio.Mute = false; Callable.From(Refresh).CallDeferred(); }
 
     public void Pick(int species) { _species = species; Refresh(); }
 

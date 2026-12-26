@@ -143,6 +143,7 @@ public static class Texts
         ["al.win"] = ("You dominate the galaxy. You have won!", "Dominas la galaxia. ¡Has ganado!"), ["al.lose"] = ("{0} dominates the galaxy. You have lost, but you can play on.", "{0} domina la galaxia. Has perdido, pero puedes seguir jugando."), ["ok"] = ("Understood", "Entendido"),
         ["nosave"] = ("The game could not be saved. Check the free space on the disk.", "No se ha podido guardar la partida. Comprueba el espacio libre del disco."),
         ["badsave"] = ("That game cannot be opened: the file is missing, damaged or from another version", "No se puede abrir esa partida: el archivo falta, está dañado o es de otra versión"), ["peace.sent"] = ("Offer sent. They accept when the war no longer suits them.", "Oferta enviada. Aceptarán cuando la guerra ya no les convenga."),
+        ["music"] = ("Music", "Música"), ["effects"] = ("Effects", "Efectos"), ["sound.off"] = ("Sound off (M)", "Sonido apagado (M)"), ["sound.on"] = ("Sound on (M)", "Sonido encendido (M)"),
         ["saved"] = ("Game saved", "Partida guardada"), ["loaded"] = ("Game loaded", "Partida cargada"), ["error"] = ("It did not work: {0}", "No ha funcionado: {0}"),
     };
 

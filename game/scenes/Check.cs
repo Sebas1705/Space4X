@@ -8,7 +8,7 @@ using Space4X.Sim;
 
 namespace Space4X.Game;
 
-/// <summary>Self-check with real mouse and key events: godot --path game -- --check [--out folder] [--only play,sizes,saves,defeat,speed]. It keeps its saves in a temporary folder.</summary>
+/// <summary>Self-check with real mouse and key events: godot --path game -- --check [--out folder] [--only sound,play,sizes,saves,defeat,speed]. It keeps its saves in a temporary folder.</summary>
 public partial class Main
 {
     private int _bad; private string? _out;
@@ -63,11 +63,11 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "roles,banners,species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
+            string only = Arg("--only", "sound,roles,banners,species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
             foreach (var (name, part) in parts) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
-        GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
+        GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(_bad == 0 ? 0 : 1);
     }
 
     private Snapshot Now => _host.Current;

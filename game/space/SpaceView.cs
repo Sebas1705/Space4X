@@ -55,7 +55,7 @@ public partial class SpaceView : Control
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = _sky, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Incremental }, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.30f, .42f, .66f), AmbientLightEnergy = .55f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky, TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.2f, GlowEnabled = true, GlowIntensity = .5f, GlowBloom = .02f, GlowHdrThreshold = 1.05f,
         };
-        _world.AddChild(new WorldEnvironment { Environment = env }); _world.AddChild(_camera = new Camera3D { Current = true, Far = 1500 }); _world.AddChild(_stars = new GalaxyStage(_content)); _world.AddChild(_near = new SystemStage(_content, _baker) { Visible = false });
+        _world.AddChild(new WorldEnvironment { Environment = env }); _world.AddChild(_camera = new Camera3D { Current = true, Far = 1500 }); _world.AddChild(_stars = new GalaxyStage(_content)); _world.AddChild(_near = new SystemStage(_content, _baker) { Visible = false }); _near.Sounded += Pass;
         var under = new CanvasLayer { Layer = -1 }; AddChild(under); under.AddChild(_veil = new ColorRect { Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore, Visible = false });
         MouseExited += () => _hover = -1;
     }
@@ -64,6 +64,10 @@ public partial class SpaceView : Control
 
     private float Tan => Mathf.Tan(Mathf.DegToRad(Fov / 2));
     private float FitGalaxy => GalaxyStage.Radius * 1.18f / (Tan * Mathf.Min(1f, Mathf.Min(Size.X, Size.Y * 1.2f) / Mathf.Max(1, GetViewportRect().Size.Y)));
+
+    /// <summary>A sound near the camera: its name, from the left (-1) to the right (1), and how loud. Far away or behind it is faint.</summary>
+    public event Action<string, float, float>? Sounded;
+    private void Pass(string cue, Vector3 at) { if (Inside < 0 || Speed == 0) return; /* who stops the clock wants to think */ var p = Screen(at); bool seen = new Rect2(Vector2.Zero, Size).HasPoint(p); Sounded?.Invoke(cue, p.X < -9000 ? 0 : Mathf.Clamp(p.X / Mathf.Max(1, Size.X) * 2 - 1, -1, 1), Mathf.Clamp(34 / Mathf.Max(1, _camera.Position.DistanceTo(at)), .10f, 1) * (seen ? 1 : .45f)); }
 
     public void ResetView() { _want = new Rig { Pitch = 1.02f, Distance = FitGalaxy, Target = new Vector3(0, 0, 9) }; Snap(); }
     private void Snap() => _now = _want.Copy();

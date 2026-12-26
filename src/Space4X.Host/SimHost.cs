@@ -95,6 +95,9 @@ public sealed class SimHost : IDisposable
     /// <summary>Important moments for the player. Whoever sees one here and reads <see cref="Current"/> afterwards finds in it what the alert tells. The game pauses itself at each of them when <see cref="AutoPause"/> is on.</summary>
     public ConcurrentQueue<WorldEvent> Alerts { get; } = new();
     public volatile bool AutoPause = true;
+    /// <summary>What the player hears, by the names of <see cref="Hearing"/>. It never holds more than a few: at full speed a year goes by in a moment.</summary>
+    public ConcurrentQueue<string> Heard { get; } = new();
+    private void Sound(string? cue) { if (cue is not null && Heard.Count < (Hearing.Weight(cue) > 6 ? 48 : 32)) Heard.Enqueue(cue); }
 
     private readonly ConcurrentQueue<Action> _requests = new();
     private readonly List<WorldEvent> _news = [], _due = []; private bool _pause; // alerts that wait for the snapshot that shows what they tell
@@ -124,9 +127,9 @@ public sealed class SimHost : IDisposable
     /// <summary>Goes on at the speed from before the last automatic pause, unless the player has chosen another since.</summary>
     public void Resume() { if (_speed == 0 && _held > 0) Speed = _held; }
     public void NewGame(Setup setup, int human = -1, Duties duties = Duties.None) => _requests.Enqueue(() => Start(new World(Content, setup), human, duties, Policy.Direct, 0));
-    public void Submit(Command c) => _requests.Enqueue(() => { if (_world.Submit(c) is var r && r != Refusal.None) Refused.Enqueue((c, r)); else Flush(); }); // the player sees at once what an order did, even while paused
+    public void Submit(Command c) => _requests.Enqueue(() => { if (_world.Submit(c) is var r && r != Refusal.None) { Refused.Enqueue((c, r)); return; } if (!_world.Events.Any(e => Hears(e) is not null)) Sound(Hearing.Of(c.Kind)); Flush(); }); // the player sees at once what an order did, even while paused
     /// <summary>Hands over some areas or takes them back; the others stay as they are.</summary>
-    public void Delegate(Duties areas, bool on) => _requests.Enqueue(() => { _duties = on ? _duties | areas : _duties & ~areas; MakeBots(); });
+    public void Delegate(Duties areas, bool on) => _requests.Enqueue(() => { _duties = on ? _duties | areas : _duties & ~areas; MakeBots(); Sound(Hearing.Of(CommandKind.SetGovernor)); });
     /// <summary>The system whose options the player wants to see.</summary>
     public void Focus(int system) => _requests.Enqueue(() => _focus = system);
     public void Save(string path) => _requests.Enqueue(() => { try { Write(path); Notices.Enqueue(Notice.Saved); } catch (Exception e) { _error = e.Message; Notices.Enqueue(Notice.SaveFailed); } });
@@ -142,10 +145,11 @@ public sealed class SimHost : IDisposable
     /// <summary>Orders ships in the yards with the most people and room in their queue.</summary>
     public void OrderShips(int ship, int count) => _requests.Enqueue(() =>
     {
-        var last = Refusal.Busy;
+        var last = Refusal.Busy; int asked = count;
         var yards = Enumerable.Range(0, _world.Colonies.Count).Where(i => _world.Colonies[i].Owner == _human).OrderBy(i => _world.Colonies[i].Queue.Count).ThenByDescending(i => _world.Colonies[i].Population).ToArray();
         for (int round = 0; round < World.MaxQueue && count > 0; round++) foreach (int y in yards)
             if (count > 0) { var r = _world.Submit(new(CommandKind.BuildShip, _human, y, ship)); if (r == Refusal.None) count--; else if (last != Refusal.NoFunds) last = r; }
+        if (count < asked) Sound(Hearing.Of(CommandKind.BuildShip));
         if (count > 0) Refused.Enqueue((new(CommandKind.BuildShip, _human, -1, ship), last));
     });
 
@@ -153,7 +157,7 @@ public sealed class SimHost : IDisposable
     {
         if (human >= world.Empires.Count) throw new InvalidDataException("Damaged save: unknown player.");
         _world = world; _human = human; _duties = duties; _newPolicy = policy; _newBudget = budget; MakeBots();
-        _game++; _news.Clear(); _due.Clear(); _offerDay.Clear(); _pause = false; Alerts.Clear(); Refused.Clear(); _focus = human < 0 ? -1 : world.SystemOf(world.Empires[human].Capital); _lossDay = -Year;
+        _game++; _news.Clear(); _due.Clear(); _offerDay.Clear(); _pause = false; Alerts.Clear(); Refused.Clear(); Heard.Clear(); _focus = human < 0 ? -1 : world.SystemOf(world.Empires[human].Capital); _lossDay = -Year;
         _lanes = world.Systems.SelectMany((s, i) => s.Lanes.Where(v => v > i).Select(v => (i, v))).ToArray();
     }
 
@@ -230,10 +234,12 @@ public sealed class SimHost : IDisposable
         foreach (var f in _world.Empires[_human].Finds) if (f.Open && f.Until - _world.Day == LastCallDays) { _due.Add(new(_world.Day, EventKind.Found, _human, f.System, f.Def)); _pause |= AutoPause; }
     }
 
+    private string? Hears(WorldEvent e) => Hearing.Of(e, _human, e.Kind == EventKind.Battle && _human >= 0 && (_world.Systems[e.A].Owner == _human || _world.Fleets.Any(f => f.Owner == _human && f.System == e.A && !f.Moving)));
+
     private const int OfferPause = 5 * Year; private readonly Dictionary<int, int> _offerDay = []; // the same empire does not interrupt again and again
     private void Report(WorldEvent e)
     {
-        bool mine = e.Empire == _human;
+        bool mine = e.Empire == _human; Sound(Hears(e));
         if (e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.TechDone or EventKind.Signal or EventKind.Found or EventKind.Decided or EventKind.PactOffered or EventKind.RegionAsked or EventKind.RegionWarned or EventKind.RegionAnswered or EventKind.PromiseKept or EventKind.PromiseBroken) || (e.Kind == EventKind.PactOffered && e.A == _human) || (mine && e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.PactOffered))) _news.Add(e);
         if (_human < 0) return;
         if (e.Kind is EventKind.Colonized or EventKind.SystemTaken && mine && _newPolicy != Policy.Direct && (_duties & Duties.Colonies) == 0)

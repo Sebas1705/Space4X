@@ -6,5 +6,5 @@
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="..\src\Space4X.Host\Space4X.Host.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="..\src\Space4X.Host\Space4X.Host.csproj" /><ProjectReference Include="..\src\Space4X.Sound\Space4X.Sound.csproj" /></ItemGroup>
 </Project>

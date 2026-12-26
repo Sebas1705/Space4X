@@ -36,7 +36,7 @@ public partial class Main
                     var def = C.Finds[FindAt(at)!.Def]; if (seen.Add(def.Look)) { if (asked++ < 3) { await Settle(1.2); await Picture("find-card" + asked); } var later = _host.Alerts.ToArray(); _host.Alerts.Clear(); _find.Visible = false; VisitFind(at); await Frames(30); await Settle(2.5); await Picture("find-" + def.Look); _map.Leave(); foreach (var x in later) _host.Alerts.Enqueue(x); _find.Visible = true; }
                     Order(CommandKind.Decide, at, def.Choices.Length - 1); await Until(() => FindAt(at) is null, "an answer"); await Frames(3);
                 }
-                CloseFind(false); _host.AutoPause = false; _host.Delegate(Duties.Finds, true); if (only == "finds") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+                CloseFind(false); _host.AutoPause = false; _host.Delegate(Duties.Finds, true); if (only == "finds") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(); return; }
             }
             if (Want("research"))
             {
@@ -49,13 +49,13 @@ public partial class Main
                 await Until(() => { _alert.Visible = false; return Of(Now.Me!) >= 4; }, "four schools", 90); _host.Speed = 1; int own = Enumerable.Range(0, C.Techs.Length).First(t => C.Techs[t].IsSchool && Now.Me!.TechLevels[t] > 0);
                 _tech = C.SchoolOf[own]; WriteTexts(); await Visit(Now.Me!.Capital); await Settle(2); await Picture("research-taken"); _map.Follow(_map.Near.Main(Now)!.Planet); await Settle(2.5); await Picture("research-home"); GD.Print("schools here: " + string.Join(" ", _map.Near.Schools.Select(x => $"{x.Id} {x.At}")));
                 foreach (int at in Enumerable.Range(0, Now.Systems.Length).Where(i => Now.Systems[i].Owner >= 0 && Now.Systems[i].Colonies == 0).ToArray()) { if (at != Now.Me!.Capital && Enumerable.Range(0, C.Techs.Length).Any(t => C.Techs[t].Effect == Effect.Harvest && C.Techs[t].IsSchool && Now.Empires[Now.Systems[at].Owner].TechLevels[t] > 0)) { await Visit(at); if (!_map.Near.Schools.Any()) continue; await Settle(1); await Picture("research-empty"); break; } }
-                if (only == "research") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+                if (only == "research") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(); return; }
             }
             if (Want("schools"))
             {
                 // Every machine, two at a time, as the page of the forks shows them.
                 _host.Speed = 0; SetTab(Tab.Research); foreach (int t in Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf.Contains(t))) { _tech = t; WriteTexts(); await Frames(3); _scroll.ScrollVertical = 9999; await Settle(.8); await Picture("school-" + C.Techs[t].Id); }
-                if (only == "schools") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+                if (only == "schools") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(); return; }
             }
             if (Want("species"))
             {
@@ -63,7 +63,7 @@ public partial class Main
                 _map.Leave(); _host.Speed = 4; await Until(() => { _alert.Visible = false; return Now.Day > 45 * 360; }, "forty five years", 40); _host.Speed = 1; int main = Now.Me!.Capital; string k = "-" + kin; SetTab(Tab.Empires); WriteTexts(); _map.Centre(main); _map.Closer(5); await Settle(2.5); await Picture("species-map" + k);
                 await Visit(main); _map.Follow(_map.Near.Main(Now)!.Planet); await Settle(2.5); await Picture("species-port" + k);
                 if (Now.Fleets.Where(f => f.Owner == 0 && f.From == f.To && Now.Systems[f.From].Owner == 0).OrderByDescending(f => f.Size).FirstOrDefault() is { } own) { _tab = Tab.Fleets; Choose(own.From); await Visit(own.From); _map.Approach(); await Settle(3); await Picture("species-fleet" + k); }
-                if (only == "species") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+                if (only == "species") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(); return; }
             }
             if (Want("banners"))
             {
@@ -77,7 +77,7 @@ public partial class Main
                 foreach (int o in near) Order(CommandKind.DeclareWar, o); _host.Speed = 2; bool Going() => Now.Me!.Banners.Any(b => Now.Fleets.Any(f => f.Id == b.Fleet && f.Path.Length > 1 && Now.Me.Enemies.Contains(Now.Systems[f.Path[^1]].Owner)));
                 await Until(() => { _alert.Visible = false; return Going(); }, "a march", 40); _host.Speed = 1; var march = Now.Fleets.First(f => f.Owner == 0 && f.Banner > 0 && f.Path.Length > 1 && Now.Me!.Enemies.Contains(Now.Systems[f.Path[^1]].Owner)); _map.Centre(march.From); _map.Closer(4); await Settle(1.5); await Picture("banners-march");
                 _host.Speed = 3; await Until(() => { _alert.Visible = false; return Now.Me!.Banners.Any(b => Now.Fleets.Any(f => f.Id == b.Fleet && f.Path.Length == 0 && Now.Systems[f.From].SiegeBy == 0)); }, "a siege", 60); _host.Speed = 1; int siege = Now.Fleets.First(f => Now.Me!.Banners.Any(b => b.Fleet == f.Id) && f.Path.Length == 0 && Now.Systems[f.From].SiegeBy == 0).From; await Visit(siege); _map.Approach(); await Settle(2.5); await Picture("banners-siege");
-                if (only == "banners") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+                if (only == "banners") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(); return; }
             }
             if (Want("roles"))
             {
@@ -85,7 +85,7 @@ public partial class Main
                 int ours = Now.Me!.Capital; SetTab(Tab.Fleets);
                 await Stage(w => { Enemies(w, 1); Put(w, 0, ours, 12, 7, 5); Put(w, 1, ours, 14, 8, 3); }); Say(""); await Visit(ours); _map.Approach(); _host.Speed = 1; await Settle(2.2); await Picture("roles-battle"); await Settle(1.2); await Picture("roles-battle2"); _host.Speed = 0;
                 await Stage(w => { w.Fleets.Clear(); Enemies(w, 1); Put(w, 1, ours, 8, 4, 6); w.Systems[ours].SiegeBy = 1; }); Say(""); await Visit(ours); _map.Approach(); _host.Speed = 1; await Settle(3.4); await Picture("roles-siege"); _host.Speed = 0;
-                if (only == "roles") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+                if (only == "roles") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(); return; }
             }
             if (Want("regions"))
             {
@@ -106,14 +106,14 @@ public partial class Main
                 }
                 GD.Print($"regions: alive {Now.Me?.Alive}, year {Now.Day / 360}, asked {string.Join(" ", seen)}, warned {warned}, free {Now.Empires.Count(e => e.Parent == 0)}");
                 if (Now.Empires.FirstOrDefault(e => e.Parent == 0) is { } free) { ulong wait = Time.GetTicksMsec() + 3000; while (!_alert.Visible && Time.GetTicksMsec() < wait) await Frames(1); _host.Speed = 0; await Frames(10); await Picture("region-left"); _alert.Visible = false; SetTab(Tab.Empires); WriteTexts(); _map.Centre(free.Seat); _map.Closer(3); await Settle(3); await Picture("region-free"); }
-                CloseFind(false); _host.AutoPause = false; _host.Delegate(Duties.All, true); if (only == "regions") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+                CloseFind(false); _host.AutoPause = false; _host.Delegate(Duties.All, true); if (only == "regions") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(); return; }
             }
             if (Want("work"))
             {
                 async Task At(string name, Func<EmpireView, bool> when) { _map.Leave(); _host.Speed = 4; await Until(() => { _alert.Visible = false; if (!Now.Empires.Any(when)) return false; _host.Speed = 1; return true; }, name, 55); await Frames(4); if (Now.Empires.FirstOrDefault(when) is not { } e) return; GD.Print($"{name}: year {Now.Day / 360}, empire {e.Id}, stage {e.Work.Stage} {e.Work.Percent} %, {Engine.GetFramesPerSecond()} fps"); _tab = Tab.System; Choose(e.Work.At); await Visit(e.Work.At); await Settle(1.5); GD.Print($"inside {Engine.GetFramesPerSecond()} fps"); await Picture(name); }
                 await At("work-half", e => e.Work.Stage == 2 && e.Work.Percent > 30); _map.Closer(2.4f); await Settle(2); await Picture("work-near"); _map.Leave(); _map.ResetView(); await Settle(2.5); await Picture("work-galaxy"); _map.Centre(Now.Empires.First(e => e.Work.At >= 0).Work.At); _map.Closer(5); await Settle(2); await Picture("work-closer");
                 foreach (var tab in new[] { Tab.Research, Tab.Empires }) { SetTab(tab); WriteTexts(); await Settle(1); await Picture("work-" + tab); }
-                await At("work-open", e => e.Work.Stage >= C.Rules.WorkStages); await Settle(4); await Picture("work-open"); if (only == "work") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+                await At("work-open", e => e.Work.Stage >= C.Rules.WorkStages); await Settle(4); await Picture("work-open"); if (only == "work") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit(); return; }
             }
             _map.Leave(); _host.Speed = 4; await Until(() => Now.Day > 70 * 360, "seventy years", 60); _host.Speed = 1; _tab = Tab.Empires; int home = Now.Me!.Capital;
             if (Want("galaxy")) { _map.ResetView(); await Settle(3); await Picture("galaxy"); }
@@ -136,6 +136,6 @@ public partial class Main
             foreach (var tab in Enum.GetValues<Tab>()) if (Want("tabs")) { SetTab(tab); WriteTexts(); await Settle(.6); await Picture("tab-" + tab); }
         }
         catch (Exception e) { Expect(false, e.ToString()); }
-        _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit();
+        _host.Dispose(); System.IO.Directory.Delete(_folder, true); Quit();
     }
 }

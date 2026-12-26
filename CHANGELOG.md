@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0 - 2026-12-26
+
+- The game can be heard: every order and every event has a sound of its own, and so do buttons, pages, the clock and refusals.
+- Each galaxy has music of its own, which it writes while you play. Drums come in when you are at war, and light when somebody builds a Threshold.
+- Each of the four species has a voice, and plays your music in its own way.
+- Battles and sieges are heard from the side where they happen, and louder when you are near.
+- Set the volume of music and effects in the menu. `M` silences everything.
+- The game remembers your volumes and your language.
+- Saves of 0.11.0 still open.
+
 ## 0.11.0 - 2026-12-26
 
 - Each ship has a job now: needles get there first, arcs hit hardest, and aegis shelter the fleet and break sieges.
