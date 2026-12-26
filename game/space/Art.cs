@@ -39,6 +39,11 @@ public static class Looks
         return r < .45f ? WorldKind.Barren : r < .7f ? WorldKind.Toxic : WorldKind.Ice;
     }
 
+    /// <summary>What the painter of worlds needs: a place in the noise and the height of the sea.</summary>
+    public static (Vector3 Seed, float Sea) Terrain(ulong seed, int planet, WorldKind kind) => (new Vector3(Roll(seed, planet, 1), Roll(seed, planet, 2), Roll(seed, planet, 3)) * 40, kind == WorldKind.Ocean ? .50f + .05f * Roll(seed, planet, 4) : .46f + .04f * Roll(seed, planet, 4));
+    /// <summary>How much of the night is lit, from the people of a colony.</summary>
+    public static float Lights(long population) => Mathf.Clamp(.12f + .75f * population / 26_000f, 0, .9f);
+
     public static bool IsGas(WorldKind k) => k >= WorldKind.Gas;
     public static readonly Color[] Plain = [new("2c4f63"), new("36502f"), new("9a6d47"), new("a4b2ba"), new("6d665f"), new("33251f"), new("8f7a3b"), new("a98a62"), new("5f8ba3")];
     public static readonly Color[] Air = [new(.10f, .25f, .62f), new(.10f, .32f, .50f), new(.42f, .24f, .13f), new(.20f, .32f, .50f), new(0, 0, 0), new(.45f, .12f, .04f), new(.42f, .38f, .10f), new(.40f, .30f, .17f), new(.12f, .32f, .50f)];
@@ -165,13 +170,16 @@ public partial class Craft : Node3D
 /// <summary>Paints flat maps of worlds and skies with a shader, one at a time, so that opening a system never stalls.</summary>
 public partial class Baker : Node
 {
-    private readonly Queue<(Material Paint, Vector2I Size, Action<Texture2D> Done)> _queue = new();
+    private readonly Queue<(Material Paint, Vector2I Size, Action<Texture2D> Done)> _queue = new(); private readonly List<Action<Texture2D>> _keep = [];
     private SubViewport? _view; private int _wait; private (Material Paint, Vector2I Size, Action<Texture2D> Done) _now;
     private readonly System.Collections.Concurrent.ConcurrentQueue<(Image Image, Action<Texture2D> Done)> _ready = new();
     private int _busy;
     public bool Idle => _queue.Count == 0 && _view is null && _busy == 0;
 
-    public void Paint(Material paint, Vector2I size, Action<Texture2D> done) => _queue.Enqueue((paint, size, done));
+    /// <summary><paramref name="keep"/>: it is wanted even if the player moves on.</summary>
+    public void Paint(Material paint, Vector2I size, Action<Texture2D> done, bool keep = false) { if (keep) _keep.Add(done); _queue.Enqueue((paint, size, done)); }
+    /// <summary>The player has gone elsewhere: what nobody will see is not painted.</summary>
+    public void Forget() { var left = _queue.Where(q => _keep.Contains(q.Done)).ToArray(); _queue.Clear(); foreach (var q in left) _queue.Enqueue(q); }
 
     public override void _Process(double delta)
     {
@@ -181,7 +189,7 @@ public partial class Baker : Node
             if (++_wait < 3) return; var image = _view.GetTexture().GetImage(); _view.QueueFree(); _view = null; var done = _now.Done; _busy++;
             System.Threading.Tasks.Task.Run(() => { image.GenerateMipmaps(); _ready.Enqueue((image, done)); }); return;
         }
-        if (!_queue.TryDequeue(out _now)) return;
+        if (!_queue.TryDequeue(out _now)) return; _keep.Remove(_now.Done);
         _view = new SubViewport { Size = _now.Size, Disable3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once }; _view.AddChild(new ColorRect { Size = _now.Size, Material = _now.Paint }); AddChild(_view); _wait = 0;
     }
 }

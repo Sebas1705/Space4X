@@ -20,7 +20,7 @@ public partial class SystemStage : Node3D
 
     private const float First = 17, Step = 9.5f; public float Edge { get; private set; } = 60;
     private readonly Content _content; private readonly Baker _baker; private Snapshot? _view; private int _system = -1, _game = -1; private bool _known; private double _clock, _time;
-    private readonly List<Globe> _globes = []; private readonly Dictionary<(int, int, int), Boat> _boats = []; private readonly List<Trader> _traders = []; private readonly Dictionary<int, Texture2D[]> _painted = [];
+    private readonly List<Globe> _globes = []; private readonly Dictionary<(int, int, int), Boat> _boats = []; private readonly List<Trader> _traders = []; private readonly Dictionary<int, Texture2D[]> _painted = []; private readonly List<int> _order = []; private int _opened;
     private readonly List<(int System, Vector3 Way, MeshInstance3D Ring)> _gates = []; private Node3D _all = null!; private Craft? _scout, _settler, _post; private MeshInstance3D? _beam; private float _rate = 1;
     private OmniLight3D _light = null!; private MultiMeshInstance3D _beams = null!, _flashes = null!; private readonly List<(Vector3 A, Vector3 B, float Born, Color C)> _shots = []; private readonly List<(Vector3 At, float Born, float Size, float Life, float Kind, Color C)> _bursts = [];
     private static ArrayMesh? _rock; private static readonly SphereMesh Unit = Art.Ball(1, 128), Small = Art.Ball(1, 32);
@@ -44,8 +44,8 @@ public partial class SystemStage : Node3D
 
     public void Open(Snapshot v, int system)
     {
-        _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _traders.Clear(); _gates.Clear(); _shots.Clear(); _bursts.Clear(); _scout = _settler = _post = null; _beam = null;
-        if (_game != v.Game) { _painted.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
+        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _traders.Clear(); _gates.Clear(); _shots.Clear(); _bursts.Clear(); _scout = _settler = _post = null; _beam = null;
+        if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
         _all.Put(Unit, Art.Shade("star", ("tint", tint))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("corona", ("tint", tint), ("core", .19f))).Scale = Vector3.One * size / .19f;
         float edge = First + 4;
@@ -76,23 +76,28 @@ public partial class SystemStage : Node3D
             var pivot = new Node3D { Name = "moon", Rotation = new Vector3(.3f * (m - 1), Looks.Roll(v.Seed, id, 30 + m) * 6, 0) }; pivot.SetMeta("speed", .25f / (m + 1)); g.Root.AddChild(pivot); var paint = Art.Shade("planet", ("plain", new Color("7a746c")), ("ready", 0f));
             pivot.Put(Small, paint, new Vector3(r * (gas ? 2.7f : 2.1f) + m * 1.3f, 0, 0)).Scale = Vector3.One * r * (gas ? .11f : .2f) * (.8f + .5f * Looks.Roll(v.Seed, id, 40 + m)); Dress(-1, WorldKind.Barren, new Vector3(4, 8, 2), .5f, paint, null, null);
         }
-        Dress(id, kind, new Vector3(Looks.Roll(v.Seed, id, 1), Looks.Roll(v.Seed, id, 2), Looks.Roll(v.Seed, id, 3)) * 40, kind == WorldKind.Ocean ? .50f + .05f * Looks.Roll(v.Seed, id, 4) : .46f + .04f * Looks.Roll(v.Seed, id, 4), g.Paint, g.Clouds, g);
+        var (seed, sea) = Looks.Terrain(v.Seed, id, kind); Dress(id, kind, seed, sea, g.Paint, g.Clouds, g);
         g.Root.Position = new Vector3(Mathf.Cos(Turn(g)), 0, Mathf.Sin(Turn(g))) * g.Orbit; return g.Orbit + r;
     }
 
     /// <summary>Gives a world its painted maps, now if they exist or as soon as they are done.</summary>
     private void Dress(int id, WorldKind kind, Vector3 seed, float sea, ShaderMaterial paint, MeshInstance3D? clouds, Globe? globe)
     {
+        var veil = clouds?.MaterialOverride as ShaderMaterial; int opened = _opened; // materials outlive their meshes when the player leaves in the meantime
         void Put(Texture2D[] t)
         {
-            paint.SetShaderParameter("colour", t[0]); paint.SetShaderParameter("detail", t[1]); (clouds?.MaterialOverride as ShaderMaterial)?.SetShaderParameter("colour", t[0]); if (globe is not null) globe.Colour = t[0];
-            if (globe is null || !GodotObject.IsInstanceValid(globe.Root)) paint.SetShaderParameter("ready", 1f); else globe.Shown = .01f;
+            if (opened != _opened) return;
+            paint.SetShaderParameter("colour", t[0]); paint.SetShaderParameter("detail", t[1]); veil?.SetShaderParameter("colour", t[0]); if (globe is not null) globe.Colour = t[0];
+            if (globe is null) paint.SetShaderParameter("ready", 1f); else globe.Shown = .01f;
         }
-        if (_painted.TryGetValue(id, out var ready)) { Put(ready); if (globe is not null) globe.Shown = 1; return; }
+        if (_painted.TryGetValue(id, out var ready)) { Keep(id, ready); Put(ready); if (globe is not null) globe.Shown = 1; return; }
         var maps = new Texture2D[2]; var size = id < 0 ? new Vector2I(768, 384) : new Vector2I(1536, 768); int game = _game;
         ShaderMaterial Pass(bool detail) => Art.Shade("planet_bake", ("kind", (int)kind), ("seed", seed), ("sea", sea), ("detail", detail));
-        _baker.Paint(Pass(false), size, t => maps[0] = t); _baker.Paint(Pass(true), size, t => { maps[1] = t; if (game == _game) _painted[id] = maps; Put(maps); });
+        _baker.Paint(Pass(false), size, t => maps[0] = t); _baker.Paint(Pass(true), size, t => { maps[1] = t; if (game == _game) Keep(id, maps); Put(maps); });
     }
+
+    /// <summary>The maps of a world take 12 MB, so only the last worlds are kept.</summary>
+    private void Keep(int id, Texture2D[] maps) { _painted[id] = maps; _order.Remove(id); _order.Add(id); while (_order.Count > 28) { _painted.Remove(_order[0]); _order.RemoveAt(0); } }
 
     private void Belt(Snapshot v, int system)
     {
@@ -114,7 +119,7 @@ public partial class SystemStage : Node3D
         if (ReferenceEquals(v, _view)) return; if (v.Game != _game || Known(v) != _known) { Open(v, _system); return; } _view = v; var s = v.Systems[_system];
         foreach (var g in _globes)
         {
-            var w = v.Planets[g.Planet]; var c = w.Colony >= 0 ? v.Colonies[w.Colony] : null; g.People = c is null ? 0 : Mathf.Clamp(.12f + .75f * c.Population / 26_000f, 0, .9f);
+            var w = v.Planets[g.Planet]; var c = w.Colony >= 0 ? v.Colonies[w.Colony] : null; g.People = c is null ? 0 : Looks.Lights(c.Population);
             g.Fire = c is null ? 0 : Mathf.Max(s.SiegeBy >= 0 ? s.SiegePercent / 100f : 0, c.Stability < 40 ? (40 - c.Stability) / 60f : 0);
             Keep(ref g.Port, c is { Population: > 2500 }, "station", s.Owner, .26f + (c is null ? 0 : Mathf.Min(.2f, c.Population / 120_000f)), g.Root);
             var q = c?.Queue.FirstOrDefault(o => o.Ship); Keep(ref g.Yard, q is not null || c?.Facilities.Sum() >= 8, "yard", s.Owner, .2f, g.Root);

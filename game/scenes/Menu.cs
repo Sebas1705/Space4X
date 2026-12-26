@@ -7,7 +7,7 @@ using Space4X.Sim;
 namespace Space4X.Game;
 
 /// <summary>Start and pause menu.</summary>
-public partial class Menu : PanelContainer
+public partial class Menu : Glass
 {
     public event Action<Setup, bool>? Started; // true to play, false to watch
     public event Action<string>? Chosen;       // continue, back, save, load, language, quit
@@ -19,21 +19,24 @@ public partial class Menu : PanelContainer
     private readonly Content _content;
     private int _species, _systems = 100, _rivals = 3;
 
-    public Menu(Content content)
+    public Menu(Content content) : base(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }, 24, dark: .70f)
     {
         _content = content; _seed.Text = (GD.Randi() % 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var box = new StyleBoxFlat { BgColor = new Color("10141f"), BorderColor = new Color("33415f") }; box.SetBorderWidthAll(1); box.SetCornerRadiusAll(10); box.SetContentMarginAll(20); AddThemeStyleboxOverride("panel", box);
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; AddChild(scroll);
-        var all = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; scroll.AddChild(all); all.AddChild(_page);
+        var scroll = GetChild<ScrollContainer>(0);
+        var all = _all = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; all.MinimumSizeChanged += () => Resettled?.Invoke(); scroll.AddChild(all); all.AddChild(_page);
         var line = new HBoxContainer(); all.AddChild(line); line.AddChild(_seedLabel); line.AddChild(_seed); all.AddChild(_bottom);
     }
 
+    public event Action? Resettled;
+    /// <summary>The height that shows everything.</summary>
+    public float Tall => _all.GetCombinedMinimumSize().Y + 50;
+    private readonly VBoxContainer _all;
     private readonly Label _seedLabel = new();
     private readonly Page _bottom = new();
 
     public void Refresh()
     {
-        var p = _page; p.Begin(); p.Text(Texts.Get("title"), Colors.White, 30);
+        var p = _page; p.Begin(); p.Hero(new Sight("emblem", "sign" + _species, [("shape", _species)], [("tint", Looks.Of(0))]), Texts.Get("title"), Texts.Get("empire." + _species), size: 74, font: 34);
         var go = new System.Collections.Generic.List<Act>();
         if (Playing) go.Add(new(Texts.Get("back"), () => Chosen?.Invoke("back"))); else if (HasAutosave) go.Add(new(Texts.Get("continue"), () => Chosen?.Invoke("continue")));
         if (Playing) go.Add(new(Texts.Get("save"), () => Chosen?.Invoke("save")));

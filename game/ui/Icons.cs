@@ -1,0 +1,41 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace Space4X.Game;
+
+/// <summary>Line drawings made for this game. They are kept as text and drawn sharp at any size.</summary>
+public static class Icons
+{
+    private static readonly Dictionary<string, string> Shapes = new()
+    {
+        ["power"] = "<path d='M13 2 5 13h6l-1 9 9-12h-6z' fill='#ffd76a' stroke='#ffd76a'/>",
+        ["ore"] = "<path d='M12 2 21 9 17 21H7L3 9z' fill='#ff9b6b' fill-opacity='.35' stroke='#ff9b6b'/><path d='M3 9h18M12 2 9 9l3 12 3-12z' stroke='#ff9b6b'/>",
+        ["food"] = "<path d='M12 22V9' stroke='#7fe08a'/><path d='M12 12C12 6 7 4 4 4c0 5 3 8 8 8zM12 9c0-4 4-7 8-7 0 5-3 8-8 8z' fill='#7fe08a' fill-opacity='.45' stroke='#7fe08a'/>",
+        ["insight"] = "<circle cx='12' cy='12' r='2.6' fill='#8fc7ff' stroke='#8fc7ff'/><ellipse cx='12' cy='12' rx='10' ry='4' stroke='#8fc7ff'/><ellipse cx='12' cy='12' rx='10' ry='4' transform='rotate(60 12 12)' stroke='#8fc7ff'/><ellipse cx='12' cy='12' rx='10' ry='4' transform='rotate(120 12 12)' stroke='#8fc7ff'/>",
+        ["System"] = "<circle cx='12' cy='12' r='3.4' fill='#dfe9ff'/><ellipse cx='12' cy='12' rx='10' ry='4.6' transform='rotate(-24 12 12)'/><circle cx='20' cy='7.4' r='1.8' fill='#dfe9ff'/>",
+        ["Colonies"] = "<path d='M4 21V10l5-4v15M9 21V3l6 4v14M15 21v-9l5 2v7M2 21h20'/><path d='M12 9v1M12 13v1M6.500 12v1M17.500 16v1'/>",
+        ["Fleets"] = "<path d='M12 2c2 3 3 7 3 11l5 5-5-1-3 4-3-4-5 1 5-5c0-4 1-8 3-11z' fill='#dfe9ff' fill-opacity='.25'/>",
+        ["Research"] = "<path d='M9 2h6M10 2v7L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3L14 9V2'/><path d='M7 15h10l2.500 5H4.500z' fill='#dfe9ff' fill-opacity='.4' stroke='none'/>",
+        ["Empires"] = "<path d='M4 22V3c5-3 9 3 16 0v11c-7 3-11-3-16 0' fill='#dfe9ff' fill-opacity='.25'/>",
+        ["Advisors"] = "<circle cx='12' cy='8' r='4.500'/><path d='M3.500 22c0-5 4-7.500 8.500-7.500s8.500 2.500 8.500 7.500'/>",
+        ["News"] = "<path d='M12 13v9M8 22h8'/><circle cx='12' cy='10' r='2' fill='#dfe9ff'/><path d='M7.500 14.500a6.400 6.400 0 0 1 0-9M16.500 5.500a6.400 6.400 0 0 1 0 9M4.500 17.500a10.600 10.600 0 0 1 0-15M19.500 2.500a10.600 10.600 0 0 1 0 15'/>",
+        ["Help"] = "<circle cx='12' cy='12' r='10'/><path d='M9 9.500a3 3 0 1 1 4 2.800c-.700.300-1 .800-1 1.700v.500M12 17.500v.500'/>",
+        ["pause"] = "<path d='M8 5v14M16 5v14' stroke-width='3.500'/>", ["menu"] = "<path d='M4 6h16M4 12h16M4 18h16'/>",
+        ["speed1"] = "<path d='M8 5l9 7-9 7z' fill='#dfe9ff'/>", ["speed2"] = "<path d='M4 5l8 7-8 7zM12 5l8 7-8 7z' fill='#dfe9ff'/>",
+        ["speed3"] = "<path d='M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6l6 6-6 6z' fill='#dfe9ff'/>", ["speed4"] = "<path d='M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6v12M20 6v12' fill='#dfe9ff'/>",
+        ["warn"] = "<path d='M12 3 22 20H2z' fill='#ffb347' fill-opacity='.25' stroke='#ffb347'/><path d='M12 9v5M12 17v.500' stroke='#ffb347'/>",
+        ["enter"] = "<circle cx='11' cy='11' r='7'/><path d='M16 16l6 6M11 8v6M8 11h6'/>", ["galaxy"] = "<circle cx='12' cy='12' r='2' fill='#dfe9ff'/><path d='M12 8c5-1 8 3 6 7M12 16c-5 1-8-3-6-7M17 5c4 3 5 9 1 13M7 19c-4-3-5-9-1-13'/>",
+        ["survey"] = "<path d='M12 21a9 9 0 0 1-9-9M12 17a5 5 0 0 1-5-5'/><path d='M12 12 20 4M16 3h5v5'/><circle cx='12' cy='12' r='1.800' fill='#dfe9ff'/>", ["claim"] = "<path d='M6 22V3M6 4l13 4-13 5' fill='#dfe9ff' fill-opacity='.35'/>",
+        ["colonize"] = "<path d='M3 20a9 9 0 0 1 18 0zM12 11V3M12 4l5 2-5 2' fill='#dfe9ff' fill-opacity='.25'/>", ["people"] = "<circle cx='9' cy='8' r='3.500'/><path d='M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.500.700 3.700 2.700 3.700 5.500'/>",
+        ["war"] = "<path d='M4 4l12 12M20 4 8 16M14 18l4-4M10 18l-4-4M17 17l3.500 3.500M7 17l-3.500 3.500'/>", ["peace"] = "<path d='M3 13c4 1 6-1 7-5 1 3 4 4 8 3 1.500-.400 2-2 1-3M10 8c-3-4-7-4-7-4 0 5 1 7 3 9M7 14c-1 3-4 4-4 4 6 3 12 1 14-7' fill='#dfe9ff' fill-opacity='.2'/>",
+        ["needle"] = "<path d='M12 1l1.500 14 4 5-5.500-2-5.500 2 4-5z' fill='#dfe9ff' fill-opacity='.3'/>", ["arc"] = "<path d='M12 3v17M5 5c-3 6-1 11 7 13 8-2 10-7 7-13-1 5-3 8-7 9-4-1-6-4-7-9z' fill='#dfe9ff' fill-opacity='.3'/>", ["aegis"] = "<path d='M12 2l8 4v8l-4 3v4H8v-4l-4-3V6z' fill='#dfe9ff' fill-opacity='.3'/><path d='M12 6v9M8 8v5M16 8v5'/>",
+    };
+    private static readonly Dictionary<string, Texture2D> Made = [];
+
+    public static Texture2D? Of(string? name)
+    {
+        if (name is null || !Shapes.TryGetValue(name, out var shape)) return null; if (Made.TryGetValue(name, out var t)) return t;
+        var image = new Image(); image.LoadSvgFromString($"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24' fill='none' stroke='#dfe9ff' stroke-width='1.800' stroke-linecap='round' stroke-linejoin='round'>{shape}</svg>", 3); image.GenerateMipmaps();
+        return Made[name] = ImageTexture.CreateFromImage(image);
+    }
+}

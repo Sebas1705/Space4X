@@ -29,6 +29,14 @@ public partial class SpaceView : Control
     public bool Instant;
     /// <summary>The current speed of the clock; space calms down when the game is paused.</summary>
     public int Speed;
+    /// <summary>Names and numbers over space; the title screen has none.</summary>
+    public bool Names;
+    /// <summary>The scene shows the game of the snapshot, and not the one before.</summary>
+    public bool Knows => _game >= 0 && _game == View?.Game;
+    public bool Settled => _game >= 0 && _game == View?.Game && _baker.Idle;
+    private bool _admire; private int _then = -1;
+    /// <summary>After going into the system, the camera goes on to this world.</summary>
+    public void Then(int planet) { if (_next >= 0) _then = planet; else Follow(planet); }
 
     private sealed class Rig { public Vector3 Target; public float Yaw, Pitch, Distance; public Rig Copy() => (Rig)MemberwiseClone(); }
     private Rig _now = new(), _want = new(), _galaxy = new(); private int _game = -1, _hover = -1, _next = -2, _follow = -1, _escort = -1; private float _fade; private bool _drag, _turn; private float _dragged; private double _still;
@@ -72,11 +80,14 @@ public partial class SpaceView : Control
         int to = _next; _next = -2; _follow = _escort = -1; if (to == Inside || View is null) return; Inside = to; _stars.Visible = to < 0; _near.Visible = to >= 0; _hover = -1;
         if (to >= 0) { _near.Open(View, to); _want = new Rig { Pitch = .46f, Yaw = _now.Yaw + .35f, Distance = Mathf.Clamp(_near.Edge * 1.9f, 80, 230) }; _now = _want.Copy(); _now.Distance *= 1.45f; _now.Pitch += .25f; }
         else { _want = _galaxy.Copy(); _now = _want.Copy(); _now.Distance *= .6f; }
-        if (Instant) Snap(); Entered?.Invoke(to);
+        if (_admire && to >= 0 && _near.Main(View) is { } main) { Follow(main.Planet); _want.Distance = main.Radius * 6.2f; _want.Pitch = .16f; } _admire = false; if (_then >= 0) { Follow(_then); _then = -1; } if (Instant) Snap(); Entered?.Invoke(to);
     }
 
     /// <summary>The camera follows a world.</summary>
     public void Follow(int planet) { if (Inside < 0) return; _follow = planet; _escort = -1; if (_near.Globes.FirstOrDefault(g => g.Planet == planet) is { } g) { _want.Distance = g.Radius * 7.5f; _want.Pitch = Mathf.Min(_want.Pitch, .35f); Sunny(_near.At(g)); } }
+
+    /// <summary>A slow look at the main world, for the title.</summary>
+    public void Admire() => _admire = true;
 
     /// <summary>Turns the camera to the side where it is day.</summary>
     private void Sunny(Vector3 at) { float to = Mathf.Atan2(-at.X, -at.Z) + .95f; _want.Yaw = _now.Yaw + Mathf.AngleDifference(_now.Yaw, to); }
@@ -90,6 +101,9 @@ public partial class SpaceView : Control
     private Vector2 Screen(Vector3 p) => _camera.IsPositionBehind(p) ? new Vector2(-9999, -9999) : _camera.UnprojectPosition(p) - GlobalPosition;
     /// <summary>Where a system is on the map, in local pixels.</summary>
     public Vector2 PositionOf(int system) => Screen(_stars.At(system));
+    public Vector2 PositionOf(SystemStage.Globe g) => Screen(_near.At(g));
+    /// <summary>The world that the camera follows, or -1.</summary>
+    public int Following => _follow;
     public Vector2 PositionOf(FleetView f) => Screen(_stars.At(f));
 
     /// <summary>The point of the plane of the galaxy under a pixel.</summary>
@@ -162,7 +176,7 @@ public partial class SpaceView : Control
         {
             _game = v.Game; _next = -2; if (Inside >= 0) { Inside = -1; _near.Visible = false; _stars.Visible = true; Entered?.Invoke(-1); } _stars.Show(v); ResetView(); _fade = 1;
             var r = new Vector3(Looks.Roll(v.Seed, 1), Looks.Roll(v.Seed, 2), Looks.Roll(v.Seed, 3)); float hue = r.X; var a = Color.FromHsv(.56f + .16f * hue, .6f, .36f); var b = Color.FromHsv((.80f + .3f * r.Y) % 1, .55f, .32f);
-            _baker.Paint(Art.Shade("sky_bake", ("seed", r * 30), ("one", new Vector3(a.R, a.G, a.B)), ("two", new Vector3(b.R, b.G, b.B))), new Vector2I(2048, 1024), t => _sky.SetShaderParameter("nebula", t)); _sky.SetShaderParameter("strength", .5f);
+            _baker.Paint(Art.Shade("sky_bake", ("seed", r * 30), ("one", new Vector3(a.R, a.G, a.B)), ("two", new Vector3(b.R, b.G, b.B))), new Vector2I(2048, 1024), t => _sky.SetShaderParameter("nebula", t), keep: true); _sky.SetShaderParameter("strength", .5f);
         }
         if (Inside < 0) _stars.Show(v); else _near.Show(v);
         if (_next != -2) { _fade = Mathf.Min(1, _fade + real * 3.4f); if (_fade >= 1) Switch(); } else _fade = Mathf.Max(0, _fade - real * 1.8f);
@@ -171,13 +185,13 @@ public partial class SpaceView : Control
         if (Inside >= 0 && _next == -2) _want.Target = _near.Globes.FirstOrDefault(g => g.Planet == _follow) is { } g ? _near.At(g) : _escort >= 0 && _near.Navies.Any() ? _near.Navies.Aggregate(Vector3.Zero, (a, n) => a + n.At) / _near.Navies.Count() : Vector3.Zero;
         float s = Instant ? 1 : 1 - Mathf.Exp(-6 * dt); _now.Target = _now.Target.Lerp(_want.Target, s); _now.Yaw = Mathf.Lerp(_now.Yaw, _want.Yaw, s); _now.Pitch = Mathf.Lerp(_now.Pitch, _want.Pitch, s); _now.Distance = Mathf.Exp(Mathf.Lerp(Mathf.Log(_now.Distance), Mathf.Log(_want.Distance), s));
         var way = new Vector3(Mathf.Sin(_now.Yaw) * Mathf.Cos(_now.Pitch), Mathf.Sin(_now.Pitch), Mathf.Cos(_now.Yaw) * Mathf.Cos(_now.Pitch)); _camera.LookAtFromPosition(_now.Target + way * _now.Distance, _now.Target, Mathf.Abs(_now.Pitch) > 1.55f ? Vector3.Forward : Vector3.Up);
-        float near = Inside >= 0 ? .15f : .5f, tall = 2 * near * Tan; var off = (GlobalPosition + Size / 2 - view / 2) / view.Y * tall; _camera.SetFrustum(tall, new Vector2(-off.X, off.Y), near, 1500);
+        float near = Inside >= 0 ? .15f : .5f, tall = 2 * near * Tan; var middle = Names ? GlobalPosition + Size / 2 : view * new Vector2(view.X < 1250 ? .5f : .70f, .5f); var off = (middle - view / 2) / view.Y * tall; _camera.SetFrustum(tall, new Vector2(-off.X, off.Y), near, 1500);
         if (Inside < 0) _stars.Animate(dt, Selected, _hover, Chosen, Instant); else _near.Animate(dt, Speed, Instant); QueueRedraw();
     }
 
     public override void _Draw()
     {
-        if (View is not { } v || _fade > .6f) return;
+        if (View is not { } v || _fade > .6f || !Names) return;
         if (Inside >= 0) { DrawNear(v); return; }
         var chosen = v.Fleets.Where(f => Chosen.Contains(f.Id)).ToArray();
         foreach (var f in chosen.Take(40)) { var from = PositionOf(f); foreach (int next in f.Path) { var to = PositionOf(next); DrawDashedLine(from, to, new Color(1, 1, 1, .7f), 1.8f, 7); from = to; } }

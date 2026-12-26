@@ -19,17 +19,17 @@ public partial class Main : Control
     private SimHost _host = null!;
     private Snapshot? _shown;
     private SpaceView _map = null!;
-    private readonly Label[] _stock = new Label[4];
+    private readonly Counter[] _stock = new Counter[4];
     private Label _date = null!, _status = null!, _alertText = null!;
     private ButtonRow _speeds = null!, _tabs = null!, _warnings = null!, _menuButton = null!;
-    private Control _side = null!, _shade = null!; private PanelContainer _alert = null!; private ButtonRow _alertButtons = null!;
+    private ButtonRow _back = null!; private Control _bar = null!, _side = null!, _shade = null!; private PanelContainer _alert = null!; private ButtonRow _alertButtons = null!;
     private ScrollContainer _scroll = null!;
     private Page _page = null!;
     private Tree _tree = null!;
     private Menu _menu = null!;
     private Tab _tab = Tab.Help;
     private double _sinceText, _statusTime;
-    private string? _error;
+    private string? _error; private bool _title, _home; // the camera still has to go to the title or to the capital
 
     public override void _Ready()
     {
@@ -49,43 +49,41 @@ public partial class Main : Control
     private void Build()
     {
         var root = new VBoxContainer(); root.SetAnchorsPreset(LayoutPreset.FullRect); root.AddThemeConstantOverride("separation", 0); AddChild(root);
-        var bar = new HFlowContainer(); bar.AddThemeConstantOverride("h_separation", 14); bar.AddThemeConstantOverride("v_separation", 4); root.AddChild(Framed(bar, "141926", 6));
-        for (int i = 0; i < 4; i++) bar.AddChild(_stock[i] = new Label { MouseFilter = MouseFilterEnum.Stop, SizeFlagsVertical = SizeFlags.ShrinkCenter });
-        bar.AddChild(_date = new Label { SizeFlagsVertical = SizeFlags.ShrinkCenter }); bar.AddChild(_speeds = new ButtonRow { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(420, 0) });
+        var bar = new HFlowContainer(); bar.AddThemeConstantOverride("h_separation", 14); bar.AddThemeConstantOverride("v_separation", 4); root.AddChild(_bar = new Glass(bar, 7, radius: 0, dark: .74f));
+        for (int i = 0; i < 4; i++) bar.AddChild(_stock[i] = new Counter());
+        bar.AddChild(_date = new Label { SizeFlagsVertical = SizeFlags.ShrinkCenter }); bar.AddChild(_speeds = new ButtonRow { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(222, 0) });
         bar.AddChild(_menuButton = new ButtonRow { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(80, 0) });
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 0); root.AddChild(body);
         body.AddChild(_map = new SpaceView(_host.Content) { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill });
-        _warnings = new ButtonRow { Position = new Vector2(10, 10), MouseFilter = MouseFilterEnum.Ignore }; _map.AddChild(_warnings); _map.Resized += () => _warnings.Size = new Vector2(_map.Size.X - 20, 0);
+        _warnings = new ButtonRow { Position = new Vector2(10, 10), MouseFilter = MouseFilterEnum.Ignore }; _map.AddChild(_warnings); _map.Resized += () => { _warnings.Size = new Vector2(_map.Size.X - 20, 0); };
+        _map.AddChild(_back = new ButtonRow { Visible = false, MouseFilter = MouseFilterEnum.Ignore }); _back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 10); _back.GrowVertical = GrowDirection.Begin; _back.GrowHorizontal = GrowDirection.End; _back.CustomMinimumSize = new Vector2(160, 32); _map.Entered += _ => { if (_shown is not null) WriteTexts(); };
         // Messages lie over the map, so that nothing moves under the mouse when one appears.
         _status = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center, GrowVertical = GrowDirection.Begin, MouseFilter = MouseFilterEnum.Ignore };
         var under = new StyleBoxFlat { BgColor = new Color("141926", 0.92f) }; under.SetCornerRadiusAll(6); under.SetContentMarginAll(8); _status.AddThemeStyleboxOverride("normal", under); _status.AddThemeColorOverride("font_color", new Color("ffcf70"));
         _map.AddChild(_status); _status.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide, LayoutPresetMode.Minsize, 10);
         _map.Picked += Choose; _map.FleetPicked += PickFleets; _map.Ordered += Send;
-        var side = new VBoxContainer(); _side = Framed(side, "10141f", 10); _side.CustomMinimumSize = new Vector2(450, 0); body.AddChild(_side);
+        var side = new VBoxContainer(); _side = new Glass(side, 12, radius: 0); _side.CustomMinimumSize = new Vector2(450, 0); body.AddChild(_side);
         side.AddChild(_tabs = new ButtonRow());
         _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; side.AddChild(_scroll);
         var inside = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; margin.AddThemeConstantOverride("margin_right", 10); margin.AddThemeConstantOverride("margin_bottom", 16);
         _scroll.AddChild(margin); margin.AddChild(inside); inside.AddChild(_page = new Page()); inside.AddChild(_tree = new Tree { Visible = false }); SetUpTree();
 
-        var alert = new VBoxContainer(); alert.AddThemeConstantOverride("separation", 12); _alert = Framed(alert, "2a1d24", 18); _alert.Visible = false; AddChild(_alert);
+        var alert = new VBoxContainer(); alert.AddThemeConstantOverride("separation", 12); _alert = new Glass(alert, 20, new Color("ff8a6a"), .82f, body: new Color("2a1219")); _alert.Visible = false; AddChild(_alert);
         alert.AddChild(_alertText = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(420, 0) }); alert.AddChild(_alertButtons = new ButtonRow());
         Resized += PlaceAlert; _alert.Resized += PlaceAlert;
 
-        _shade = new ColorRect { Color = new Color(0, 0, 0, 0.6f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
-        _menu = new Menu(_host.Content); _shade.AddChild(_menu); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
+        _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
+        _menu = new Menu(_host.Content); _shade.AddChild(_menu); _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
         _shade.Resized += PlaceMenu;
     }
 
     /// <summary>In the middle of the map, below the warnings.</summary>
     private void PlaceAlert() => _alert.Position = new Vector2(Mathf.Max(8, (_map.Size.X - _alert.Size.X) / 2), _map.GlobalPosition.Y + 56).Round();
 
-    private void PlaceMenu() { var s = new Vector2(Mathf.Min(620, _shade.Size.X - 20), Mathf.Min(600, _shade.Size.Y - 20)); _menu.Size = s; _menu.Position = ((_shade.Size - s) / 2).Round(); }
+    private void PlaceMenu() { var s = new Vector2(Mathf.Min(620, _shade.Size.X - 20), Mathf.Min(_menu.Tall, _shade.Size.Y - 20)); _menu.Size = s; _menu.Position = _started || _shade.Size.X < 1250 ? ((_shade.Size - s) / 2).Round() : new Vector2(_shade.Size.X * .05f, (_shade.Size.Y - s.Y) / 2).Round(); }
 
-    private static PanelContainer Framed(Control inside, string colour, int margin)
-    {
-        var p = new PanelContainer(); var box = new StyleBoxFlat { BgColor = new Color(colour) }; box.SetContentMarginAll(margin); p.AddThemeStyleboxOverride("panel", box); p.AddChild(inside); return p;
-    }
+    private static readonly string[] Res = ["power", "ore", "food", "insight"];
 
     // ---- menu ----------------------------------------------------------------------------------------------------------------
 
@@ -94,14 +92,16 @@ public partial class Main : Control
     private void OpenMenu(string message = "")
     {
         if (!_shade.Visible) _speedBefore = _host.Speed;
-        _host.Speed = 0; _menu.Playing = _started; _menu.HasAutosave = System.IO.File.Exists(AutosavePath); _menu.HasSave = System.IO.File.Exists(SavePath); _menu.Message = message; _menu.Refresh(); _shade.Visible = true; PlaceMenu();
+        _host.Speed = 0; _menu.Playing = _started; _menu.HasAutosave = System.IO.File.Exists(AutosavePath); _menu.HasSave = System.IO.File.Exists(SavePath); _menu.Message = message; _menu.Refresh(); _shade.Visible = true; Dress(); PlaceMenu();
     }
 
     private bool _started;
+    /// <summary>Before the first game there is only the menu, with a living system behind it.</summary>
+    private void Dress() { foreach (var c in new[] { _bar, _side }) c.Modulate = new Color(1, 1, 1, _started ? 1 : 0); _warnings.Visible = _map.Names = _started; ((ColorRect)_shade).Color = new Color(0, 0, .02f, _started ? .45f : 0); }
 
     private void StartGame(Setup setup, bool play)
     {
-        _host.NewGame(setup, play ? 0 : -1, play ? Duties.Survey : Duties.None); _started = true; _shade.Visible = false; _tab = play ? Tab.Help : Tab.Empires; Say("");
+        _host.NewGame(setup, play ? 0 : -1, play ? Duties.Survey : Duties.None); _started = true; _shade.Visible = false; Dress(); _tab = play ? Tab.Help : Tab.Empires; _page.Arrive(); Say("");
         _host.Speed = play ? 0 : 3; // a player reads first and starts the clock when ready
     }
 
@@ -134,7 +134,7 @@ public partial class Main : Control
 
     private void Choose(int system)
     {
-        _map.Selected = system; _host.Focus(system); if (system < 0) _map.Chosen.Clear(); else SetTab(Tab.System);
+        if (system != _map.Selected && _tab == Tab.System) _page.Arrive(); _map.Selected = system; _host.Focus(system); if (system >= 0 && _map.Inside >= 0) _map.Enter(system); if (system < 0) _map.Chosen.Clear(); else SetTab(Tab.System);
         if (_shown is not null) WriteTexts();
     }
 
@@ -152,7 +152,7 @@ public partial class Main : Control
         foreach (int f in _map.Chosen) Order(CommandKind.Move, f, system);
     }
 
-    private void SetTab(Tab t) { if (_tab == t) return; _tab = t; _askWar = -1; _scroll.ScrollVertical = 0; }
+    private void SetTab(Tab t) { if (_tab == t) return; _tab = t; _askWar = -1; _scroll.ScrollVertical = 0; _page.Arrive(); }
 
     public override void _UnhandledKeyInput(InputEvent e)
     {
@@ -161,6 +161,7 @@ public partial class Main : Control
         if (k.Keycode == Key.Space) _host.Speed = _host.Speed == 0 ? 2 : 0;
         else if (k.Keycode is >= Key.Key1 and <= Key.Key4) _host.Speed = (int)(k.Keycode - Key.Key0);
         else if (k.Keycode == Key.C && _shown?.Me is { } me) { _map.Centre(me.Capital); Choose(me.Capital); }
+        else if (k.Keycode == Key.Escape && _map.Inside >= 0) _map.Leave();
         else if (k.Keycode == Key.Escape) OpenMenu();
         else return;
         GetViewport().SetInputAsHandled();
@@ -178,11 +179,13 @@ public partial class Main : Control
         while (_host.Refused.TryDequeue(out var no)) Say(Why(no.Command, no.Refusal));
         var now = _host.Current; bool other = _shown is null || now.Game != _shown.Game, news = !ReferenceEquals(now, _shown);
         _map.View = _shown = now;
-        if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; _tab = Tab.System; Say(Texts.Get("loaded")); }
-        if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _alert.Visible = false; _askWar = -1; _treeKey = ""; }
+        if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; Dress(); _tab = Tab.System; Say(Texts.Get("loaded")); }
+        if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; if (!_started) _title = true; else _home = now.Me is not null; _alert.Visible = false; _askWar = -1; _treeKey = ""; }
         if (_map.Chosen.Count > 0) _map.Chosen.IntersectWith(now.Fleets.Where(f => f.Owner == now.Human).Select(f => f.Id));
         if (!_alert.Visible && !_shade.Visible && _host.Alerts.TryDequeue(out var alert)) ShowAlert(alert);
         _map.Speed = _host.Speed;
+        if (_home && _map.Knows) { _home = false; _map.Enter(now.Me!.Capital); }
+        if (_title && _map.Settled) { _title = false; int home = now.Empires[0].Capital; _map.Enter(home); _map.Admire(); }
         // Nobody can read numbers that change sixty times a second. While paused, an order shows its effect at once.
         if (other || (news && (_sinceText > 0.2 || _host.Speed == 0))) WriteTexts(); else WriteSpeeds();
     }
@@ -200,7 +203,7 @@ public partial class Main : Control
     private void WriteSpeeds(bool force = false)
     {
         if (!force && _speedShown == _host.Speed) return; _speedShown = _host.Speed;
-        _speeds.Set([.. Enumerable.Range(0, SimHost.Speeds.Length).Select(i => new Act(Texts.Get(i == 0 ? "pause" : "speed." + i), () => { _host.Speed = i; WriteSpeeds(); }, On: _host.Speed == i))]);
+        _speeds.Set([.. Enumerable.Range(0, SimHost.Speeds.Length).Select(i => new Act(Texts.Get(i == 0 ? "pause" : "speed." + i), () => { _host.Speed = i; WriteSpeeds(); }, On: _host.Speed == i, Icon: i == 0 ? "pause" : "speed" + i, Short: true))]);
     }
 
     private void WriteTexts()
@@ -211,22 +214,21 @@ public partial class Main : Control
         {
             _stock[i].Visible = me is not null; if (me is null) continue;
             bool low = me.Income[i] < 0 && me.Stock[i] < -me.Income[i] * 12;
-            _stock[i].Text = i == 3 ? $"{Texts.Get("res.3")} {Signed(me.Income[3])}" : $"{Texts.Get("res." + i)} {Amount(me.Stock[i])} ({Signed(me.Income[i])})";
-            _stock[i].TooltipText = Texts.Get("res.tip." + i) + "\n" + Texts.Get("res.store", Amount(me.Storage)); _stock[i].AddThemeColorOverride("font_color", low ? Bad : new Color("dfe4ef"));
+            _stock[i].Set(Res[i], me.Stock[i], me.Income[i], low, i == 3, Texts.Get("res." + i) + ": " + Texts.Get("res.tip." + i) + "\n" + Texts.Get("res.store", Amount(me.Storage)));
         }
-        _menuButton.Set(new Act(Texts.Get("menu"), () => OpenMenu()));
-        _tabs.Set([.. Enum.GetValues<Tab>().Where(t => v.Human >= 0 || t is not (Tab.Fleets or Tab.Research or Tab.Advisors)).Select(t => new Act(Texts.Get("tab." + t), () => { SetTab(t); WriteTexts(); }, On: _tab == t))]);
-        _warnings.Set([.. Warnings(v)]); WritePage();
+        _menuButton.Set(new Act(Texts.Get("menu"), () => OpenMenu(), Icon: "menu"));
+        _tabs.Set([.. Enum.GetValues<Tab>().Where(t => v.Human >= 0 || t is not (Tab.Fleets or Tab.Research or Tab.Advisors)).Select(t => new Act(Texts.Get("tab." + t), () => { SetTab(t); WriteTexts(); }, On: _tab == t, Icon: t.ToString(), Short: _tab != t))]);
+        _warnings.Set([.. Warnings(v)]); _back.Visible = _map.Inside >= 0 && _started; _back.Set(new Act(Texts.Get("galaxy"), _map.Leave, Icon: "galaxy")); WritePage();
     }
 
     private IEnumerable<Act> Warnings(Snapshot v)
     {
         if (v.Me is not { Alive: true } me) yield break;
-        Act Open(string text, Tab t) => new("⚠ " + text, () => { SetTab(t); WriteTexts(); });
+        Act Open(string text, Tab t) => new(text, () => { SetTab(t); WriteTexts(); }, Icon: "warn");
         if (me.Research < 0 && me.TechLevels.Select((l, i) => l < C.Techs[i].Levels).Any(x => x)) yield return Open(Texts.Get("warn.research"), Tab.Research);
         foreach (int r in new[] { 0, 2 }) if (me.Income[r] < 0 && me.Stock[r] < -me.Income[r] * 12) yield return Open(Texts.Get(r == 0 ? "warn.power" : "warn.food"), Tab.Colonies);
         if (me.Stock[1] >= me.Storage * 95 / 100) yield return Open(Texts.Get("warn.full"), Tab.Fleets);
         foreach (var e in v.Empires) if (e.OffersPeace && me.Enemies.Contains(e.Id)) yield return Open(Texts.Get("warn.peace", Texts.Empire(v, e.Id)), Tab.Empires);
-        for (int i = 0, n = 0; i < v.Systems.Length && n < 3; i++) if (v.Systems[i].Owner == v.Human && v.Systems[i].SiegePercent > 0) { int at = i; n++; yield return new("⚠ " + Texts.Get("warn.siege", Texts.SystemName(v.Seed, i)), () => { Choose(at); _map.Centre(at); }); }
+        for (int i = 0, n = 0; i < v.Systems.Length && n < 3; i++) if (v.Systems[i].Owner == v.Human && v.Systems[i].SiegePercent > 0) { int at = i; n++; yield return new(Texts.Get("warn.siege", Texts.SystemName(v.Seed, i)), () => { Choose(at); if (_map.Inside < 0) _map.Centre(at); }, Icon: "warn"); }
     }
 }

@@ -25,7 +25,7 @@ void fragment() {
 	float web = smoothstep(.10, .0, abs(noise3(p * 26.) - .5)) * .35, lamps = smoothstep(.70, .95, noise3(p * 190.)) * 1.3 * smoothstep(.35, .75, noise3(p * 34.)) + web * noise3(p * 150.) + .03; lamps *= .85 + .15 * sin(TIME * 2. + noise3(p * 40.) * 40.);
 	vec3 e = vec3(1., .66, .30) * town * lamps * night * 3.2 * (1. - .6 * shade);
 	e += vec3(1., .22, .03) * lava * d.w * (1.6 + 1.1 * noise3(p * 9. + vec3(0., TIME * .12, 0.)));
-	float burn = smoothstep(.70, .9, noise3(p * 26. + TIME * .05)) * step(.2, d.w + .2); e += vec3(1., .30, .05) * fire * burn * (2.2 + 1.5 * sin(TIME * 9. + noise3(p * 20.) * 60.));
+	float burn = smoothstep(.62, .9, noise3(p * 40. + TIME * .05)) * smoothstep(.50, .72, noise3(p * 6. + 3.)) * step(d.z, .5); e += vec3(1., .30, .05) * fire * burn * (2.2 + 1.5 * sin(TIME * 9. + noise3(p * 20.) * 60.));
 	EMISSION = e * ready;
 }
 

@@ -1,0 +1,112 @@
+using System;
+using System.Linq;
+using Godot;
+using Space4X.Host;
+
+namespace Space4X.Game;
+
+/// <summary>A panel of glass with space behind it.</summary>
+public partial class Glass : PanelContainer
+{
+    private readonly ShaderMaterial _m = Art.Shade("glass", ("seed", GD.Randf()));
+
+    public Glass(Control inside, int margin, Color? accent = null, float dark = .80f, float radius = 12, Color? body = null)
+    {
+        var box = new StyleBoxEmpty(); box.SetContentMarginAll(margin); AddThemeStyleboxOverride("panel", box); Material = _m; AddChild(inside); _m.SetShaderParameter("dark", dark); _m.SetShaderParameter("radius", radius);
+        if (accent is { } a) _m.SetShaderParameter("accent", a); if (body is { } b) _m.SetShaderParameter("body", b); Resized += QueueRedraw;
+    }
+
+    public Color Accent { set => _m.SetShaderParameter("accent", value); }
+    public override void _Draw() { _m.SetShaderParameter("size", Size); DrawRect(new Rect2(Vector2.Zero, Size), Colors.White); }
+}
+
+/// <summary>A resource: its number runs to the new value, and its light tells whether it grows.</summary>
+public partial class Counter : HBoxContainer
+{
+    private readonly TextureRect _icon = new() { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(22, 22), MouseFilter = MouseFilterEnum.Ignore, PivotOffset = new Vector2(11, 11) };
+    private readonly Label _value = new() { MouseFilter = MouseFilterEnum.Ignore }, _change = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private double _shown = double.NaN; private long _goal, _income; private bool _flow, _low; private float _pulse;
+
+    public Counter() { AddThemeConstantOverride("separation", 6); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseFilter = MouseFilterEnum.Stop; AddChild(_icon); AddChild(_value); AddChild(_change); _value.AddThemeFontSizeOverride("font_size", 17); _change.AddThemeFontSizeOverride("font_size", 13); }
+
+    /// <summary><paramref name="flow"/>: the resource is not stored, so only its income is shown.</summary>
+    public void Set(string icon, long stock, long income, bool low, bool flow, string tip)
+    {
+        _icon.Texture = Icons.Of(icon); if (income != _income) _pulse = 1; _goal = flow ? income : stock; _income = income; _low = low; _flow = flow; TooltipText = tip; if (double.IsNaN(_shown)) _shown = _goal;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (double.IsNaN(_shown)) return; double gap = _goal - _shown; _shown = Math.Abs(gap) < 600 ? _goal : _shown + gap * (1 - Math.Exp(-9 * delta)); string Sign(long v) => (v >= 0 ? "+" : "") + Texts.Short(v / 1000);
+        string a = _flow ? Sign((long)_shown) : Texts.Short((long)_shown / 1000), b = _flow ? "" : Sign(_income); if (_value.Text != a) _value.Text = a; if (_change.Text != b) _change.Text = b; _change.Visible = !_flow;
+        _pulse = Mathf.Max(0, _pulse - (float)delta * 1.8f); _icon.Scale = Vector2.One * (1 + .28f * _pulse); float beat = .5f + .5f * Mathf.Sin(Time.GetTicksMsec() * .006f);
+        _value.Modulate = _low ? new Color(1, .55f, .48f).Lerp(Colors.White, beat * .5f) : Colors.White; _change.Modulate = (_income < 0 ? new Color(1, .6f, .54f) : new Color(.5f, .88f, .63f)).Lightened(_pulse * .5f);
+    }
+}
+
+/// <summary>A bar with a current inside: how much of something there is.</summary>
+public partial class Meter : Control
+{
+    private readonly ShaderMaterial _m = Art.Shade("meter"); private readonly Label _name = new(), _text = new() { HorizontalAlignment = HorizontalAlignment.Right }; private readonly ColorRect _bar = new() { MouseFilter = MouseFilterEnum.Ignore }; private float _goal, _now = -1; private Color _tint, _was;
+
+    public Meter()
+    {
+        CustomMinimumSize = new Vector2(0, 31); SizeFlagsHorizontal = SizeFlags.ExpandFill; _bar.Material = _m; AddChild(_bar); AddChild(_name); AddChild(_text); foreach (var l in new[] { _name, _text }) { l.AddThemeFontSizeOverride("font_size", 14); l.MouseFilter = MouseFilterEnum.Ignore; } _name.AddThemeColorOverride("font_color", new Color("a7b2ca"));
+        Resized += Place;
+    }
+
+    private void Place() { _bar.Position = new Vector2(0, 21); _bar.Size = new Vector2(Size.X, 7); _name.Size = _text.Size = new Vector2(Size.X, 20); _m.SetShaderParameter("size", _bar.Size); }
+
+    public void Set(string name, string text, float value, Color tint) { if (_name.Text != name) _name.Text = name; if (_text.Text != text) _text.Text = text; _goal = Mathf.Clamp(value, 0, 1); _tint = tint; if (_now < 0) _now = 0; }
+
+    public override void _Process(double delta)
+    {
+        if (!IsVisibleInTree()) return; if (Mathf.Abs(_goal - _now) > .0005f) { _now = Mathf.Lerp(_now, _goal, 1 - Mathf.Exp(-6 * (float)delta)); _m.SetShaderParameter("value", _now); } if (_was != _tint) { _was = _tint; _m.SetShaderParameter("tint", _tint); }
+    }
+}
+
+/// <summary>Something small and alive beside a text: a world, a star or the sign of an empire.</summary>
+public sealed record Sight(string Shader, string Key, (string, Variant)[] Fixed, (string, Variant)[] Now);
+
+/// <summary>A row with a live picture, a title, a note and maybe something to do when it is pressed.</summary>
+public partial class Hero : HBoxContainer
+{
+    private readonly ColorRect _picture = new() { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter }; private readonly Label _title = new() { MouseFilter = MouseFilterEnum.Ignore }, _note = new() { MouseFilter = MouseFilterEnum.Ignore }; private string _key = ""; private Action? _do; private float _hover;
+    private readonly VBoxContainer _text = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+
+    public Hero()
+    {
+        AddThemeConstantOverride("separation", 12); SizeFlagsHorizontal = SizeFlags.ExpandFill; AddChild(_picture); AddChild(_text); _text.AddThemeConstantOverride("separation", 0); _text.AddChild(_title); _text.AddChild(_note);
+        _title.AutowrapMode = _note.AutowrapMode = TextServer.AutowrapMode.WordSmart; _note.AddThemeFontSizeOverride("font_size", 14); _note.AddThemeColorOverride("font_color", new Color("a7b2ca"));
+    }
+
+    public void Set(Sight s, string title, string note, Color color, int size, int font, Action? press, string? tip)
+    {
+        if (_key != s.Key) { _key = s.Key; _picture.Material = Art.Shade(s.Shader, s.Fixed); } foreach (var (k, v) in s.Now) ((ShaderMaterial)_picture.Material).SetShaderParameter(k, v);
+        _picture.CustomMinimumSize = new Vector2(size, size); _picture.PivotOffset = new Vector2(size / 2f, size / 2f); if (_title.Text != title) _title.Text = title; note = note.Replace(" %", "\u00a0%"); if (_note.Text != note) _note.Text = note; _note.Visible = note.Length > 0; _title.AddThemeFontSizeOverride("font_size", font); _title.AddThemeColorOverride("font_color", color);
+        _do = press; MouseDefaultCursorShape = press is null ? CursorShape.Arrow : CursorShape.PointingHand; TooltipText = tip ?? "";
+    }
+
+    public override void _GuiInput(InputEvent e) { if (_do is not null && e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) { _do(); AcceptEvent(); } }
+    public override void _Process(double delta) { if (!IsVisibleInTree()) return; bool on = _do is not null && GetGlobalRect().HasPoint(GetGlobalMousePosition()); _hover = Mathf.Lerp(_hover, on ? 1 : 0, 1 - Mathf.Exp(-12 * (float)delta)); _picture.Scale = Vector2.One * (1 + .10f * _hover); }
+}
+
+/// <summary>A ship of the player that turns slowly, as it will be built.</summary>
+public partial class Showcase : SubViewportContainer
+{
+    private readonly SubViewport _view = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible }; private Craft? _craft; private string _key = ""; private readonly Camera3D _camera = new() { Fov = 28, KeepAspect = Camera3D.KeepAspectEnum.Width };
+
+    public Showcase()
+    {
+        Stretch = true; MouseFilter = MouseFilterEnum.Ignore; CustomMinimumSize = new Vector2(0, 104); SizeFlagsHorizontal = SizeFlags.ExpandFill; AddChild(_view); _view.AddChild(_camera);
+        _view.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.45f, .6f, .9f), AmbientLightEnergy = .7f, TonemapMode = Godot.Environment.ToneMapper.Agx } });
+        _view.AddChild(new DirectionalLight3D { LightEnergy = 2.4f, LightColor = new Color(1, .93f, .82f), RotationDegrees = new Vector3(-35, 40, 0) }); _view.AddChild(new DirectionalLight3D { LightEnergy = 1.1f, LightColor = new Color(.4f, .6f, 1), RotationDegrees = new Vector3(10, 215, 0) });
+    }
+
+    public void Set(string model, int empire)
+    {
+        if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var b = m.GetAabb(); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } _camera.LookAtFromPosition(new Vector3(0, r * .72f, r * 2.55f), new Vector3(0, -r * .05f, 0)); _camera.Fov = 26;
+    }
+
+    public override void _Process(double delta) { if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * .45f, 0); }
+}

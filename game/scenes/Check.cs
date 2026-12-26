@@ -8,7 +8,7 @@ using Space4X.Sim;
 
 namespace Space4X.Game;
 
-/// <summary>Self-check with real mouse and key events: godot --path game -- --check [--out folder]. It keeps its saves in a temporary folder.</summary>
+/// <summary>Self-check with real mouse and key events: godot --path game -- --check [--out folder] [--only play,sizes,saves,defeat,speed]. It keeps its saves in a temporary folder.</summary>
 public partial class Main
 {
     private int _bad; private string? _out;
@@ -24,8 +24,12 @@ public partial class Main
     private async Task Click(Vector2 p, MouseButton button = MouseButton.Left)
     {
         GetViewport().PushInput(new InputEventMouseMotion { Position = p, GlobalPosition = p }, true); await Frames(1);
-        foreach (bool down in new[] { true, false }) { GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, Position = p, GlobalPosition = p }, true); await Frames(1); }
-        await Frames(2);
+        await Tap(p, button); await Frames(2);
+    }
+
+    private async Task Tap(Vector2 p, MouseButton button, bool twice = false)
+    {
+        foreach (bool down in new[] { true, false }) { GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = down, DoubleClick = twice && down, Position = p, GlobalPosition = p }, true); await Frames(1); }
     }
 
     private async Task Press(Key key) { foreach (bool down in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = key, Pressed = down }, true); await Frames(3); }
@@ -35,7 +39,7 @@ public partial class Main
     /// <summary>Finds a visible, enabled button by its text, scrolls to it and clicks it with the mouse.</summary>
     private async Task Push(Node where, string text, int which = 0)
     {
-        await Frames(3); var b = All<Button>(where).Where(x => x.IsVisibleInTree() && x.Text == text).Skip(which).FirstOrDefault();
+        await Frames(3); var b = All<Button>(where).Where(x => x.IsVisibleInTree() && (x.Text == text || (x.Text == "" && x.TooltipText == text))).Skip(which).FirstOrDefault();
         if (b is null || b.Disabled) { Expect(false, $"button \"{text}\" is {(b is null ? "missing" : "off: " + b.TooltipText)}"); return; }
         for (Node? n = b.GetParent(); n is not null; n = n.GetParent()) if (n is ScrollContainer s) s.EnsureControlVisible(b);
         await Frames(2); await Click(b.GetGlobalRect().GetCenter());
@@ -45,6 +49,8 @@ public partial class Main
     {
         if (_out is null) return; await Frames(3); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng($"{_out}/{name}.png");
     }
+
+    private async Task Outside() { await Frames(3); if (_map.Inside >= 0) await Press(Key.Escape); }
 
     private async Task ClickSystem(int id, MouseButton button = MouseButton.Left)
     {
@@ -56,8 +62,8 @@ public partial class Main
         var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--out"); _out = at >= 0 ? args[at + 1] : null;
         try
         {
-            DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); Texts.Language = "es"; await Frames(5);
-            await PlayGame(); await Sizes(); await SavesAndMenu(); await Defeat(); await Speed();
+            DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
+            string only = Arg("--only", "play,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -71,9 +77,9 @@ public partial class Main
         await Push(_menu, Texts.Get("empire.1")); await Push(_menu, "60"); All<LineEdit>(_menu).First().Text = "7"; await Push(_menu, Texts.Get("start"));
         await Until(() => Now.Human == 0 && Now.Seed == 7, "a game starts from the menu"); await Frames(3);
         Expect(Now.Me!.Species == 1 && Now.Systems.Length == 60 && Now.Empires.Length == 4 && _host.Speed == 0, "with the chosen empire, size and rivals, and paused");
-        await Picture("help");
+        await Until(() => _map.Inside == Now.Me!.Capital, "the player begins at home"); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Picture("help"); await Space();
 
-        await Push(_warnings, "⚠ " + Texts.Get("warn.research")); Expect(_tab == Tab.Research, "the warning about research opens its page");
+        await Push(_warnings, Texts.Get("warn.research")); Expect(_tab == Tab.Research, "the warning about research opens its page");
         await Push(_page, Texts.Get("research", Amount(Now.TechCosts[1]))); await Until(() => Now.Me!.Research >= 0, "research starts while paused"); await Picture("research");
 
         int home = Now.Me!.Capital, next = Now.Lanes.Select(l => l.A == home ? l.B : l.B == home ? l.A : -1).First(x => x >= 0);
@@ -107,10 +113,23 @@ public partial class Main
         _host.Speed = 0; await Frames(10); Expect(Now.Day >= 45 * 360 || !Now.Me!.Alive, $"the game goes on to year {Now.Day / 360} with {Now.Me!.Systems} systems"); _alert.Visible = false;
     }
 
+    /// <summary>In and out of systems with the mouse and the keys.</summary>
+    private async Task Space()
+    {
+        int home = Now.Me!.Capital; await Press(Key.Escape); Expect(_map.Inside < 0 && !_shade.Visible, "Esc goes out to the galaxy");
+        _map.Centre(home); await Frames(2); var p = _map.GlobalPosition + _map.PositionOf(home); Expect(p.DistanceTo(_map.GetGlobalRect().GetCenter()) < 60, "the middle of the map is the middle of the free space");
+        await Tap(p, MouseButton.Left, twice: true); await Frames(3); Expect(_map.Inside == home && _map.Selected == home, "two clicks go into a system");
+        var world = _map.Near.Globes[0]; var at = _map.GlobalPosition + _map.PositionOf(world); await Click(at); await Frames(3); Expect(_map.Following == world.Planet && (_map.GlobalPosition + _map.PositionOf(world)).DistanceTo(_map.GetGlobalRect().GetCenter()) < 30, "a click on a world brings the camera to it"); await Picture("world");
+        await Push(_back, Texts.Get("galaxy")); Expect(_map.Inside < 0, "the button goes back to the galaxy");
+        p = _map.GlobalPosition + _map.PositionOf(home); for (int i = 0; i < 40 && _map.Inside < 0; i++) { await Tap(p, MouseButton.WheelUp); }
+        Expect(_map.Inside == home, "the wheel goes in too"); p = _map.GetGlobalRect().GetCenter(); for (int i = 0; i < 40 && _map.Inside >= 0; i++) { await Tap(p, MouseButton.WheelDown); }
+        Expect(_map.Inside < 0, "and out"); await Push(_tabs, Texts.Get("tab.System")); await Picture("before-enter"); await Push(_page, Texts.Get("enter")); Expect(_map.Inside == home, "and so does the button of the page"); await Outside();
+    }
+
     private async Task Sizes()
     {
         // A rich empire, so that every page is full.
-        _host.AutoPause = false; _host.NewGame(new Setup(15), 0, Duties.All); await Until(() => Now.Seed == 15, "a game that goes well"); _host.Speed = 4;
+        _host.AutoPause = false; StartGame(new Setup(15), true); _host.NewGame(new Setup(15), 0, Duties.All); await Until(() => Now.Seed == 15, "a game that goes well"); _host.Speed = 4;
         await Until(() => Now.Day > 60 * 360, "sixty years later"); _host.Speed = 0; await Frames(10); _host.Alerts.Clear(); _alert.Visible = false; Expect(Now.Me!.Colonies >= 15 && Now.Fleets.Count(f => f.Owner == 0) >= 2, $"with {Now.Me.Colonies} colonies and {Now.Fleets.Count(f => f.Owner == 0)} fleets");
         foreach (var size in new[] { new Vector2I(1024, 600), new Vector2I(1280, 720), new Vector2I(1920, 1080), new Vector2I(2560, 1440) }) foreach (string language in Texts.Languages)
         {
@@ -131,11 +150,12 @@ public partial class Main
 
     private async Task SavesAndMenu()
     {
-        int day = Now.Day; await Press(Key.Escape); Expect(_shade.Visible, "Esc opens the menu"); await Push(_menu, Texts.Get("save")); await Until(() => System.IO.File.Exists(SavePath), "the game is saved"); await Until(() => _menu.Message == Texts.Get("saved"), "and the menu says so");
+        if (!_started) { StartGame(new Setup(15), true); await Until(() => Now.Human == 0 && _map.Inside >= 0, "a game to save"); _host.Delegate(Duties.All, true); await Until(() => Now.Duties == Duties.All, "with its advisors"); }
+        int day = Now.Day; await Outside(); await Press(Key.Escape); Expect(_shade.Visible, "Esc opens the menu"); await Push(_menu, Texts.Get("save")); await Until(() => System.IO.File.Exists(SavePath), "the game is saved"); await Until(() => _menu.Message == Texts.Get("saved"), "and the menu says so");
         await Push(_menu, "100"); await Push(_menu, Texts.Get("watch")); await Until(() => Now.Human < 0, "bots can be watched"); await Until(() => Now.Day > 30, "and they play at once"); await Picture("watch");
-        await Press(Key.Escape); await Push(_menu, Texts.Get("load")); await Until(() => Now.Human == 0 && Now.Day == day && Now.Duties == Duties.All, "loading brings back the game with its advisors");
+        await Outside(); await Press(Key.Escape); await Push(_menu, Texts.Get("load")); await Until(() => Now.Human == 0 && Now.Day == day && Now.Duties == Duties.All, "loading brings back the game with its advisors");
         await Until(() => !_shade.Visible && _status.Text == Texts.Get("loaded"), "and says so");
-        System.IO.File.WriteAllText(SavePath, "broken"); await Press(Key.Escape);
+        System.IO.File.WriteAllText(SavePath, "broken"); await Outside(); await Press(Key.Escape);
         for (int i = 1; i <= 2; i++) { _menu.Message = ""; await Push(_menu, Texts.Get("load")); await Until(() => _menu.Message == Texts.Get("badsave"), $"a broken save is reported in the menu, time {i}"); }
         await Picture("badsave"); System.IO.File.Delete(SavePath); System.IO.Directory.CreateDirectory(SavePath); await Push(_menu, Texts.Get("save")); await Until(() => _menu.Message == Texts.Get("nosave"), "a save that fails is not called saved"); System.IO.Directory.Delete(SavePath);
         await Push(_menu, Texts.Get("back")); Expect(!_shade.Visible && Now.Day == day && Now.Human == 0, "and the game stays"); _host.Speed = 0;
@@ -143,7 +163,7 @@ public partial class Main
 
     private async Task Defeat()
     {
-        _host.NewGame(new Setup(2, 60, 4), 0); await Until(() => Now.Seed == 2 && Now.Human == 0, "a game where the player does nothing"); bool war = false; ulong end = Time.GetTicksMsec() + 25_000; await Frames(3);
+        if (!_started) StartGame(new Setup(2), true); _host.NewGame(new Setup(2, 60, 4), 0); await Until(() => Now.Seed == 2 && Now.Human == 0, "a game where the player does nothing"); bool war = false; ulong end = Time.GetTicksMsec() + 25_000; await Frames(3);
         while (Now.Me!.Alive && Now.Day < 150 * 360 && Time.GetTicksMsec() < end)
         {
             if (_alert.Visible) { if (!war) { war = true; Expect(_host.Speed == 0, "a declaration of war pauses the game and tells the player"); await Picture("alert"); } await Push(_alertButtons, Texts.Get("ok")); }
@@ -156,18 +176,18 @@ public partial class Main
 
     private async Task Speed()
     {
-        GetWindow().Size = new Vector2I(2560, 1440);
+        if (!_started) StartGame(new Setup(1), true); GetWindow().Size = new Vector2I(2560, 1440);
         foreach (var (seed, systems, empires) in new[] { (15, 100, 4), (6, 300, 8) })
         {
             _host.AutoPause = false; _host.NewGame(new Setup((ulong)seed, systems, empires), 0, Duties.All); await Until(() => Now.Systems.Length == systems, $"{systems} systems and {empires} empires"); await Frames(3); _host.Speed = 4;
             ulong end = Time.GetTicksMsec() + 20_000; while (Now.Day < 40 * 360 && Time.GetTicksMsec() < end) await Frames(1);
-            foreach (var tab in new[] { Tab.System, Tab.Colonies, Tab.Fleets })
+            foreach (var (tab, inside) in new[] { (Tab.System, false), (Tab.Colonies, false), (Tab.Fleets, false), (Tab.System, true), (Tab.Fleets, true) })
             {
-                if (tab == Tab.System) Choose(Now.Me!.Capital); SetTab(tab); _alert.Visible = false; _host.Alerts.Clear(); _host.Speed = 4; await Frames(5); var ms = new double[400]; ulong last = Time.GetTicksUsec();
+                if (inside) { int busy = Now.Fleets.Where(f => f.From == f.To).GroupBy(f => f.From).OrderByDescending(g => g.Sum(f => f.Size)).First().Key; _map.Enter(busy); await Until(() => _map.Inside == busy && _map.Painter.Idle, "a system with many ships", 5); } else if (tab == Tab.System) { _map.Leave(); await Frames(3); Choose(Now.Me!.Capital); } SetTab(tab); _alert.Visible = false; _host.Alerts.Clear(); _host.Speed = 4; await Frames(5); var ms = new double[400]; ulong last = Time.GetTicksUsec();
                 for (int i = 0; i < ms.Length; i++) { await Frames(1); ulong now = Time.GetTicksUsec(); ms[i] = (now - last) / 1000.0; last = now; }
-                Array.Sort(ms); double mean = ms.Average(); Expect(mean < 16.6, FormattableString.Invariant($"{systems} systems, {tab}: {mean:F1} ms a frame, p99 {ms[395]:F1} ms ({Now.Me!.Colonies} own colonies, year {Now.Day / 360})"));
+                Array.Sort(ms); double mean = ms.Average(); Expect(mean < 16.6, FormattableString.Invariant($"{systems} systems, {tab}{(inside ? " inside a system" : "")}: {mean:F1} ms a frame, p99 {ms[395]:F1} ms ({Now.Me!.Colonies} own colonies, year {Now.Day / 360})"));
             }
-            await Picture($"{systems}-systems");
+            await Picture($"{systems}-systems"); _map.Leave(); await Frames(20); await Picture($"{systems}-galaxy");
         }
     }
 }

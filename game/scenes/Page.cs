@@ -4,20 +4,29 @@ using Godot;
 
 namespace Space4X.Game;
 
-/// <summary>A button of a page. <paramref name="Tip"/> explains it, or why it is off.</summary>
-public sealed record Act(string Text, Action Do, bool Enabled = true, bool On = false, string? Tip = null);
+/// <summary>A button of a page. <paramref name="Tip"/> explains it, or why it is off. A <paramref name="Short"/> one shows its icon alone and its text when the mouse is on it.</summary>
+public sealed record Act(string Text, Action Do, bool Enabled = true, bool On = false, string? Tip = null, string? Icon = null, bool Short = false);
 
 /// <summary>
 /// Content that is described again on every refresh and reuses its controls, so nothing flickers and a button is never replaced while it is being pressed.
 /// </summary>
 public partial class Page : VBoxContainer
 {
-    private int _at;
+    private int _at; private float _in = 1;
 
     public Page() { AddThemeConstantOverride("separation", 6); SizeFlagsHorizontal = SizeFlags.ExpandFill; }
 
     public void Begin() => _at = 0;
     public void End() { while (GetChildCount() > _at) { var c = GetChild(_at); RemoveChild(c); c.QueueFree(); } }
+
+    /// <summary>The content comes in again, one line after the other.</summary>
+    public void Arrive() => _in = 0;
+
+    public override void _Process(double delta)
+    {
+        if (_in >= 1) return; _in = Mathf.Min(1, _in + (float)delta * 2.6f); int n = 0; float all = Mathf.Min(14, GetChildCount());
+        foreach (var c in GetChildren().OfType<CanvasItem>()) { float a = Mathf.Clamp(_in * 2 - Mathf.Min(n++, 14) / Mathf.Max(1, all), 0, 1); c.Modulate = new Color(1, 1, 1, _in >= 1 ? 1 : 1 - Mathf.Pow(1 - a, 3)); }
+    }
 
     private T Next<T>() where T : Control, new()
     {
@@ -32,11 +41,32 @@ public partial class Page : VBoxContainer
         l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", color ?? new Color("dfe4ef"));
     }
 
-    public void Title(string text, Color? color = null) => Text(text, color ?? new Color("9fc7ff"), 19);
-    public void Note(string text) => Text(text, new Color("98a2ba"), 14);
-    public void Line() => Next<HSeparator>();
-    public void Bar(double percent) { var b = Next<ProgressBar>(); b.Value = percent; b.CustomMinimumSize = new Vector2(0, 18); }
+    public void Title(string text, Color? color = null) => Text(text, color ?? new Color("9fc7ff"), 21);
+    public void Note(string text) => Text(text, new Color("a7b2ca"), 14);
+    public void Line() => Next<Rule>();
+    public void Bar(string name, string text, double part, Color tint) => Next<Meter>().Set(name, text, (float)part, tint);
     public void Buttons(params Act[] acts) => Next<ButtonRow>().Set(acts);
+    public void Hero(Sight sight, string title, string note, Color? color = null, int size = 64, int font = 17, Action? press = null, string? tip = null) => Next<Hero>().Set(sight, title, note, color ?? Colors.White, size, font, press, tip);
+    public void Ships(int empire, params (string Model, string Name, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
+}
+
+/// <summary>Ships side by side, each with its name and buttons.</summary>
+public partial class ShipRow : HBoxContainer
+{
+    public ShipRow() { SizeFlagsHorizontal = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 6); }
+
+    public void Set(int empire, (string Model, string Name, Act[] Acts)[] ships)
+    {
+        while (GetChildCount() < ships.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; c.AddChild(new Showcase()); c.AddChild(new Label { HorizontalAlignment = HorizontalAlignment.Center }); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center }); AddChild(c); }
+        for (int i = 0; i < ships.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(ships[i].Model, empire); c.GetChild<Label>(1).Text = ships[i].Name; c.GetChild<ButtonRow>(2).Set(ships[i].Acts); }
+    }
+}
+
+/// <summary>A thin line that fades at its ends.</summary>
+public partial class Rule : Control
+{
+    public Rule() { CustomMinimumSize = new Vector2(0, 11); MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
+    public override void _Draw() { var c = new Color(.45f, .65f, 1, .38f); var no = new Color(c, 0); DrawPolygon([new(0, 5), new(Size.X * .3f, 5), new(Size.X, 5), new(Size.X, 6), new(Size.X * .3f, 6), new(0, 6)], [c, c, no, no, c, c]); }
 }
 
 public partial class ButtonRow : HFlowContainer
@@ -53,25 +83,39 @@ public partial class ButtonRow : HFlowContainer
 
 public partial class ActButton : Button
 {
-    private Action? _do, _held;
+    private Action? _do, _held; private float _hover, _press; private string? _icon;
+    private static readonly System.Collections.Generic.Dictionary<string, StyleBoxFlat> Boxes = new[] { ("normal", "1d2a45", .62f, "3a5684"), ("hover", "2a4270", .80f, "6fa8ee"), ("pressed", "2763ad", .88f, "8cc3ff"), ("hover_pressed", "3276c8", .92f, "b3d8ff"), ("disabled", "141b2b", .45f, "232f49") }
+        .ToDictionary(x => x.Item1, x => { var b = new StyleBoxFlat { BgColor = new Color(x.Item2, x.Item3), BorderColor = new Color(x.Item4), ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4 }; b.SetCornerRadiusAll(6); b.SetBorderWidthAll(1); return b; });
 
     public ActButton()
     {
         ToggleMode = true; FocusMode = FocusModeEnum.None; // the space bar belongs to the pause
-        CustomMinimumSize = new Vector2(0, 32);
-        AddThemeFontSizeOverride("font_size", 14);
-        foreach (var (state, colour) in new[] { ("normal", "222a3d"), ("hover", "31405f"), ("pressed", "2f6db3"), ("hover_pressed", "3a7dc6"), ("disabled", "171b27") })
-        {
-            var box = new StyleBoxFlat { BgColor = new Color(colour), ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4 };
-            box.SetCornerRadiusAll(5); AddThemeStyleboxOverride(state, box);
-        }
+        CustomMinimumSize = new Vector2(0, 32); AddThemeFontSizeOverride("font_size", 14); AddThemeConstantOverride("icon_max_width", 18); AddThemeConstantOverride("h_separation", 7); foreach (var (state, box) in Boxes) AddThemeStyleboxOverride(state, box);
+        AddThemeColorOverride("icon_disabled_color", new Color(1, 1, 1, .35f));
         // The action is the one on the button when the mouse went down, even if the page changes before it goes up.
-        ButtonDown += () => _held = _do; Pressed += () => { SetPressedNoSignal(!ButtonPressed); _held?.Invoke(); };
+        ButtonDown += () => { _held = _do; _press = 1; }; Pressed += () => { SetPressedNoSignal(!ButtonPressed); _held?.Invoke(); };
     }
 
     public void Set(Act a)
     {
-        _do = a.Do; if (Text != a.Text) Text = a.Text; if (Disabled == a.Enabled) Disabled = !a.Enabled;
-        TooltipText = a.Tip ?? ""; if (ButtonPressed != a.On) SetPressedNoSignal(a.On);
+        _do = a.Do; string text = a.Short ? "" : a.Text; if (Text != text) Text = text; IconAlignment = a.Short ? HorizontalAlignment.Center : HorizontalAlignment.Left; CustomMinimumSize = new Vector2(a.Short ? 40 : 0, 32); if (Disabled == a.Enabled) Disabled = !a.Enabled; if (_icon != a.Icon) { _icon = a.Icon; Icon = Icons.Of(a.Icon); }
+        TooltipText = a.Tip ?? (a.Short ? a.Text : ""); if (ButtonPressed != a.On) SetPressedNoSignal(a.On);
+    }
+
+    public override void _Process(double delta)
+    {
+        float goal = !Disabled && IsHovered() ? 1 : 0; if (goal == 0 && _hover < .01f && _press < .01f && !ButtonPressed) { if (_hover + _press > 0) { _hover = _press = 0; QueueRedraw(); } return; }
+        if (!IsVisibleInTree()) return; _hover = Mathf.Lerp(_hover, goal, 1 - Mathf.Exp(-14 * (float)delta)); _press = Mathf.Max(0, _press - (float)delta * 3.2f); QueueRedraw();
+    }
+
+    /// <summary>A light under the button that opens when the mouse comes, and a flash when it is pressed.</summary>
+    public override void _Draw()
+    {
+        float on = Mathf.Max(_hover, ButtonPressed ? .75f + .12f * Mathf.Sin(Time.GetTicksMsec() * .003f) : 0); if (on > .01f)
+        {
+            float w = (Size.X - 12) * .5f * on, y = Size.Y - 2, m = Size.X / 2; var c = new Color(.62f, .85f, 1, .95f * on); var no = new Color(c, 0); DrawPolygon([new(m - w, y), new(m, y), new(m + w, y), new(m + w, y + 2), new(m, y + 2), new(m - w, y + 2)], [no, c, no, no, c, no]);
+            DrawPolygon([new(m - w, y), new(m + w, y), new(m + w * .7f, y - 12), new(m - w * .7f, y - 12)], [new Color(c, .20f * on), new Color(c, .20f * on), no, no]);
+        }
+        if (_press > .01f) DrawRect(new Rect2(1, 1, Size.X - 2, Size.Y - 2), new Color(.8f, .92f, 1, .35f * _press));
     }
 }
