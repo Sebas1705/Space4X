@@ -15,7 +15,8 @@ public sealed record TechDef(string Id, int Cost, int Levels, string[] Requires,
 public sealed record RulesDef(
     int DaysPerMonth, int StartOre, int StartPower, int StartFood, int StartPops, int SurveyDays, int ClaimDays, int ClaimCost, int ColonizeDays,
     int ColonizeCost, int ColonyPops, int SystemUpkeep, int ColonyBaseOre, int StorageBase, int StoragePerColony, int FoodPerPop, int GrowthPerMille, int MinHabitability, int TechCostPerColonyPercent,
-    int CommandWidth, int FirePercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent);
+    int CommandWidth, int FirePercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent,
+    int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent);
 
 /// <summary>The rules as data. Amounts are thousandths; durations are days; everything else is whole numbers or percentages.</summary>
 public sealed class Content
@@ -24,6 +25,7 @@ public sealed class Content
     public required ShipDef[] Ships { get; init; }
     public required SpeciesDef[] Species { get; init; }
     public required TechDef[] Techs { get; init; }
+    public required FindDef[] Finds { get; init; }
     public required RulesDef Rules { get; init; }
     public ulong Hash { get; private set; }
 
@@ -51,7 +53,7 @@ public sealed class Content
         catch (JsonException e) { throw new InvalidDataException("Invalid content: " + e.Message, e); }
         c.Validate();
         // Hash the parsed rules, not the text: line endings and spacing do not matter.
-        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Rules }));
+        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Rules }));
         return c;
     }
 
@@ -66,6 +68,18 @@ public sealed class Content
         Need(Ships.Length > 0 && Ships.All(s => s is { Attack: > 0, Hull: > 0, Cost: > 0, Days: > 0, Size: > 0, Speed: > 0, Upkeep: >= 0 }), "ship values must be positive");
         Need(Species.Length > 0 && Species.All(s => s is { Growth: > 0, Food: > 0, Ore: > 0, Power: > 0, Insight: > 0 }), "species values must be positive");
         Need(Techs.All(t => t is { Cost: > 0, Levels: > 0, Percent: > 0 }), "tech values must be positive");
+        Unique(Finds.Select(f => f.Id), "find"); Need(Finds.Any(f => f is { Chain: false, World: false }), "some find must fit everywhere");
+        foreach (var f in Finds)
+        {
+            Unique(f.Choices.Select(c => c.Id), $"answer of {f.Id}"); Need(f.Choices.Length >= 2 && f.Choices[^1].Cost == 0, $"find {f.Id} needs two answers, and the last one free: it is taken when nobody decides");
+            foreach (var c in f.Choices)
+            {
+                Need(c.Cost >= 0 && c.Odds is > 0 and <= 100 && (c.Bad is null) == (c.Odds == 100), $"answer {f.Id}.{c.Id} needs odds and a bad outcome together");
+                foreach (var o in new[] { c.Good, c.Bad }) if (o is not null)
+                    Need((o.Effect is null) == (o.Percent == 0) && o.Days >= 0 && o.Reveal >= 0 && o.People >= 0 && o.Unrest is >= 0 and <= 100 && o.Ships >= 0 && (o.Ships > 0) == Ships.Any(s => s.Id == o.Ship)
+                        && (o.Next.Length == 0 || Finds.Any(x => x.Id == o.Next && x.Chain)) && (o.Habitability == 0 || f.World), $"answer {f.Id}.{c.Id} has an impossible outcome");
+            }
+        }
         Need(typeof(RulesDef).GetProperties().All(p => p.PropertyType != typeof(int) || (int)p.GetValue(Rules)! > 0), "rules must be positive");
         Prey = Ships.Select(s => s.StrongAgainst.Length == 0 ? -1 : Array.FindIndex(Ships, o => o.Id == s.StrongAgainst)).ToArray();
         for (int i = 0; i < Ships.Length; i++) Need(Prey[i] >= 0 || Ships[i].StrongAgainst.Length == 0, $"ship {Ships[i].Id} names an unknown ship");

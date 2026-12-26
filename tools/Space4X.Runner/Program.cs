@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics;
 using Space4X.Ai;
 using Space4X.Sim;
@@ -21,8 +22,9 @@ public static class Program
             case "run": return Run();
             case "delegation": return Delegation();
             case "fleets": return FleetTest();
+            case "finds": return Finds();
             case "bench": return Bench();
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, finds, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
         }
 
         int Run()
@@ -96,6 +98,56 @@ public static class Program
             });
             int share = pile * 100 / Math.Max(1, pile + split);
             Console.WriteLine($"one war of five years: single pile won {pile}, several fleets won {split}, even {even}: the pile wins {share} % of the decided wars"); return share <= 60 ? 0 : 1;
+        }
+
+        int Finds()
+        {
+            int surveys = 0, found = 0, decade = 10 * Year;
+            var opened = new int[(years + 9) / 10]; var alive = new int[opened.Length];
+            var chosen = content.Finds.Select(f => new int[f.Choices.Length]).ToArray();
+            var bad = content.Finds.Select(f => new int[f.Choices.Length]).ToArray();
+            var wins = new int[3];
+            foreach (var style in new[] { Answers.Best, Answers.Random, Answers.Last })
+            {
+                Parallel.For(0, games, many, g =>
+                {
+                    int me = g % empires; var w = new World(content, new Setup((ulong)(seed + g), systems, empires));
+                    var bots = Game.Bots(empires);
+                    if (style != Answers.Best)
+                    {
+                        bots[me] = new Bot(me, new Style(Finds: style)); Game.Play(w, bots, years * Year);
+                    }
+                    else
+                    {
+                        var known = new bool[systems];
+                        void Remember(Empire e) { for (int s = 0; s < systems; s++) known[s] |= e.Surveyed[s]; }
+                        foreach (var e in w.Empires) Remember(e);
+                        while (w.Day < years * Year)
+                        {
+                            int d = w.Day / decade;
+                            if (w.Day % decade == 0) Interlocked.Add(ref alive[d], w.Empires.Count(e => e.Alive));
+                            foreach (var b in bots) b.Act(w);
+                            foreach (var x in w.Events) if (x.Kind == EventKind.Decided) Remember(w.Empires[x.Empire]);
+                            w.Step();
+                            foreach (var x in w.Events)
+                            {
+                                if (x.Kind == EventKind.Surveyed && !known[x.A]) { Interlocked.Increment(ref surveys); if (w.Events.Any(y => y.Kind == EventKind.Found && y.Empire == x.Empire && y.A == x.A)) Interlocked.Increment(ref found); }
+                                if (x.Kind == EventKind.Found) Interlocked.Increment(ref opened[d]);
+                                if (x.Kind == EventKind.Decided) { Interlocked.Increment(ref chosen[x.B / 100][x.B % 100 / 2]); if (x.B % 2 == 1) Interlocked.Increment(ref bad[x.B / 100][x.B % 100 / 2]); }
+                            }
+                            foreach (var e in w.Empires) Remember(e);
+                            w.Events.Clear(); w.Log.Clear();
+                        }
+                    }
+                    int Held(int e) => w.Systems.Count(s => s.Owner == e); int mine = Held(me);
+                    if (mine > 0 && Enumerable.Range(0, empires).All(e => Held(e) <= mine)) Interlocked.Increment(ref wins[(int)style]);
+                });
+            }
+            int share = surveys == 0 ? 0 : found * 100 / surveys; double[] each = [.. opened.Select((n, d) => n / (double)Math.Max(1, alive[d]))];
+            Console.WriteLine($"first surveys with a find: {share} % of {surveys}\nfinds for each living empire, by decade: {string.Join("  ", each.Select(x => x.ToString("0.0", CultureInfo.InvariantCulture)))}");
+            for (int f = 0; f < chosen.Length; f++) { int all = Math.Max(1, chosen[f].Sum()); Console.WriteLine($"  {content.Finds[f].Id,-16}{chosen[f].Sum(),6}  {string.Join("   ", content.Finds[f].Choices.Select((c, i) => $"{c.Id} {chosen[f][i] * 100 / all} %" + (c.Bad is null ? "" : $" (wrong {bad[f][i] * 100 / Math.Max(1, chosen[f][i])} %)")))}"); }
+            Console.WriteLine($"holds most systems at the end, of {games} games: best answers {wins[0]}, random {wins[1]}, always the last {wins[2]}");
+            return share is >= 25 and <= 41 && each.Length >= 4 && each[3] >= 1 ? 0 : 1;
         }
 
         int Bench()

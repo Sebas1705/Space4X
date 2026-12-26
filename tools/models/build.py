@@ -1,4 +1,4 @@
-"""Builds every ship and station of the game with Blender, from nothing but this file.
+"""Builds every ship, station and find of the game with Blender, from nothing but this file.
 
 Usage: blender -b --factory-startup -P tools/models/build.py -- <output folder> [name ...]
 A model has the parts hull, dark, paint, glow and window as materials; the game replaces them. Objects called turn_* rotate.
@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 PI = math.pi
-MATERIALS = ("hull", "dark", "paint", "glow", "window")
+MATERIALS = ("hull", "dark", "paint", "glow", "window", "stone", "crystal")
 
 
 class Model:
@@ -139,8 +139,8 @@ class Model:
         h = min(hits, key=lambda x: x[3])
         return h[0], h[1]
 
-    def finish(self, folder, far_triangles=2600):
-        """Joins what does not move, darkens the corners and writes both files."""
+    def finish(self, folder, far=True, far_triangles=2600):
+        """Joins what does not move, darkens the corners and writes the model, and also a light one for the map if it is a ship."""
         select(self.objects)
         bpy.ops.object.convert(target="MESH")
         fixed = {}
@@ -156,6 +156,9 @@ class Model:
         self.shade()
         triangles = sum(len(p.vertices) - 2 for o in self.objects for p in o.data.polygons)
         export(f"{folder}/{self.name}.glb")
+        if not far:
+            print(f"MODEL {self.name}: {triangles} triangles")
+            return
 
         for e in [o for o in bpy.context.scene.objects if o.type == "EMPTY" and o.name.startswith("flame")]:
             bpy.data.objects.remove(e)
@@ -525,7 +528,154 @@ def yard(m):
         m.add(crane, "dark", .01, parent=e)
 
 
-MODELS = {f.__name__: f for f in (needle, arc, aegis, explorer, freighter, station, yard)}
+# ---- finds: nobody knows who made them ---------------------------------------------------------------------------------------
+
+
+def shift(bm, matrix):
+    bmesh.ops.transform(bm, matrix=matrix, verts=bm.verts[:])
+    return bm
+
+
+def wreck(m):
+    """A warship broken in two, with its ribs open and its pieces still around it."""
+    halves = ((Matrix.Translation((.35, 1.15, .22)) @ Matrix.Rotation(.32, 4, "Z") @ Matrix.Rotation(.5, 4, "Y"), 1), (Matrix.Translation((-.2, -.85, -.1)) @ Matrix.Rotation(-.14, 4, "Z"), -1))
+    for at, way in halves:
+        body = loft([(.12 * way, 0, 0, .52, .36, .55), (.7 * way, 0, 0, .56, .38, .55), (1.4 * way, 0, 0, .46, .33, .55), (2.0 * way, 0, -.03, .22 if way > 0 else .42, .16 if way > 0 else .32, .55)])
+        torn = [f for f in body.faces if all(abs(v.co.y) < .13 for v in f.verts)]
+        bmesh.ops.delete(body, geom=torn, context="FACES_ONLY")
+        m.armour(body, .03, 2, .5)
+        gone = [f for f in body.faces if abs(f.calc_center_median().y) < 1.0 and m.rng.random() < .30]  # plates that flew away
+        bmesh.ops.delete(body, geom=gone, context="FACES")
+        m.add(shift(body, at), "hull", 0)
+        ribs = bmesh.new()
+        for i in range(7):
+            ring(ribs, .30 + .10 * (i % 2), .02, .02, 20, axis="Y", centre=(0, (.0 + i * .2) * way, 0))
+        for i in range(6):
+            a = i * PI / 3
+            box(ribs, (.36 * math.cos(a), .55 * way, .27 * math.sin(a)), (.03, 1.3 + .5 * m.rng.random(), .03))
+        for i in range(9):  # beams that stick out of the wound
+            a, l = m.rng.uniform(0, 2 * PI), m.rng.uniform(.2, .6)
+            box(ribs, (0, 0, 0), (.025, l, .025), matrix=Matrix.Translation((.33 * math.cos(a), -.05 * way, .24 * math.sin(a))) @ Matrix.Rotation(m.rng.uniform(-.7, .7), 4, "X") @ Matrix.Rotation(m.rng.uniform(-.7, .7), 4, "Z"))
+        m.add(shift(ribs, at), "dark", 0)
+        core = bmesh.new()
+        tube(core, (0, .3 * way, 0), [(0, .07), (.5 * way, .05)], segments=10)
+        m.add(shift(core, at), "glow" if way < 0 else "dark", 0)
+        stripe = bmesh.new()
+        box(stripe, (0, 1.25 * way, .335), (.5, .12, .03))
+        m.add(shift(stripe, at), "paint", 0)
+    for k in range(5):
+        e = m.pivot(f"piece{k}", (m.rng.uniform(-1.1, 1.1), m.rng.uniform(-.6, .7), m.rng.uniform(-.8, .8)), (m.rng.uniform(0, 3), m.rng.uniform(0, 3), 0))
+        bits = bmesh.new()
+        for _ in range(3):
+            box(bits, (0, 0, 0), (m.rng.uniform(.1, .32), m.rng.uniform(.1, .3), .03), matrix=Matrix.Translation((m.rng.uniform(-.15, .15), m.rng.uniform(-.15, .15), m.rng.uniform(-.1, .1))) @ Matrix.Rotation(m.rng.uniform(0, 3), 4, "X"))
+        m.add(bits, "hull", .006, parent=e)
+
+
+def relic(m):
+    """Broken rings of stone around a pillar that still has light in its signs."""
+    pillar = bmesh.new()
+    tube(pillar, (0, 0, -1.5), [(0, .02), (.35, .2), (.6, .26), (.75, .2), (2.25, .2), (2.4, .26), (2.65, .2), (3.0, .02)], segments=6, axis="Z")
+    m.add(m.armour(pillar, .02, 1, .4), "stone", .01)
+    signs = bmesh.new()
+    for i in range(6):
+        for k in range(9):
+            if m.rng.random() < .75:
+                box(signs, (0, 0, 0), (.012, .035 + .07 * m.rng.random(), .02 + .05 * m.rng.random()), matrix=Matrix.Rotation((i + .5) * PI / 3, 4, "Z") @ Matrix.Translation((.178, m.rng.uniform(-.02, .02), -.62 + k * .155)))
+    m.add(signs, "glow", 0)
+    for k, (radius, arcs, tilt) in enumerate(((1.0, ((.2, 2.6), (3.0, 5.6)), .25), (1.55, ((.6, 2.2), (2.5, 3.6), (4.2, 5.9)), -.35))):
+        e = m.pivot(f"ring{k}", (0, 0, 0), (tilt, tilt * .6, 0))
+        for a, b in arcs:
+            stone = bmesh.new()
+            ring(stone, radius, .09, .13, max(8, int((b - a) * 12)), a, b)
+            m.add(m.armour(stone, .018, 2, .3), "stone", .008, parent=e)
+        lamps = bmesh.new()
+        for a, b in arcs:
+            for i in range(int((b - a) * 7)):
+                if m.rng.random() < .8:
+                    box(lamps, (0, 0, 0), (.012, .05, .11), matrix=Matrix.Rotation(a + .1 + i / 7, 4, "Z") @ Matrix.Translation((radius + .098, 0, 0)))
+        m.add(lamps, "glow", 0, parent=e)
+    e = m.pivot("piece", (0, 0, 0))
+    chips = bmesh.new()
+    for _ in range(14):
+        a, r, s = m.rng.uniform(0, 2 * PI), m.rng.uniform(1.0, 1.9), m.rng.uniform(.03, .11)
+        box(chips, (0, 0, 0), (s, s * 1.5, s * .8), matrix=Matrix.Translation((r * math.cos(a), r * math.sin(a), m.rng.uniform(-.5, .5))) @ Matrix.Rotation(a * 3, 4, (1, 1, .3)))
+    m.add(chips, "stone", .006, parent=e)
+
+
+def probe(m):
+    """A machine that somebody sent here a very long time ago: a drum, a wide dish and long arms."""
+    drum = bmesh.new()
+    tube(drum, (0, -.5, 0), [(0, .2), (.08, .42), (.75, .42), (.85, .3), (1.0, .3)], segments=12)
+    m.add(m.armour(drum, .02, 2, .3), "hull", .008)
+    dish = bmesh.new()
+    tube(dish, (0, .5, 0), [(0, .12), (.06, .5), (.2, .86), (.38, 1.1), (.40, 1.1), (.24, .84), (.10, .48), (.05, .1)], segments=40)
+    m.add(dish, "hull", 0)
+    ribs = bmesh.new()
+    for i in range(12):
+        box(ribs, (0, 0, 0), (.02, .03, .62), matrix=Matrix.Rotation(i * PI / 6, 4, "Y") @ Matrix.Translation((0, .67, .78)) @ Matrix.Rotation(-.42, 4, "X"))
+    for i in range(3):
+        box(ribs, (0, 0, 0), (.02, .02, 1.15), matrix=Matrix.Rotation(i * 2 * PI / 3, 4, "Y") @ Matrix.Translation((0, 1.05, .5)) @ Matrix.Rotation(-1.02, 4, "X"))
+    m.add(ribs, "dark", 0)
+    eye = bmesh.new()
+    tube(eye, (0, 1.28, 0), [(0, .03), (.03, .09), (.12, .09), (.16, .04)], segments=16)
+    m.add(eye, "glow", 0)
+    for i, (a, l) in enumerate(((.4, 2.6), (2.5, 1.9), (4.4, 2.2))):
+        arm = bmesh.new()
+        q = Matrix.Rotation(a, 4, "Y") @ Matrix.Translation((0, -.1, .4))
+        for x, y in ((-.04, -.04), (.04, -.04), (0, .05)):
+            box(arm, (0, 0, 0), (.014, .014, l), matrix=q @ Matrix.Translation((x, y, l / 2)))
+        for k in range(int(l / .16)):
+            box(arm, (0, 0, 0), (.1, .012, .012), matrix=q @ Matrix.Translation((0, 0, k * .16)) @ Matrix.Rotation(k * 1.05, 4, "Z"))
+        m.add(arm, "dark", 0)
+        head = bmesh.new()
+        box(head, (0, 0, 0), (.2, .16, .24), matrix=q @ Matrix.Translation((0, 0, l)))
+        m.add(m.armour(head, .012, 1, .2), "paint" if i == 0 else "hull", .008)
+    lamps = bmesh.new()
+    for i in range(12):
+        box(lamps, (0, 0, 0), (.06, .02, .015), matrix=Matrix.Rotation(i * PI / 6 + .26, 4, "Y") @ Matrix.Translation((0, .05, .415)))
+    m.add(lamps, "window", 0)
+
+
+def crystal(m):
+    """Crystals that grow out of a rock."""
+    rock = bmesh.new()
+    bmesh.ops.create_icosphere(rock, subdivisions=4, radius=.8)
+    lumps = [(Vector([m.rng.gauss(0, 1) for _ in range(3)]).normalized(), m.rng.uniform(.5, .86)) for _ in range(22)]
+    for v in rock.verts:  # flat cuts make a rock out of a ball
+        for n, d in lumps:
+            over = v.co.dot(n) - d * .8
+            if over > 0:
+                v.co -= n * over * .92
+        v.co.z *= .72
+    m.add(rock, "stone", 0)
+    big, thin = bmesh.new(), bmesh.new()
+    for i in range(46):
+        way = Vector((m.rng.gauss(0, .75), m.rng.gauss(0, .75), abs(m.rng.gauss(.7, .5)) * (1 if i % 6 else -1))).normalized()
+        l, r = m.rng.uniform(.5, 1.0) * (1.75 if i < 7 else .8), m.rng.uniform(.05, .10) * (1.8 if i < 7 else 1)
+        q = Vector((0, 0, 1)).rotation_difference(way).to_matrix().to_4x4()
+        at = Matrix.Translation(way * .38) @ q @ Matrix.Rotation(m.rng.uniform(0, 1), 4, "Z")
+        shard = bmesh.new()
+        tube(shard, (0, 0, 0), [(0, r * .8), (l * .8, r), (l, r * .12)], segments=6, axis="Z")
+        shift(shard, at)
+        mesh = bpy.data.meshes.new("shard")
+        shard.to_mesh(mesh)
+        shard.free()
+        big.from_mesh(mesh)
+        if i < 16:
+            tube_at = bmesh.new()
+            tube(tube_at, (0, 0, 0), [(.1, r * .16), (l * .72, r * .10)], segments=5, axis="Z")
+            shift(tube_at, at)
+            tube_at.to_mesh(mesh)
+            tube_at.free()
+            thin.from_mesh(mesh)
+    o = m.add(big, "crystal", 0)
+    for p in o.data.polygons:
+        p.use_smooth = False
+    m.add(thin, "glow", 0)
+
+
+SHIPS = (needle, arc, aegis, explorer, freighter, station, yard)
+MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal)}
 
 
 def textures(folder):
@@ -591,4 +741,4 @@ if __name__ == "__main__":
         if not names or name in names:
             model = Model(name, 11 + i)
             build(model)
-            model.finish(folder)
+            model.finish(folder, far=build in SHIPS)

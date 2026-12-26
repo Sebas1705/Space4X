@@ -67,11 +67,19 @@ public static class Texts
         ["goal"] = ("You hold {0} % of the galaxy. With {1} % you win.", "Tienes el {0} % de la galaxia. Con el {1} % ganas."), ["you"] = ("you", "tú"), ["rel.war"] = ("At war for {0} months", "En guerra desde hace {0} meses"), ["rel.peace"] = ("At peace", "En paz"), ["rel.truce"] = ("Truce for {0} more months", "Tregua durante {0} meses más"),
         ["war"] = ("Declare war", "Declarar la guerra"), ["war.sure"] = ("Yes, go to war", "Sí, ir a la guerra"), ["peace"] = ("Offer peace", "Ofrecer la paz"), ["peace.accept"] = ("Accept peace", "Aceptar la paz"), ["show"] = ("Show capital", "Ver capital"),
         ["advisors"] = ("Hand over whatever you do not want to run yourself. Advisors use the same rules as you.", "Delega lo que no quieras llevar tú. Los asesores siguen las mismas reglas que tú."), ["autopause"] = ("Pause at important moments", "Pausar en los momentos importantes"),
-        ["duty.Survey"] = ("Exploration: survey new systems", "Exploración: explorar sistemas nuevos"), ["duty.Research"] = ("Science: choose the next technology", "Ciencia: elegir la próxima tecnología"), ["duty.Expand"] = ("Expansion: claim systems and found colonies", "Expansión: reclamar sistemas y fundar colonias"),
+        ["duty.Survey"] = ("Exploration: survey new systems and study signals", "Exploración: explorar sistemas nuevos y estudiar señales"), ["duty.Research"] = ("Science: choose the next technology", "Ciencia: elegir la próxima tecnología"), ["duty.Expand"] = ("Expansion: claim systems and found colonies", "Expansión: reclamar sistemas y fundar colonias"),
         ["duty.Colonies"] = ("Colonies: appoint governors and set budgets", "Colonias: nombrar gobernadores y fijar presupuestos"), ["duty.Shipyards"] = ("Shipyards: order ships", "Astilleros: encargar naves"), ["duty.Diplomacy"] = ("Diplomacy: declare war and offer peace", "Diplomacia: declarar guerras y ofrecer la paz"), ["duty.Fleets"] = ("Navy: command the fleets", "Marina: dirigir las flotas"),
+        ["duty.Finds"] = ("Finds: decide what to do with each one", "Hallazgos: decidir qué hacer con cada uno"), ["won"] = ("The galaxy has a ruler. You can play on for as long as you like.", "La galaxia ya tiene quien la domine. Puedes seguir jugando cuanto quieras."),
+        // Finds
+        ["signal"] = ("Unknown signal", "Señal desconocida"), ["signal.text"] = ("Something here is calling. An explorer can find out what it is. It will fade in {0} days.", "Algo llama desde aquí. Una nave exploradora puede averiguar qué es. Se apagará en {0} días."), ["do.study"] = ("Send an explorer ({0} days)", "Enviar una exploradora ({0} días)"), ["proj.Study"] = ("Studying the signal: {0} days", "Estudiando la señal: {0} días"),
+        ["find.look"] = ("Go and see it", "Ir a verlo"), ["find.at"] = ("Found at {0} · {1} days to decide", "Hallado en {0} · {1} días para decidir"), ["find.cost"] = ("Costs {0} ore.", "Cuesta {0} de mineral."), ["find.odds"] = ("{0} %: {1}. If it goes wrong: {2}.", "{0} %: {1}. Si sale mal: {2}."), ["find.decide"] = ("Decide", "Decidir"),
+        ["find.later"] = ("Decide later", "Decidir más tarde"), ["find.later.tip"] = ("The game asks again 30 days before the time is over. Then the last answer is taken.", "El juego vuelve a preguntar 30 días antes de que acabe el plazo. Después se toma la última respuesta."), ["warn.find"] = ("Decide: {0}", "Decide: {0}"), ["warn.signal"] = ("Signal at {0}", "Señal en {0}"), ["boons"] = ("From your finds", "Gracias a tus hallazgos"),
+        ["out.gain"] = ("{0} {1}", "{0} de {1}"), ["out.for"] = ("{0} % {1} for {2} years", "{0} % de {1} durante {2} años"), ["out.ever"] = ("{0} % {1} for ever", "{0} % de {1} para siempre"), ["out.habitable"] = ("{0} % habitability here", "{0} % de habitabilidad aquí"), ["out.ships"] = ("{0} ships ({1}) at your capital", "{0} naves ({1}) en tu capital"),
+        ["out.reveal"] = ("{0} systems added to your charts", "{0} sistemas más en tus cartas"), ["out.people"] = ("{0} people join your capital", "{0} habitantes se unen a tu capital"), ["out.unrest"] = ("{0} % of your capital turns autonomist", "el {0} % de tu capital se vuelve autonomista"), ["out.next"] = ("a trail to follow", "una pista que seguir"),
+        ["ev.Signal"] = ("A signal comes from {1}", "Llega una señal de {1}"), ["ev.Found"] = ("Found at {1}: {2}", "Hallazgo en {1}: {2}"), ["ev.Decided"] = ("{2}: {3}", "{2}: {3}"),
         ["nonews"] = ("Nothing to tell yet.", "Aún no hay nada que contar."), ["ev.TechDone"] = ("New level of {1}", "Nuevo nivel de {1}"),
-        ["help"] = ("1. Choose a technology in Research.\n2. Click a system next to yours: survey it and then claim it. A surveyed world that is at least {0} % habitable can become a colony.\n3. In your capital, build facilities or appoint a governor with a budget.\n4. Each system and ship costs power every month: build reactors before you grow.\n5. Order ships before your neighbours are stronger than you: they notice.\n6. In a war, right-click an enemy system next to your border. Several fleets of size {1} do more than one large one.\n7. Hand over in Advisors whatever you do not enjoy.\n\nTwo clicks or the wheel take you into a system, and Esc takes you out.\nSpace: pause. 1 to 4: speed. C: your capital. Esc: menu.",
-            "1. Elige una tecnología en Investigación.\n2. Pulsa un sistema vecino al tuyo: explóralo y después reclámalo. Un mundo explorado y habitable al {0} % como mínimo puede ser una colonia.\n3. En tu capital, construye instalaciones o nombra un gobernador con presupuesto.\n4. Cada sistema y cada nave cuestan energía todos los meses: construye reactores antes de crecer.\n5. Encarga naves antes de que tus vecinos sean más fuertes que tú: se dan cuenta.\n6. En una guerra, pulsa con el botón derecho un sistema enemigo junto a tu frontera. Varias flotas de tamaño {1} hacen más que una enorme.\n7. Delega en Asesores lo que no te divierta.\n\nCon dos clics o con la rueda entras en un sistema, y con Esc sales.\nEspacio: pausa. 1 a 4: velocidad. C: tu capital. Esc: menú."),
+        ["help"] = ("1. Choose a technology in Research.\n2. Click a system next to yours: survey it and then claim it. A surveyed world that is at least {0} % habitable can become a colony. Explorers also find things and signals: decide what to do with each one.\n3. In your capital, build facilities or appoint a governor with a budget.\n4. Each system and ship costs power every month: build reactors before you grow.\n5. Order ships before your neighbours are stronger than you: they notice.\n6. In a war, right-click an enemy system next to your border. Several fleets of size {1} do more than one large one.\n7. Hand over in Advisors whatever you do not enjoy.\n\nTwo clicks or the wheel take you into a system, and Esc takes you out.\nSpace: pause. 1 to 4: speed. C: your capital. Esc: menu.",
+            "1. Elige una tecnología en Investigación.\n2. Pulsa un sistema vecino al tuyo: explóralo y después reclámalo. Un mundo explorado y habitable al {0} % como mínimo puede ser una colonia. Las exploradoras también encuentran cosas y señales: decide qué hacer con cada una.\n3. En tu capital, construye instalaciones o nombra un gobernador con presupuesto.\n4. Cada sistema y cada nave cuestan energía todos los meses: construye reactores antes de crecer.\n5. Encarga naves antes de que tus vecinos sean más fuertes que tú: se dan cuenta.\n6. En una guerra, pulsa con el botón derecho un sistema enemigo junto a tu frontera. Varias flotas de tamaño {1} hacen más que una enorme.\n7. Delega en Asesores lo que no te divierta.\n\nCon dos clics o con la rueda entras en un sistema, y con Esc sales.\nEspacio: pausa. 1 a 4: velocidad. C: tu capital. Esc: menú."),
         // Menu
         ["title"] = ("Space4X", "Space4X"), ["menu"] = ("Menu", "Menú"), ["choose"] = ("Choose your empire", "Elige tu imperio"), ["size"] = ("Systems", "Sistemas"), ["rivals"] = ("Rivals", "Rivales"), ["seed.label"] = ("Galaxy number", "Número de galaxia"), ["start"] = ("Start", "Empezar"), ["watch"] = ("Watch the bots", "Ver a los bots"),
         ["continue"] = ("Continue", "Continuar"), ["back"] = ("Back to the game", "Volver a la partida"), ["quit"] = ("Quit", "Salir"), ["autosaved"] = ("Your game is saved by itself. A new game replaces it.", "Tu partida se guarda sola. Una partida nueva la sustituye."),
@@ -86,6 +94,8 @@ public static class Texts
         ["badsave"] = ("That game cannot be opened: the file is missing, damaged or from another version", "No se puede abrir esa partida: el archivo falta, está dañado o es de otra versión"), ["peace.sent"] = ("Offer sent. They accept when the war no longer suits them.", "Oferta enviada. Aceptarán cuando la guerra ya no les convenga."),
         ["saved"] = ("Game saved", "Partida guardada"), ["loaded"] = ("Game loaded", "Partida cargada"), ["error"] = ("It did not work: {0}", "No ha funcionado: {0}"),
     };
+
+    static Texts() { foreach (var (k, t) in FindTexts.All) All.Add(k, t); }
 
     public static string Get(string key, params object[] args) { var (en, es) = All[key]; string s = Language == "es" ? es : en; return args.Length == 0 ? s : string.Format(System.Globalization.CultureInfo.InvariantCulture, s, args); }
 
@@ -106,9 +116,26 @@ public static class Texts
 
     private static readonly string[] TechIds = SimHost.LoadContent().Techs.Select(t => t.Id).ToArray();
 
+    /// <summary>What an answer to a find brings, in words.</summary>
+    public static string Effects(Content c, Outcome o, int scale)
+    {
+        static string Sign(int v) => v > 0 ? "+" + v : v.ToString(System.Globalization.CultureInfo.InvariantCulture); var s = new List<string>();
+        foreach (var r in Enum.GetValues<Res>()) if (o.Of(r) != 0) s.Add(Get("out.gain", Sign((int)((long)o.Of(r) * scale / 100_000)), Get("effect." + r)));
+        if (o.Effect is { } e) s.Add(o.Days > 0 ? Get("out.for", Sign(o.Percent), Get("effect." + e), o.Days / SimHost.Year) : Get("out.ever", Sign(o.Percent), Get("effect." + e)));
+        if (o.Habitability != 0) s.Add(Get("out.habitable", Sign(o.Habitability))); if (o.Ships > 0) s.Add(Get("out.ships", Math.Max(1, o.Ships * scale / 100), Get("ship." + o.Ship))); if (o.Reveal > 0) s.Add(Get("out.reveal", o.Reveal));
+        if (o.People > 0) s.Add(Get("out.people", Short((long)o.People * scale / 100))); if (o.Unrest > 0) s.Add(Get("out.unrest", o.Unrest)); if (o.Next.Length > 0) s.Add(Get("out.next"));
+        return string.Join(" · ", s);
+    }
+
+    private static readonly FindDef[] Finds = SimHost.LoadContent().Finds;
+
     public static string? News(Snapshot s, WorldEvent e)
     {
         string key = "ev." + e.Kind; if (!All.ContainsKey(key)) return null;
+        if (e.Kind is EventKind.Signal or EventKind.Found or EventKind.Decided)
+        {
+            var f = Finds[e.Kind == EventKind.Decided ? e.B / 100 : e.B]; return Get(key, "", SystemName(s.Seed, e.A), Get("find." + f.Id), e.Kind == EventKind.Decided ? Get($"find.{f.Id}.{f.Choices[e.B % 100 / 2].Id}") : "");
+        }
         string system = e.Kind == EventKind.TechDone ? Get("tech." + TechIds[e.A]) : e.Kind is EventKind.Claimed or EventKind.SystemTaken ? SystemName(s.Seed, e.A) : "";
         return Get(key, Empire(s, e.Empire), system, e.Kind is EventKind.WarDeclared or EventKind.PeaceSigned ? Empire(s, e.A) : "", e.B >= 0 ? Empire(s, e.B) : "");
     }

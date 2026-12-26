@@ -192,7 +192,7 @@ public sealed partial class World
         int best = -1;
         for (int i = 0; i < Colonies.Count; i++) if (Colonies[i].Owner == empire && (best < 0 || Colonies[i].Population > Colonies[best].Population)) best = i;
         if (best >= 0) { e.Capital = best; _fromCapital[empire] = Jumps(SystemOf(best)); return; }
-        e.Alive = false; e.Projects.Clear(); e.Research = -1;
+        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Research = -1;
         foreach (var s in Systems) if (s.Owner == empire) { s.Owner = -1; s.Siege = 0; s.SiegeBy = -1; }
         Fleets.RemoveAll(f => f.Owner == empire);
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o]) SetWar(empire, o, false);
@@ -215,10 +215,10 @@ public sealed partial class World
                 {
                     case ProjectKind.Survey:
                         e.Surveyed[p.Target] = true;
-                        // A quarter of the systems hide something useful for whoever looks first.
-                        if (Rng.Range(Seed, Rng.Flow.Survey, p.Target, 0, 0, 3) == 0 && !Empires.Exists(o => o != e && o.Surveyed[p.Target]))
-                            Gain(e, Res.Ore, Rng.Range(Seed, Rng.Flow.Survey, p.Target, 1, 50, 150) * 1000L);
-                        Events.Add(new(Day, EventKind.Surveyed, id, p.Target));
+                        Events.Add(new(Day, EventKind.Surveyed, id, p.Target)); LookAround(id, p.Target);
+                        break;
+                    case ProjectKind.Study:
+                        if (FindAt(id, p.Target) is { } find) { find.Open = true; find.Until = Day + R.FindDays; Events.Add(new(Day, EventKind.Found, id, p.Target, find.Def)); }
                         break;
                     case ProjectKind.Claim:
                         if (Systems[p.Target].Owner >= 0) { e.Stock[(int)Res.Ore] += R.ClaimCost; break; } // someone was faster
@@ -254,10 +254,7 @@ public sealed partial class World
         if (c.Queue.Count == 0 || --c.Queue[0].DaysLeft > 0) return;
         var o = c.Queue[0]; c.Queue.RemoveAt(0);
         if (!o.Ship) { c.Facilities[o.Def]++; return; }
-        int system = Planets[c.Planet].System; Fleet? f = null;
-        foreach (var x in Fleets) if (x.Owner == c.Owner && x.System == system && !x.Moving) { f = x; break; }
-        if (f is null) Fleets.Add(f = new Fleet { Id = NextFleet++, Owner = c.Owner, System = system, Supply = R.SupplyDays, Ships = new int[Content.Ships.Length], Damage = new long[Content.Ships.Length] });
-        f.Ships[o.Def]++;
+        Launch(c.Owner, Planets[c.Planet].System, o.Def, 1);
     }
 
     // ---- the monthly review of a colony --------------------------------------------------------------------------------------
@@ -416,6 +413,7 @@ public sealed partial class World
             if (e.Progress >= cost) { e.Progress -= cost; e.Techs[e.Research]++; Events.Add(new(Day, EventKind.TechDone, id, e.Research)); e.Research = -1; }
         }
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o] && Day - e.Since[o] >= R.MaxWarDays) MakePeace(id, o);
+        Listen(id);
         long room = Storage(id); for (int r = 0; r < 4; r++) e.Stock[r] = Math.Min(e.Stock[r], room);
         Array.Copy(e.Accumulating, e.Income, 4); Array.Clear(e.Accumulating);
     }

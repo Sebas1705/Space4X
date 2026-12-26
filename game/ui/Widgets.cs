@@ -96,17 +96,21 @@ public partial class Showcase : SubViewportContainer
 {
     private readonly SubViewport _view = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible }; private Craft? _craft; private string _key = ""; private readonly Camera3D _camera = new() { Fov = 28, KeepAspect = Camera3D.KeepAspectEnum.Width };
 
+    private readonly OmniLight3D _flash = new() { OmniRange = 60, OmniAttenuation = 0, LightEnergy = 0 }; private float _react;
+    /// <summary>Something has happened to it.</summary>
+    public void React(Color c) { _flash.LightColor = c; _react = 1; }
+
     public Showcase()
     {
-        Stretch = true; MouseFilter = MouseFilterEnum.Ignore; CustomMinimumSize = new Vector2(0, 104); SizeFlagsHorizontal = SizeFlags.ExpandFill; AddChild(_view); _view.AddChild(_camera);
+        Stretch = true; MouseFilter = MouseFilterEnum.Ignore; CustomMinimumSize = new Vector2(0, 104); SizeFlagsHorizontal = SizeFlags.ExpandFill; AddChild(_view); _view.AddChild(_camera); _camera.AddChild(_flash);
         _view.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.45f, .6f, .9f), AmbientLightEnergy = .7f, TonemapMode = Godot.Environment.ToneMapper.Agx } });
         _view.AddChild(new DirectionalLight3D { LightEnergy = 2.4f, LightColor = new Color(1, .93f, .82f), RotationDegrees = new Vector3(-35, 40, 0) }); _view.AddChild(new DirectionalLight3D { LightEnergy = 1.1f, LightColor = new Color(.4f, .6f, 1), RotationDegrees = new Vector3(10, 215, 0) });
     }
 
-    public void Set(string model, int empire)
+    public void Set(string model, int empire, bool wide = false)
     {
-        if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var b = m.GetAabb(); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } _camera.LookAtFromPosition(new Vector3(0, r * .72f, r * 2.55f), new Vector3(0, -r * .05f, 0)); _camera.Fov = 26;
+        if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var b = m.GetAabb(); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } _camera.LookAtFromPosition(new Vector3(0, r * .72f, r * (wide ? 2.8f : 2.55f)), new Vector3(0, -r * .05f, 0)); _camera.Fov = 26; _camera.KeepAspect = wide ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
     }
 
-    public override void _Process(double delta) { if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * .45f, 0); }
+    public override void _Process(double delta) { if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
 }

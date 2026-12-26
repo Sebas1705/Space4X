@@ -81,7 +81,13 @@ public partial class Main
         p.Hero(StarSight(v, id), SystemName(v.Seed, id), s.Owner < 0 ? T("free") : T("owner", Empire(v, s.Owner)), Looks.Of(s.Owner).Lightened(.25f), 84, 25, () => _map.Enter(id), T("look"));
         if (_map.Inside != id) p.Buttons(new Act(T("enter"), () => _map.Enter(id), Tip: T("enter.tip"), Icon: "enter"));
         if (s.SiegePercent > 0 && s.SiegeBy >= 0) p.Bar(T("siege", Empire(v, s.SiegeBy), s.SiegePercent), "", s.SiegePercent / 100.0, Bad);
-        if (me is { Alive: true }) foreach (var x in me.Projects) if (x.Kind != ProjectKind.Colonize && x.Target == id) p.Bar(T("proj." + x.Kind, x.DaysLeft), "", 1 - x.DaysLeft / (double)(x.Kind == ProjectKind.Survey ? C.Rules.SurveyDays : C.Rules.ClaimDays), Good);
+        if (me is { Alive: true }) foreach (var x in me.Projects) if (x.Kind != ProjectKind.Colonize && x.Target == id) p.Bar(T("proj." + x.Kind, x.DaysLeft), "", 1 - x.DaysLeft / (double)(x.Kind switch { ProjectKind.Survey => C.Rules.SurveyDays, ProjectKind.Study => C.Rules.StudyDays, _ => C.Rules.ClaimDays }), Good);
+        if (me is { Alive: true } && FindAt(id) is { } find)
+        {
+            var def = C.Finds[find.Def]; p.Line(); p.Model(find.Open ? def.Look : "signal", 110); p.Text(T(find.Open ? "find." + def.Id : "signal"), new Color("ffd27a"), 19); p.Note(find.Open ? T("find.at", SystemName(v.Seed, id), find.DaysLeft) : T("signal.text", find.DaysLeft));
+            var see = new Act(T("find.look"), () => _map.VisitFind(id), Icon: "enter");
+            if (find.Open) p.Buttons(new Act(T("find.decide"), () => OpenFind(id), On: true, Icon: "find"), see); else if (me.Projects.Any(x => x.Kind == ProjectKind.Study && x.Target == id)) p.Buttons(see); else p.Buttons(Try(T("do.study", C.Rules.StudyDays), CommandKind.Study, id, icon: "survey"), see);
+        }
         if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", C.Rules.SurveyDays), CommandKind.Survey, id, icon: "survey")); }
         else if (me is { Alive: true } && s.Owner < 0) p.Buttons(Try(T("do.claim", C.Rules.ClaimCost / 1000, C.Rules.ClaimDays), CommandKind.Claim, id, icon: "claim"));
 
@@ -224,7 +230,7 @@ public partial class Main
 
     private void EmpiresPage(Page p, Snapshot v)
     {
-        p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); }
+        p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); }
         foreach (var e in v.Empires)
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
@@ -243,9 +249,10 @@ public partial class Main
     private void AdvisorsPage(Page p, Snapshot v)
     {
         p.Title(T("tab.Advisors")); p.Note(T("advisors"));
-        foreach (var d in new[] { Duties.Survey, Duties.Research, Duties.Expand, Duties.Colonies, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy })
+        foreach (var d in new[] { Duties.Survey, Duties.Finds, Duties.Research, Duties.Expand, Duties.Colonies, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy })
             p.Buttons(new Act((Has(d) ? "✓ " : "") + T("duty." + d), () => { _host.Delegate(d, !Has(d)); if (d == Duties.Fleets) _map.Chosen.Clear(); }, v.Me is { Alive: true }, Has(d)));
         p.Line(); p.Buttons(new Act((_host.AutoPause ? "✓ " : "") + T("autopause"), () => { _host.AutoPause = !_host.AutoPause; WriteTexts(); }, On: _host.AutoPause));
+        if (v.Me is { Boons.Length: > 0 } me) { p.Line(); p.Text(T("boons"), new Color("ffd27a"), 17); foreach (var b in me.Boons) p.Note(T(b.DaysLeft > 0 ? "out.for" : "out.ever", (b.Percent > 0 ? "+" : "") + b.Percent, T("effect." + b.Effect), (b.DaysLeft + SimHost.Year - 1) / SimHost.Year)); }
     }
 
     private static void NewsPage(Page p, Snapshot v)

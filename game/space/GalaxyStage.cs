@@ -140,8 +140,9 @@ public partial class GalaxyStage : Node3D
         if (selected >= 0) Ring(_at[selected], .52f, new Color(.9f, .95f, 1), 1); if (hover >= 0 && hover != selected) Ring(_at[hover], .46f, new Color(.7f, .8f, 1), 2);
         if (v.Me is { Alive: true } me) foreach (var p in me.Projects)
         {
-            float all = p.Kind switch { ProjectKind.Survey => 60, ProjectKind.Claim => 150, _ => 300 }; Ring(_at[p.Kind == ProjectKind.Colonize ? v.Planets[p.Target].System : p.Target], .42f, p.Kind == ProjectKind.Survey ? new Color(.4f, .95f, 1) : new Color(1, 1, 1), 3, Mathf.Clamp(1 - p.DaysLeft / all, .02f, 1));
+            float all = p.Kind switch { ProjectKind.Survey => 60, ProjectKind.Claim => 150, ProjectKind.Study => 90, _ => 300 }; Ring(_at[p.Kind == ProjectKind.Colonize ? v.Planets[p.Target].System : p.Target], .42f, p.Kind is ProjectKind.Survey or ProjectKind.Study ? new Color(.4f, .95f, 1) : new Color(1, 1, 1), 3, Mathf.Clamp(1 - p.DaysLeft / all, .02f, 1));
         }
+        if (v.Me is { Alive: true } owner) foreach (var f in owner.Finds) Ring(_at[f.System], .62f, new Color(1, .80f, .42f), 5, f.Open ? 1 : 0);
         for (int i = 0; i < v.Systems.Length; i++) if (v.Systems[i] is { SiegePercent: > 0, SiegeBy: >= 0 } s) Ring(_at[i], .48f, Looks.Of(s.SiegeBy), 4, Mathf.Min(1, s.SiegePercent / 100f));
         foreach (var k in _fleets.Values) if (k.Fleets.Any(chosen.Contains)) Ring(k.At, .26f, new Color(1, 1, 1), 1);
         marks.VisibleInstanceCount = n;

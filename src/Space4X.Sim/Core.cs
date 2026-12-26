@@ -5,7 +5,7 @@ namespace Space4X.Sim;
 /// <summary>Stateless random numbers: every roll depends only on seed, purpose, entity and day, so adding a roll never changes the others.</summary>
 public static class Rng
 {
-    public enum Flow { Position = 1, Lane, Planet, Home, Survey, Battle, Species, Ai }
+    public enum Flow { Position = 1, Lane, Planet, Home, Survey, Battle, Species, Ai, Find }
 
     public static ulong Roll(ulong seed, Flow flow, long entity, long day = 0)
     {

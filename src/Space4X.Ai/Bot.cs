@@ -5,11 +5,13 @@ namespace Space4X.Ai;
 /// <param name="Delegate">Governors run the colonies; otherwise the bot orders every facility itself.</param>
 /// <param name="Concentrate">Keep the whole navy in one pile; otherwise use up to three groups.</param>
 /// <param name="Peaceful">Never declares a war (for measuring economies).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false);
+/// <param name="Finds">How it answers finds (for measuring whether the answers matter).</param>
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best);
+public enum Answers { Best, Random, Last }
 
 /// <summary>The areas of an empire that a bot can run. A player can hand over any of them.</summary>
 [Flags]
-public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 8, Shipyards = 16, Diplomacy = 32, Fleets = 64, All = 127 }
+public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 8, Shipyards = 16, Diplomacy = 32, Fleets = 64, Finds = 128, All = 255 }
 
 /// <summary>
 /// Plays one empire through the same commands as a person, with no hidden information or bonus. It keeps no memory of its own: every decision
@@ -26,7 +28,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     {
         if (!w.Empires[me].Alive) return;
         int turn = w.Day + me; // empires think on different days
-        if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
+        if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
         if (turn % Strategy == 0 && On(Duties.Diplomacy)) Diplomacy(w);
         if (turn % 5 == 0 && On(Duties.Fleets)) Command(w);
     }
@@ -45,7 +47,8 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     private void Survey(World w)
     {
         var e = w.Empires[me];
-        if (World.Count(e, ProjectKind.Survey) < World.MaxSurveys)
+        foreach (var f in e.Finds) if (!f.Open) Do(w, CommandKind.Study, f.System); // signals fade, unknown systems wait
+        if (World.Explorers(e) < World.MaxSurveys)
         {
             int best = -1;
             for (int s = 0; s < w.Systems.Count; s++)
@@ -53,6 +56,40 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
                     && (best < 0 || w.JumpsFromCapital(me, s) < w.JumpsFromCapital(me, best))) best = s;
             if (best >= 0) Do(w, CommandKind.Survey, best);
         }
+    }
+
+    private void Decide(World w)
+    {
+        var e = w.Empires[me]; var random = style.Finds == Answers.Random;
+        foreach (var f in e.Finds.ToArray())
+        {
+            if (!f.Open) continue; var choices = w.Content.Finds[f.Def].Choices; int best = choices.Length - 1; long most = long.MinValue;
+            if (style.Finds != Answers.Last) for (int c = 0; c < choices.Length; c++)
+            {
+                var x = choices[c]; long cost = w.FindCost(me, x); if (cost > e.Stock[(int)Res.Ore]) continue;
+                long worth = random ? Rng.Range(w.Seed, Rng.Flow.Ai, f.System * 8L + c, f.Def, 0, 1000) : (Worth(w, x.Good) * x.Odds + (x.Bad is null ? 0 : Worth(w, x.Bad) * (100 - x.Odds))) / 100 - cost;
+                if (worth > most) { best = c; most = worth; }
+            }
+            Do(w, CommandKind.Decide, f.System, best);
+        }
+    }
+
+    /// <summary>A rough value in ore. It depends on the moment: a full store wants no ore, a war wants ships, and what lasts counts for the size the empire will have.</summary>
+    private long Worth(World w, Outcome o)
+    {
+        var e = w.Empires[me]; int scale = w.FindScale(me); long room = w.Storage(me), output = 40_000, n = 0; bool war = e.AtWar.Contains(true); foreach (var c in w.Colonies) if (c.Owner == me) foreach (long x in c.LastOutput) output += x;
+        foreach (var r in Enum.GetValues<Res>())
+        {
+            long x = (long)o.Of(r) * scale / 100; if (r != Res.Insight && x > 0) x = Math.Min(x, Math.Max(0, room - e.Stock[(int)r]));
+            n += x * (r switch { Res.Ore => 100, Res.Insight => 110, Res.Power => e.Income[0] < 0 ? 160 : 90, _ => e.Income[2] < 0 ? 160 : 70 }) / 100;
+        }
+        if (o.Effect is { } effect)
+        {
+            int part = effect switch { Effect.Attack or Effect.Hull => war ? 25 : 14, Effect.Supply or Effect.Speed => war ? 12 : 7, Effect.Growth or Effect.Build => 16, Effect.Housing => 18, Effect.Stability => 14, _ => 25 };
+            n += output * part / 100 * o.Percent / 100 * (o.Days == 0 ? 150 : Math.Min(150, o.Days / 30));
+        }
+        if (o.Ships > 0) n += Math.Max(1, o.Ships * scale / 100) * (long)w.Content.Ships.First(s => s.Id == o.Ship).Cost * (war ? 3 : 2) / 2;
+        return n + o.Habitability * 3000L + o.Reveal * 12_000L + (long)o.People * scale / 100 * 25 - o.Unrest * 1500L * scale / 100 + (o.Next.Length > 0 ? 110_000L * scale / 100 : 0);
     }
 
     private void Expand(World w)

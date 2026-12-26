@@ -71,7 +71,7 @@ public partial class Main : Control
 
         var alert = new VBoxContainer(); alert.AddThemeConstantOverride("separation", 12); _alert = new Glass(alert, 20, new Color("ff8a6a"), .82f, body: new Color("2a1219")); _alert.Visible = false; AddChild(_alert);
         alert.AddChild(_alertText = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(420, 0) }); alert.AddChild(_alertButtons = new ButtonRow());
-        Resized += PlaceAlert; _alert.Resized += PlaceAlert;
+        Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind();
 
         _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
         _menu = new Menu(_host.Content); _shade.AddChild(_menu); _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
@@ -177,12 +177,13 @@ public partial class Main : Control
         if (_host.Error != _error) { _error = _host.Error; if (_error is not null && _host.Notices.IsEmpty) Say(Texts.Get("error", _error)); }
         while (_host.Notices.TryDequeue(out var notice)) Hear(notice);
         while (_host.Refused.TryDequeue(out var no)) Say(Why(no.Command, no.Refusal));
-        var now = _host.Current; bool other = _shown is null || now.Game != _shown.Game, news = !ReferenceEquals(now, _shown);
+        bool told = !_host.Alerts.IsEmpty; var now = _host.Current; bool other = _shown is null || now.Game != _shown.Game, news = !ReferenceEquals(now, _shown);
         _map.View = _shown = now;
         if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; Dress(); _tab = Tab.System; Say(Texts.Get("loaded")); }
-        if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; if (!_started) _title = true; else _home = now.Me is not null; _alert.Visible = false; _askWar = -1; _treeKey = ""; }
+        if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askWar = -1; _treeKey = ""; }
         if (_map.Chosen.Count > 0) _map.Chosen.IntersectWith(now.Fleets.Where(f => f.Owner == now.Human).Select(f => f.Id));
-        if (!_alert.Visible && !_shade.Visible && _host.Alerts.TryDequeue(out var alert)) ShowAlert(alert);
+        if (told && _find.Visible && _host.Alerts.TryPeek(out var answer) && answer.Kind == EventKind.Decided && answer.A == _findAt && _host.Alerts.TryDequeue(out _)) ShowDecided(answer);
+        else if (told && !_alert.Visible && !_find.Visible && !_shade.Visible && _host.Alerts.TryDequeue(out var alert)) ShowAlert(alert);
         _map.Speed = _host.Speed;
         if (_home && _map.Knows) { _home = false; _map.Enter(now.Me!.Capital); }
         if (_title && _map.Settled) { _title = false; int home = now.Empires[0].Capital; _map.Enter(home); _map.Admire(); }
@@ -192,6 +193,7 @@ public partial class Main : Control
 
     private void ShowAlert(WorldEvent e)
     {
+        if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; }
         var v = _shown!; int place = e.Kind == EventKind.SystemTaken ? e.A : e.Kind == EventKind.WarDeclared ? v.Empires[e.Empire].Capital : -1;
         _alertText.Text = e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get("al.win") : Texts.Get("al.lose", Texts.Empire(v, e.Empire)) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind == EventKind.SystemTaken ? Texts.SystemName(v.Seed, e.A) : "");
         var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true);
@@ -218,12 +220,17 @@ public partial class Main : Control
         }
         _menuButton.Set(new Act(Texts.Get("menu"), () => OpenMenu(), Icon: "menu"));
         _tabs.Set([.. Enum.GetValues<Tab>().Where(t => v.Human >= 0 || t is not (Tab.Fleets or Tab.Research or Tab.Advisors)).Select(t => new Act(Texts.Get("tab." + t), () => { SetTab(t); WriteTexts(); }, On: _tab == t, Icon: t.ToString(), Short: _tab != t))]);
-        _warnings.Set([.. Warnings(v)]); _back.Visible = _map.Inside >= 0 && _started; _back.Set(new Act(Texts.Get("galaxy"), _map.Leave, Icon: "galaxy")); WritePage();
+        _warnings.Set([.. Warnings(v)]); _back.Visible = _map.Inside >= 0 && _started; _back.Set(new Act(Texts.Get("galaxy"), _map.Leave, Icon: "galaxy")); WritePage(); WriteFind();
     }
 
     private IEnumerable<Act> Warnings(Snapshot v)
     {
         if (v.Me is not { Alive: true } me) yield break;
+        foreach (var f in me.Finds)
+        {
+            if (f.Open) yield return new(Texts.Get("warn.find", Texts.Get("find." + C.Finds[f.Def].Id)), () => OpenFind(f.System), Icon: "find");
+            else if (!me.Projects.Any(p => p.Kind == ProjectKind.Study && p.Target == f.System)) yield return new(Texts.Get("warn.signal", Texts.SystemName(v.Seed, f.System)), () => { Choose(f.System); if (_map.Inside < 0) _map.Centre(f.System); }, Icon: "find");
+        }
         Act Open(string text, Tab t) => new(text, () => { SetTab(t); WriteTexts(); }, Icon: "warn");
         if (me.Research < 0 && me.TechLevels.Select((l, i) => l < C.Techs[i].Levels).Any(x => x)) yield return Open(Texts.Get("warn.research"), Tab.Research);
         foreach (int r in new[] { 0, 2 }) if (me.Income[r] < 0 && me.Stock[r] < -me.Income[r] * 12) yield return Open(Texts.Get(r == 0 ? "warn.power" : "warn.food"), Tab.Colonies);

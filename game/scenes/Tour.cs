@@ -24,6 +24,19 @@ public partial class Main
         {
             Texts.Language = Arg("--language", "es"); await Frames(5); if (Want("menu")) { await Settle(1.5); await Picture("menu"); }
             _host.AutoPause = false; StartGame(new Setup(ulong.Parse(Arg("--seed", "15"))), true); _host.Delegate(Duties.All, true); await Until(() => Now.Human == 0 && Now.Day < 100, "a game"); await Frames(3); _map.Enter(Now.Me!.Capital); _host.Speed = 2; if (Want("start")) { await Settle(3); await Picture("start"); }
+            if (Want("finds"))
+            {
+                var seen = new System.Collections.Generic.HashSet<string>(); _host.Delegate(Duties.Finds, false); _host.AutoPause = true; int asked = 0, told = 0; ulong end = Time.GetTicksMsec() + 60_000; _tab = Tab.System;
+                while (seen.Count < 6 && Time.GetTicksMsec() < end)
+                {
+                    if (!seen.Contains("signal") && Now.Me!.Projects.FirstOrDefault(p => p.Kind == ProjectKind.Study) is { } study) { _host.Speed = 0; seen.Add("signal"); VisitFind(study.Target); await Frames(30); await Settle(2.5); if (_find.Visible) seen.Remove("signal"); else await Picture("find-signal"); _map.Leave(); }
+                    if (!_find.Visible) { _host.Speed = 4; await Frames(1); _alert.Visible = false; continue; }
+                    int at = _findAt; bool done = _findDone is not null; if (done) { if (told++ < 2) { await Settle(.5); await Picture("find-result" + told); } CloseFind(true); continue; }
+                    var def = C.Finds[FindAt(at)!.Def]; if (seen.Add(def.Look)) { if (asked++ < 3) { await Settle(1.2); await Picture("find-card" + asked); } var later = _host.Alerts.ToArray(); _host.Alerts.Clear(); _find.Visible = false; VisitFind(at); await Frames(30); await Settle(2.5); await Picture("find-" + def.Look); _map.Leave(); foreach (var x in later) _host.Alerts.Enqueue(x); _find.Visible = true; }
+                    Order(CommandKind.Decide, at, def.Choices.Length - 1); await Until(() => FindAt(at) is null, "an answer"); await Frames(3);
+                }
+                CloseFind(false); _host.AutoPause = false; _host.Delegate(Duties.Finds, true); if (only == "finds") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+            }
             _map.Leave(); _host.Speed = 4; await Until(() => Now.Day > 70 * 360, "seventy years", 60); _host.Speed = 1; _tab = Tab.Empires; int home = Now.Me!.Capital;
             if (Want("galaxy")) { _map.ResetView(); await Settle(3); await Picture("galaxy"); }
             if (Want("closer")) { _map.Centre(home); _map.Closer(5); await Settle(2.5); await Picture("closer"); }

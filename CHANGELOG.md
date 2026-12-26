@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 - 2026-12-26
+
+- Explorers find things: 23 finds with 2 or 3 answers each, some of them with a risk, and some that lead to another one.
+- A find opens a card with the thing itself in 3D, what each answer costs, its odds and what it brings. The game waits, tells what came of it and goes on at its old speed.
+- Signals keep appearing in and around your space for the whole game. An explorer has to study them first.
+- Five new models and scenes: a broken warship, stone rings, an old probe, crystals and a fold in space. They stand in their system, and the explorer scans them.
+- A new advisor can decide for you. Bots judge finds by their situation.
+- Fixed: an alert could be lost when it reached the screen before the day it told about, the camera went home by itself when a game started before the title had been painted, and the page of empires still promised a victory after the end.
+- Saves of earlier versions cannot be opened.
+
 ## 0.3.0 - 2026-12-26
 
 - The galaxy is a 3D scene: burning stars, the space of each empire, lanes with traffic, fleets of real models, sieges and battles.

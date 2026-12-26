@@ -74,6 +74,12 @@ public static class Art
     /// <summary>The colour of an empire glows a little, so that its ships are known in the dark too.</summary>
     private static StandardMaterial3D Livery(int empire) { var m = Plate(Looks.Of(empire), .1f, .7f); m.EmissionEnabled = true; m.Emission = Looks.Of(empire); m.EmissionEnergyMultiplier = .35f; return m; }
 
+    private static NoiseTexture2D Grain(bool bumps) => new()
+    {
+        Width = 512, Height = 512, Seamless = true, AsNormalMap = bumps, BumpStrength = 9, GenerateMipmaps = true, Noise = new FastNoiseLite { Seed = 4, Frequency = .012f, FractalOctaves = 6, FractalGain = .62f },
+        ColorRamp = bumps ? null : new Gradient { Offsets = [0, .45f, 1], Colors = [new(.30f, .27f, .25f), new(.72f, .68f, .62f), new(1.0f, .97f, .90f)] },
+    };
+
     private static StandardMaterial3D Light(Color c) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = c };
 
     /// <summary>One of the five materials of the models. Each empire paints its ships in its own colour.</summary>
@@ -83,6 +89,8 @@ public static class Art
         return Metals[key] = part switch
         {
             "hull" => Plate(new Color(.78f, .80f, .84f), .35f, .55f), "dark" => Plate(new Color(.20f, .21f, .25f), .5f, .8f), "paint" => Livery(empire),
+            "stone" => new StandardMaterial3D { AlbedoColor = new Color(.52f, .45f, .36f), VertexColorUseAsAlbedo = true, Roughness = .9f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.3f, Uv1Triplanar = true, Uv1Scale = Vector3.One * .9f },
+            "crystal" => new StandardMaterial3D { AlbedoColor = new Color(.30f, .85f, .95f, .82f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always, Metallic = .15f, Roughness = .06f, RimEnabled = true, Rim = 1, RimTint = .2f, EmissionEnabled = true, Emission = new Color(.10f, .55f, .80f), EmissionEnergyMultiplier = .9f },
             "glow" => Light(new Color(1.6f, 3.2f, 5.5f)), _ => Light(new Color(2.0f, 1.45f, .85f)),
         };
     }
@@ -95,6 +103,7 @@ public static class Art
     /// <summary>A whole model with its turning parts and flames.</summary>
     public static Craft Model(string name, int empire)
     {
+        if (name is "rift" or "signal") { var here = new Node3D(); here.Put(new QuadMesh { Size = Vector2.One * 2 }, Shade(name)); return new Craft(name, here); }
         if (!Scenes.TryGetValue(name, out var scene)) Scenes[name] = scene = GD.Load<PackedScene>($"res://models/{name}.glb");
         var body = scene.Instantiate<Node3D>(); foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire);
         return new Craft(name, body);

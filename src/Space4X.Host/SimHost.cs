@@ -11,8 +11,10 @@ public sealed record OrderView(bool Ship, int Def, int DaysLeft);
 public sealed record ColonyView(int Id, int Planet, int System, int Owner, int Species, int Size, int Habitability, long Population, long Housing, int Stability, int AutonomistPercent, long Unemployed,
     int[] Facilities, long[] Output, OrderView[] Queue, Policy Policy, long Budget, long Funds, GovernorReason Reason);
 public sealed record ProjectView(ProjectKind Kind, int Target, int DaysLeft);
+/// <param name="DaysLeft">Until its last answer is taken, or until the signal fades.</param>
+public sealed record FindView(int System, int Def, bool Open, int DaysLeft);
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
-    int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer);
+    int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer, FindView[] Finds, int FindScale, (Effect Effect, int Percent, int DaysLeft)[] Boons);
 public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply, int[] Path);
 
 /// <summary>An immutable picture of the world. The screen only ever sees these, so it can never disturb or slow down the simulation.</summary>
@@ -49,17 +51,17 @@ public sealed class SimHost : IDisposable
     public string? Error => _error;
     /// <summary>Orders of the player that were refused, for the screen to report.</summary>
     public ConcurrentQueue<(Command Command, Refusal Refusal)> Refused { get; } = new();
-    /// <summary>Important moments for the player. The game pauses itself at each of them when <see cref="AutoPause"/> is on.</summary>
+    /// <summary>Important moments for the player. Whoever sees one here and reads <see cref="Current"/> afterwards finds in it what the alert tells. The game pauses itself at each of them when <see cref="AutoPause"/> is on.</summary>
     public ConcurrentQueue<WorldEvent> Alerts { get; } = new();
     public volatile bool AutoPause = true;
 
     private readonly ConcurrentQueue<Action> _requests = new();
-    private readonly List<WorldEvent> _news = [];
+    private readonly List<WorldEvent> _news = [], _due = []; private bool _pause; // alerts that wait for the snapshot that shows what they tell
     private readonly Thread _thread;
     private readonly string? _autosave;
     private volatile Snapshot _current;
     private volatile string? _error;
-    private volatile int _speed;
+    private volatile int _speed, _held;
     private volatile bool _stop;
     private World _world = null!;
     private Bot[] _bots = [];
@@ -77,9 +79,11 @@ public sealed class SimHost : IDisposable
         _thread = new Thread(Loop) { IsBackground = true, Name = "Simulation" }; _thread.Start();
     }
 
-    public int Speed { get => _speed; set => _speed = Math.Clamp(value, 0, Speeds.Length - 1); }
+    public int Speed { get => _speed; set { _held = 0; _speed = Math.Clamp(value, 0, Speeds.Length - 1); } }
+    /// <summary>Goes on at the speed from before the last automatic pause, unless the player has chosen another since.</summary>
+    public void Resume() { if (_speed == 0 && _held > 0) Speed = _held; }
     public void NewGame(Setup setup, int human = -1, Duties duties = Duties.None) => _requests.Enqueue(() => Start(new World(Content, setup), human, duties, Policy.Direct, 0));
-    public void Submit(Command c) => _requests.Enqueue(() => { if (_world.Submit(c) is var r && r != Refusal.None) Refused.Enqueue((c, r)); });
+    public void Submit(Command c) => _requests.Enqueue(() => { if (_world.Submit(c) is var r && r != Refusal.None) Refused.Enqueue((c, r)); else Flush(); }); // the player sees at once what an order did, even while paused
     /// <summary>Hands over some areas or takes them back; the others stay as they are.</summary>
     public void Delegate(Duties areas, bool on) => _requests.Enqueue(() => { _duties = on ? _duties | areas : _duties & ~areas; MakeBots(); });
     /// <summary>The system whose options the player wants to see.</summary>
@@ -108,7 +112,7 @@ public sealed class SimHost : IDisposable
     {
         if (human >= world.Empires.Count) throw new InvalidDataException("Damaged save: unknown player.");
         _world = world; _human = human; _duties = duties; _newPolicy = policy; _newBudget = budget; MakeBots();
-        _game++; _news.Clear(); Alerts.Clear(); Refused.Clear(); _focus = human < 0 ? -1 : world.SystemOf(world.Empires[human].Capital); _lossDay = -Year;
+        _game++; _news.Clear(); _due.Clear(); _pause = false; Alerts.Clear(); Refused.Clear(); _focus = human < 0 ? -1 : world.SystemOf(world.Empires[human].Capital); _lossDay = -Year;
         _lanes = world.Systems.SelectMany((s, i) => s.Lanes.Where(v => v > i).Select(v => (i, v))).ToArray();
     }
 
@@ -149,13 +153,11 @@ public sealed class SimHost : IDisposable
             int rate = Speeds[_speed]; owed = rate == 0 ? 0 : owed + seconds * Math.Min(rate, 1_000_000);
             try
             {
-                while (owed >= 1 && !_stop && _speed > 0 && Stopwatch.GetElapsedTime(now).TotalMilliseconds < 25)
+                while (owed >= 1 && !_stop && _speed > 0 && !_pause && Stopwatch.GetElapsedTime(now).TotalMilliseconds < 25)
                 {
                     foreach (var b in _bots) b.Act(_world);
                     _world.Step(); owed--; changed = true;
-                    foreach (var e in _world.Events) Report(e);
-                    if (_news.Count > MaxNews) _news.RemoveRange(0, _news.Count - MaxNews);
-                    _world.Events.Clear(); _world.Log.Clear();
+                    Flush(); LastCall();
                 }
                 if (owed > 1000) owed = 1000; // a slow computer runs slower; it does not fall behind for ever
                 if (_human >= 0 && _autosave is not null && changed && _speed > 0 && Stopwatch.GetElapsedTime(_savedAt).TotalSeconds > 20)
@@ -163,28 +165,45 @@ public sealed class SimHost : IDisposable
             }
             catch (Exception e) { _error = e.Message; _speed = 0; owed = 0; _savedAt = now; }
             if (changed) _current = Take();
+            foreach (var e in _due) Alerts.Enqueue(e); _due.Clear();
+            if (_pause) { _pause = false; if (_speed > 0) { _held = _speed; _speed = 0; } owed = 0; }
             if (_speed < Speeds.Length - 1) Thread.Sleep(8);
         }
         if (_human >= 0 && _autosave is not null) try { Write(_autosave); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
+    private void Flush()
+    {
+        foreach (var e in _world.Events) Report(e);
+        if (_news.Count > MaxNews) _news.RemoveRange(0, _news.Count - MaxNews);
+        _world.Events.Clear(); _world.Log.Clear();
+    }
+
+    public const int LastCallDays = 30;
+    /// <summary>At high speed the time to decide is over in a moment, so the game asks once more before it takes the last answer.</summary>
+    private void LastCall()
+    {
+        if (_human < 0 || (_duties & Duties.Finds) != 0) return;
+        foreach (var f in _world.Empires[_human].Finds) if (f.Open && f.Until - _world.Day == LastCallDays) { _due.Add(new(_world.Day, EventKind.Found, _human, f.System, f.Def)); _pause |= AutoPause; }
+    }
+
     private void Report(WorldEvent e)
     {
         bool mine = e.Empire == _human;
-        if (e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.TechDone) || (e.Kind == EventKind.TechDone && mine)) _news.Add(e);
+        if (e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.TechDone or EventKind.Signal or EventKind.Found or EventKind.Decided) || (mine && e.Kind is not (EventKind.Battle or EventKind.Surveyed))) _news.Add(e);
         if (_human < 0) return;
         if (e.Kind is EventKind.Colonized or EventKind.SystemTaken && mine && _newPolicy != Policy.Direct && (_duties & Duties.Colonies) == 0)
             for (int i = 0; i < _world.Colonies.Count; i++) if (_world.Colonies[i].Owner == _human && _world.Colonies[i].Policy == (int)Policy.Direct && (e.Kind == EventKind.Colonized ? _world.Colonies[i].Planet == e.A : _world.SystemOf(i) == e.A))
                 _world.Submit(new(CommandKind.SetGovernor, _human, i, (int)_newPolicy, _newBudget));
         bool alert = e.Kind switch
         {
-            EventKind.WarDeclared => e.A == _human, EventKind.EmpireFell => mine, EventKind.Victory => true,
+            EventKind.WarDeclared => e.A == _human, EventKind.EmpireFell => mine, EventKind.Found or EventKind.Decided => mine && (_duties & Duties.Finds) == 0, EventKind.Victory => true,
             EventKind.SystemTaken => e.B == _human && e.Day - _lossDay >= Year, // once a year is enough in a bad war
             _ => false,
         };
         if (!alert) return;
         if (e.Kind == EventKind.SystemTaken) _lossDay = e.Day;
-        Alerts.Enqueue(e); if (AutoPause) _speed = 0;
+        _due.Add(e); _pause |= AutoPause;
     }
 
     private Dictionary<Command, Refusal> Options()
@@ -193,6 +212,11 @@ public sealed class SimHost : IDisposable
         void Ask(CommandKind k, int a, int b = 0) { var c = new Command(k, _human, a, b); o[c] = _world.Check(c); }
         for (int t = 0; t < Content.Techs.Length; t++) Ask(CommandKind.Research, t);
         for (int e = 0; e < _world.Empires.Count; e++) if (e != _human) { Ask(CommandKind.DeclareWar, e); Ask(CommandKind.OfferPeace, e); }
+        foreach (var f in _world.Empires[_human].Finds)
+        {
+            if (!f.Open) { Ask(CommandKind.Study, f.System); continue; }
+            for (int i = 0; i < Content.Finds[f.Def].Choices.Length; i++) Ask(CommandKind.Decide, f.System, i);
+        }
         if (_focus < 0 || _focus >= _world.Systems.Count) return o;
         Ask(CommandKind.Survey, _focus); Ask(CommandKind.Claim, _focus);
         foreach (int p in _world.Systems[_focus].Planets)
@@ -224,7 +248,8 @@ public sealed class SimHost : IDisposable
         var empires = w.Empires.Select((e, i) => new EmpireView(i, e.Species, e.Alive, systems.Count(s => s.Owner == i), colonies.Count(c => c.Owner == i),
             colonies.Where(c => c.Owner == i).Sum(c => c.Population), e.Techs.Sum(), Bot.Strength(w, i), [.. e.Stock], [.. e.Income], w.Storage(i), w.SystemOf(e.Capital),
             Enumerable.Range(0, w.Empires.Count).Where(o => e.AtWar[o]).ToArray(), [.. e.Techs], e.Research, e.Progress, e.Research < 0 ? 0 : w.TechCost(i, e.Research),
-            e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1)).ToArray();
+            e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
+            e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray())).ToArray();
         var fleets = w.Fleets.Select(f =>
         {
             int to = f.Moving && f.DaysToNext > 0 ? f.Path[0] : f.System;

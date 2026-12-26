@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.3.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. It has no sound, no events and no tutorial beyond the help page, and people have not balanced it yet.
+**State: 0.4.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
 
 ## Run it
 
@@ -28,7 +28,8 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 - Two clicks on a system, or the wheel, take you inside. There a click on a world brings the camera to it.
 - A click shows a system or chooses one of your fleets (`Shift` adds more). A right click sends the chosen fleets.
 - A button that is off says why when the mouse rests on it.
-- **Advisors** take over exploration, science, expansion, colonies, shipyards, the navy or diplomacy, and you can take each one back at any time.
+- Explorers find something in about one of three systems, and signals appear for the whole game. Each find asks what to do with it; if you never answer, its last answer is taken.
+- **Advisors** take over exploration, finds, science, expansion, colonies, shipyards, the navy or diplomacy, and you can take each one back at any time.
 - The game saves itself every 20 seconds while it runs and when you quit. **Continue** opens that game; **Save** and **Load** use a second file of your own.
 
 ## Measure
@@ -38,6 +39,7 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 | `run` | Do games end without errors, broken state or blocked economies? |
 | `delegation` | Do governors reach 80 % of what direct orders produce? |
 | `fleets` | Does one big pile win at most 60 % of balanced wars? |
+| `finds` | Is there a find in 25–41 % of the systems, and do they still appear in years 30–40? It also shows how bots answer |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 
 ## Layout

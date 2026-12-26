@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "play,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
+            string only = Arg("--only", "play,finds,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -77,7 +77,8 @@ public partial class Main
         await Push(_menu, Texts.Get("empire.1")); await Push(_menu, "60"); All<LineEdit>(_menu).First().Text = "7"; await Push(_menu, Texts.Get("start"));
         await Until(() => Now.Human == 0 && Now.Seed == 7, "a game starts from the menu"); await Frames(3);
         Expect(Now.Me!.Species == 1 && Now.Systems.Length == 60 && Now.Empires.Length == 4 && _host.Speed == 0, "with the chosen empire, size and rivals, and paused");
-        await Until(() => _map.Inside == Now.Me!.Capital, "the player begins at home"); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Picture("help"); await Space();
+        await Until(() => _map.Inside == Now.Me!.Capital, "the player begins at home"); await Until(() => _map.Painter.Idle, "with its worlds painted"); _host.Delegate(Duties.Finds, true); // they have a check of their own
+        await Picture("help"); await Space();
 
         await Push(_warnings, Texts.Get("warn.research")); Expect(_tab == Tab.Research, "the warning about research opens its page");
         await Push(_page, Texts.Get("research", Amount(Now.TechCosts[1]))); await Until(() => Now.Me!.Research >= 0, "research starts while paused"); await Picture("research");
@@ -126,22 +127,44 @@ public partial class Main
         Expect(_map.Inside < 0, "and out"); await Push(_tabs, Texts.Get("tab.System")); await Picture("before-enter"); await Push(_page, Texts.Get("enter")); Expect(_map.Inside == home, "and so does the button of the page"); await Outside();
     }
 
+    /// <summary>What explorers find: the pause, the question, the answer and the signals that come later.</summary>
+    private async Task Finds()
+    {
+        _host.AutoPause = true; StartGame(new Setup(15), true); await Until(() => Now.Seed == 15 && Now.Human == 0 && Now.Day == 0, "a game of an explorer"); await Until(() => _map.Inside == Now.Me!.Capital, "that begins at home"); await Outside(); _host.Speed = 3; await Until(() => _find.Visible, "a find opens its card"); await Frames(3);
+        int at = _findAt, day = Now.Day; var def = C.Finds[FindAt(at)!.Def]; Expect(_host.Speed == 0, "and the game waits"); await Picture("card");
+        await Push(_findPage, Texts.Get("find.later")); Expect(_findAt != at, "it can wait"); // another one may have been found on the same day
+        for (int i = 0; i < 3 && _find.Visible; i++) { await Push(_findPage, Texts.Get("find.later")); await Frames(3); }
+        await Until(() => Now.Day > day, "and the clock goes on by itself"); _host.Speed = 0; await Frames(6); _host.Alerts.Clear(); if (_find.Visible) CloseFind(false); await Push(_warnings, Texts.Get("warn.find", Texts.Get("find." + def.Id))); Expect(_find.Visible && _findAt == at, "the button over the map brings it back");
+        await Push(_findPage, Texts.Get("find.look")); await Frames(5); Expect(!_find.Visible && _map.Inside == at && _map.Selected == at && (_map.GlobalPosition + _map.PositionOf(_map.Near.Thing!.Value)).DistanceTo(_map.GetGlobalRect().GetCenter()) < 30, "one press goes to the thing itself"); await Picture("there");
+        await Push(_page, Texts.Get("find.decide")); Expect(_find.Visible, "its system asks as well"); var c = def.Choices[^1]; await Push(_findPage, Texts.Get($"find.{def.Id}.{c.Id}")); await Until(() => _findDone is not null, "an answer is told at once, while paused"); await Picture("told");
+        Expect(FindAt(at) is null && Now.News.Any(n => n.Kind == EventKind.Decided && n.A == at), "it is over and in the news"); await Push(_findPage, Texts.Get("ok")); Expect(!_find.Visible, "and the card closes"); await Outside();
+        _host.AutoPause = false; _host.Delegate(Duties.Survey, false); _host.Delegate(Duties.All & ~Duties.Survey & ~Duties.Finds, true); _host.Speed = 4; await Until(() => { _alert.Visible = false; if (_find.Visible) CloseFind(false); _host.Alerts.Clear(); if (!Now.Me!.Finds.Any(f => !f.Open && f.DaysLeft > 120) || World.MaxSurveys <= Now.Me.Projects.Count(p => p.Kind is ProjectKind.Survey or ProjectKind.Study)) return false; _host.Speed = 0; return true; }, "years later a signal comes", 30);
+        await Frames(10); if (Now.Me!.Finds.FirstOrDefault(f => !f.Open) is not { } signal) { Expect(false, "the signal is gone"); return; }
+        await Push(_warnings, Texts.Get("warn.signal", Texts.SystemName(Now.Seed, signal.System))); Expect(_map.Selected == signal.System, "its button shows where"); await Push(_page, Texts.Get("do.study", C.Rules.StudyDays)); await Until(() => Now.Me!.Projects.Any(p => p.Kind == ProjectKind.Study), "an explorer goes there");
+        _map.VisitFind(signal.System); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Frames(20); await Picture("study"); _host.AutoPause = true; _host.Speed = 3; await Until(() => _find.Visible && _findAt == signal.System, "and finds out what it is"); await Picture("signal"); CloseFind(false); _host.Speed = 0; await Outside();
+    }
+
     private async Task Sizes()
     {
         // A rich empire, so that every page is full.
         _host.AutoPause = false; StartGame(new Setup(15), true); _host.NewGame(new Setup(15), 0, Duties.All); await Until(() => Now.Seed == 15, "a game that goes well"); _host.Speed = 4;
         await Until(() => Now.Day > 60 * 360, "sixty years later"); _host.Speed = 0; await Frames(10); _host.Alerts.Clear(); _alert.Visible = false; Expect(Now.Me!.Colonies >= 15 && Now.Fleets.Count(f => f.Owner == 0) >= 2, $"with {Now.Me.Colonies} colonies and {Now.Fleets.Count(f => f.Owner == 0)} fleets");
-        foreach (var size in new[] { new Vector2I(1024, 600), new Vector2I(1280, 720), new Vector2I(1920, 1080), new Vector2I(2560, 1440) }) foreach (string language in Texts.Languages)
+        int home = Now.Me!.Capital; foreach (var size in new[] { new Vector2I(1024, 600), new Vector2I(1280, 720), new Vector2I(1920, 1080), new Vector2I(2560, 1440) }) foreach (string language in Texts.Languages)
         {
             GetWindow().Size = size; await Frames(4); Texts.Language = language; WriteTexts(); string name = $"{size.X}x{size.Y}-{language}"; var screen = GetViewportRect(); int failed = _bad;
             foreach (var tab in Enum.GetValues<Tab>())
             {
-                if (tab == Tab.System) Choose(Now.Me!.Capital); SetTab(tab); WriteTexts(); await Frames(3);
+                if (tab == Tab.System) Choose(home); SetTab(tab); WriteTexts(); await Frames(3);
                 bool fits = screen.Grow(1).Encloses(_side.GetGlobalRect()) && screen.Grow(1).Encloses(_map.GetGlobalRect()) && _map.Size.X > screen.Size.X / 2 && _map.Size.Y > screen.Size.Y * 0.7f; if (!fits) Expect(false, $"{name} {tab}: map {_map.GetGlobalRect()} panel {_side.GetGlobalRect()} screen {screen}");
                 var wide = All<Button>(_side).Where(b => b.IsVisibleInTree() && b.GetGlobalRect().End.X > _side.GetGlobalRect().End.X + 1).Select(b => b.Text).ToArray(); if (wide.Length > 0) Expect(false, $"{name} {tab}: buttons leave the panel: {string.Join(" | ", wide)}");
                 if (tab == Tab.System || size.X == 1280) await Picture($"{name}-{tab}");
             }
             _host.Alerts.Enqueue(new WorldEvent(0, EventKind.WarDeclared, 1, 0)); await Frames(4); if (!_alert.Visible || !screen.Encloses(_alert.GetGlobalRect())) Expect(false, $"{name}: the alert is at {_alert.GetGlobalRect()}"); if (size.X == 1024) await Picture(name + "-alert"); await Push(_alertButtons, Texts.Get("ok")); if (_alert.Visible) Expect(false, $"{name}: the alert does not close");
+            for (int i = 0; i < C.Finds.Length; i++)
+            {
+                _sample = new FindView(home, i, true, 300); OpenFind(home); await Frames(size.X == 1024 ? 4 : 2); var box = _find.GetGlobalRect(); if (!screen.Encloses(box)) Expect(false, $"{name}: the card of {C.Finds[i].Id} is at {box}"); if (size.X == 1024 && i == 5) await Picture(name + "-find");
+                _sample = null; CloseFind(false); if (size.X > 1024 && i > 5) break;
+            }
             OpenMenu(); await Frames(3); if (!screen.Encloses(_menu.GetGlobalRect())) Expect(false, $"{name}: the menu does not fit"); if (size.X == 1024) await Picture(name + "-menu"); MenuChoice("back"); _host.Speed = 0;
             Expect(_bad == failed, $"{name}: every page and the menu fit");
         }

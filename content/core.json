@@ -30,11 +30,37 @@
     { "id": "civic_charters", "cost": 3900000, "levels": 4, "requires": ["shared_archives"], "effect": "stability", "percent": 5 },
     { "id": "drift_drives", "cost": 3300000, "levels": 3, "requires": ["shared_archives"], "effect": "speed", "percent": 15 }
   ],
+  "finds": [
+    {"id": "silent_hull", "look": "wreck", "choices": [{"id": "repair", "good": {"ship": "arc", "ships": 3}, "bad": {"ore": 40000}, "odds": 65, "cost": 30000}, {"id": "log", "good": {"insight": 30000, "next": "cold_yard"}}, {"id": "salvage", "good": {"ore": 190000}}]},
+    {"id": "whispering_buoy", "look": "probe", "choices": [{"id": "answer", "good": {"next": "callers", "insight": 30000}, "bad": {"effect": "stability", "percent": -6, "days": 1440}, "odds": 85}, {"id": "open", "good": {"insight": 100000}}, {"id": "silence", "good": {"power": 115000}}]},
+    {"id": "seed_vault", "look": "relic", "world": true, "choices": [{"id": "plant", "good": {"habitability": 35}}, {"id": "breed", "good": {"effect": "food", "percent": 10, "days": 2880}, "cost": 50000}, {"id": "sell", "good": {"ore": 180000}}]},
+    {"id": "glass_garden", "look": "crystal", "choices": [{"id": "tend", "good": {"effect": "power", "percent": 8, "days": 3600}, "cost": 40000}, {"id": "grind", "good": {"ore": 190000}}]},
+    {"id": "slow_storm", "look": "rift", "choices": [{"id": "enter", "good": {"effect": "speed", "percent": 12}, "bad": {"insight": 20000}, "odds": 60, "cost": 60000}, {"id": "watch", "good": {"insight": 110000}}]},
+    {"id": "buried_city", "look": "relic", "world": true, "choices": [{"id": "dig", "good": {"insight": 280000}, "bad": {"insight": 40000, "habitability": -15}, "odds": 70, "cost": 60000}, {"id": "restore", "good": {"habitability": 35}, "cost": 20000}, {"id": "seal", "good": {"effect": "stability", "percent": 4, "days": 2160}}]},
+    {"id": "lost_colony", "look": "relic", "world": true, "choices": [{"id": "absorb", "good": {"people": 8000, "unrest": 10}}, {"id": "help", "good": {"effect": "stability", "percent": 7, "days": 3600}, "cost": 60000}, {"id": "learn", "good": {"insight": 160000}}]},
+    {"id": "iron_comet", "look": "crystal", "choices": [{"id": "divert", "good": {"ore": 340000}, "bad": {"unrest": 12}, "odds": 75, "cost": 50000}, {"id": "follow", "good": {"reveal": 4, "insight": 30000}}]},
+    {"id": "star_chart", "look": "probe", "choices": [{"id": "follow", "good": {"reveal": 8}}, {"id": "decipher", "good": {"insight": 260000}, "bad": {"insight": 30000}, "odds": 70}, {"id": "sell", "good": {"ore": 220000}}]},
+    {"id": "sleeping_swarm", "look": "wreck", "choices": [{"id": "wake", "good": {"ship": "needle", "ships": 9}, "bad": {"effect": "build", "percent": -12, "days": 1080}, "odds": 55}, {"id": "melt", "good": {"ore": 150000}}]},
+    {"id": "mirror_dust", "look": "crystal", "choices": [{"id": "cure", "good": {"effect": "growth", "percent": 12, "days": 4320}, "bad": {"effect": "growth", "percent": -10, "days": 1440}, "odds": 70, "cost": 70000}, {"id": "burn", "good": {"insight": 110000}}]},
+    {"id": "singing_moon", "look": "relic", "world": true, "choices": [{"id": "listen", "good": {"effect": "stability", "percent": 6, "days": 4320}}, {"id": "mine", "good": {"ore": 260000, "unrest": 10}}, {"id": "record", "good": {"insight": 235000}}]},
+    {"id": "dead_fleet", "look": "wreck", "choices": [{"id": "study", "good": {"effect": "attack", "percent": 7}, "cost": 110000}, {"id": "honour", "good": {"effect": "stability", "percent": 9, "days": 3600}}, {"id": "tow", "good": {"ore": 220000}}]},
+    {"id": "deep_well", "look": "rift", "choices": [{"id": "anchor", "good": {"effect": "supply", "percent": 20}, "bad": {"ore": 20000}, "odds": 65, "cost": 100000}, {"id": "map", "good": {"reveal": 3, "insight": 60000}}]},
+    {"id": "warm_rock", "look": "crystal", "world": true, "choices": [{"id": "tap", "good": {"effect": "power", "percent": 8}, "cost": 130000}, {"id": "wait", "good": {"habitability": 20}}]},
+    {"id": "archive_shard", "look": "relic", "choices": [{"id": "copy", "good": {"effect": "insight", "percent": 10, "days": 3600}, "cost": 90000}, {"id": "share", "good": {"effect": "stability", "percent": 10, "days": 4320}}, {"id": "sell", "good": {"ore": 240000}}]},
+    {"id": "old_minefield", "look": "probe", "choices": [{"id": "sweep", "good": {"effect": "hull", "percent": 10}, "bad": {"ore": 30000}, "odds": 70, "cost": 40000}, {"id": "mark", "good": {"effect": "supply", "percent": 15, "days": 3600}}, {"id": "harvest", "good": {"ore": 200000}}]},
+    {"id": "hollow_moon", "look": "relic", "choices": [{"id": "inhabit", "good": {"effect": "housing", "percent": 10}, "cost": 150000}, {"id": "empty", "good": {"ore": 200000}}]},
+    {"id": "black_orchard", "look": "crystal", "world": true, "choices": [{"id": "harvest", "good": {"effect": "food", "percent": 6, "days": 2880}}, {"id": "graft", "good": {"effect": "growth", "percent": 10}, "bad": {"unrest": 12}, "odds": 75, "cost": 30000}, {"id": "burn", "good": {"power": 230000}}]},
+    {"id": "broken_ring", "look": "relic", "choices": [{"id": "trace", "good": {"insight": 70000, "next": "ring_heart"}, "cost": 20000}, {"id": "dismantle", "good": {"ore": 240000}}]},
+    {"id": "cold_yard", "look": "relic", "chain": true, "choices": [{"id": "restart", "good": {"effect": "build", "percent": 12, "days": 4320}, "bad": {"ore": 60000}, "odds": 70, "cost": 80000}, {"id": "strip", "good": {"ore": 320000}}]},
+    {"id": "callers", "look": "probe", "chain": true, "choices": [{"id": "welcome", "good": {"people": 8000, "unrest": 8}}, {"id": "trade", "good": {"insight": 300000}, "cost": 110000}, {"id": "part", "good": {"reveal": 7}}]},
+    {"id": "ring_heart", "look": "rift", "chain": true, "choices": [{"id": "light", "good": {"effect": "power", "percent": 15}, "bad": {"effect": "power", "percent": -10, "days": 1800}, "odds": 65, "cost": 160000}, {"id": "sleep", "good": {"insight": 300000}}]}
+  ],
   "rules": {
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
     "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
     "systemUpkeep": 800, "colonyBaseOre": 3000, "storageBase": 1000000, "storagePerColony": 150000, "foodPerPop": 1000, "growthPerMille": 6, "minHabitability": 40, "techCostPerColonyPercent": 6,
     "commandWidth": 40, "firePercent": 25, "systemSupply": 40, "supplyDays": 120, "siegeBase": 30000, "truceDays": 3600, "maxWarDays": 1800, "defenderPercent": 125, "hungerPerMille": 3,
-    "dominationPercent": 60
+    "dominationPercent": 60,
+    "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13
   }
 }

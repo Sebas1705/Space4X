@@ -8,7 +8,7 @@ public sealed partial class World
     /// Checks a command and applies it at once. A refused command changes nothing.
     /// SetGovernor: A colony, B policy, C ore per month. BuildFacility / BuildShip: A colony, B definition. Survey / Claim: A system. Colonize: A planet.
     /// Research: A tech. Move: A fleet, B system. Split: A fleet, B percent that leaves. Merge: A fleet that stays, B fleet that joins.
-    /// DeclareWar / OfferPeace: A empire.
+    /// DeclareWar / OfferPeace: A empire. Study: A system with a signal. Decide: A system with an open find, B answer.
     /// </summary>
     public Refusal Submit(Command c)
     {
@@ -61,7 +61,7 @@ public sealed partial class World
             }
             case CommandKind.Survey:
                 if (c.A < 0 || c.A >= Systems.Count || e.Surveyed[c.A]) return Refusal.BadTarget;
-                if (Has(e, ProjectKind.Survey, c.A) || Count(e, ProjectKind.Survey) >= MaxSurveys) return Refusal.Busy;
+                if (Has(e, ProjectKind.Survey, c.A) || Explorers(e) >= MaxSurveys) return Refusal.Busy;
                 if (!Systems[c.A].Lanes.Exists(v => e.Surveyed[v])) return Refusal.OutOfReach;
                 return dry ? Refusal.None : Start(e, ProjectKind.Survey, c.A, R.SurveyDays);
             case CommandKind.Claim:
@@ -128,6 +128,19 @@ public sealed partial class World
                 e.PeaceOffer[c.A] = 1;
                 if (Empires[c.A].PeaceOffer[me] == 1) MakePeace(me, c.A);
                 return Refusal.None;
+            case CommandKind.Study:
+            {
+                if (FindAt(me, c.A) is not { Open: false }) return Refusal.BadTarget;
+                if (Has(e, ProjectKind.Study, c.A) || Explorers(e) >= MaxSurveys) return Refusal.Busy;
+                return dry ? Refusal.None : Start(e, ProjectKind.Study, c.A, R.StudyDays);
+            }
+            case CommandKind.Decide:
+            {
+                if (FindAt(me, c.A) is not { Open: true } f || c.B < 0 || c.B >= Content.Finds[f.Def].Choices.Length) return Refusal.BadTarget;
+                if (!Pay(e, FindCost(me, Content.Finds[f.Def].Choices[c.B]), dry)) return Refusal.NoFunds;
+                if (!dry) Decide(me, f, c.B);
+                return Refusal.None;
+            }
             default: return Refusal.BadTarget;
         }
     }
@@ -136,6 +149,8 @@ public sealed partial class World
     private Refusal OwnFleet(int id, int me, out Fleet f) { f = FindFleet(id)!; return f is null ? Refusal.BadTarget : f.Owner == me ? Refusal.None : Refusal.NotYours; }
     private static bool Has(Empire e, ProjectKind k, int target) => e.Projects.Exists(p => p.Kind == (int)k && p.Target == target);
     public static int Count(Empire e, ProjectKind k) { int n = 0; foreach (var p in e.Projects) if (p.Kind == (int)k) n++; return n; }
+    /// <summary>Explorers at work: they survey and study.</summary>
+    public static int Explorers(Empire e) => Count(e, ProjectKind.Survey) + Count(e, ProjectKind.Study);
     private static Refusal Start(Empire e, ProjectKind k, int target, int days) { e.Projects.Add(new Project { Kind = (int)k, Target = target, DaysLeft = days }); return Refusal.None; }
     private static bool Pay(Empire e, long ore, bool dry) { if (e.Stock[(int)Res.Ore] < ore) return false; if (!dry) e.Stock[(int)Res.Ore] -= ore; return true; }
 

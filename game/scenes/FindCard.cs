@@ -1,0 +1,55 @@
+using System;
+using System.Linq;
+using Godot;
+using Space4X.Ai;
+using Space4X.Host;
+using Space4X.Sim;
+
+namespace Space4X.Game;
+
+/// <summary>The card over the map that shows a find, asks what to do with it and then tells what came of it.</summary>
+public partial class Main
+{
+    private readonly Page _findPage = new() { CustomMinimumSize = new Vector2(480, 0) }; private Glass _find = null!; private int _findAt = -1; private WorldEvent? _findDone;
+
+    private void BuildFind()
+    {
+        _find = new Glass(_findPage, 18, new Color("ffd27a"), .84f) { Visible = false }; AddChild(_find); Resized += PlaceFind; _find.Resized += PlaceFind;
+    }
+
+    private void PlaceFind() => _find.Position = new Vector2(Mathf.Max(8, (_map.Size.X - _find.Size.X) / 2), Mathf.Max(8, Mathf.Min(_map.GlobalPosition.Y + 56, Size.Y - _find.Size.Y - 8))).Round();
+
+    private FindView? _sample; // the self-check looks at every find with it
+    private FindView? FindAt(int system) => _sample ?? _shown?.Me?.Finds.FirstOrDefault(f => f.System == system);
+
+    private void OpenFind(int system) { if (FindAt(system) is not { Open: true }) return; _findAt = system; _findDone = null; _findPage.Arrive(); _find.Visible = true; WriteFind(); }
+    private void CloseFind(bool resume) { _find.Visible = false; _findAt = -1; _findDone = null; if (resume && _host.Alerts.IsEmpty) _host.Resume(); }
+
+    /// <summary>What an answer brought.</summary>
+    private void ShowDecided(WorldEvent e) { _findAt = e.A; _findDone = e; _findPage.Arrive(); _find.Visible = true; WriteFind(); _findPage.React(e.B % 2 == 0 ? Good : Bad); }
+
+    private void VisitFind(int system) { _map.Selected = system; SetTab(Tab.System); _map.VisitFind(system); WriteTexts(); }
+
+    private void WriteFind()
+    {
+        if (!_find.Visible) return; var v = _shown!; var p = _findPage; int at = _findAt; string place = Texts.SystemName(v.Seed, at);
+        if (_findDone is { } done)
+        {
+            var def = C.Finds[done.B / 100]; var c = def.Choices[done.B % 100 / 2]; bool good = done.B % 2 == 0; string key = "find." + def.Id; p.Begin();
+            p.Model(def.Look, 170); p.Title(T(key), new Color("ffd27a")); p.Note($"{place} · {T($"{key}.{c.Id}")}"); p.Text(T($"{key}.{c.Id}.{(good ? "good" : "bad")}"), size: 17);
+            p.Text(Texts.Effects(C, good ? c.Good : c.Bad!, v.Me?.FindScale ?? 100), good ? Good : Bad); p.Buttons(new Act(T("ok"), () => CloseFind(true), On: true)); p.End();
+        }
+        else
+        {
+            if (FindAt(at) is not { Open: true } f) { CloseFind(false); return; } // decided by an adviser, or the empire is gone
+            var def = C.Finds[f.Def]; string key = "find." + def.Id; p.Begin(); p.Model(def.Look, 190); p.Title(T(key), new Color("ffd27a")); p.Note(T("find.at", place, f.DaysLeft)); p.Text(T(key + ".text"), size: 17); p.Line();
+            for (int i = 0; i < def.Choices.Length; i++)
+            {
+                var c = def.Choices[i]; int answer = i; p.Buttons(Try(T($"{key}.{c.Id}"), CommandKind.Decide, at, answer)); string good = Texts.Effects(C, c.Good, v.Me!.FindScale);
+                p.Note((c.Cost > 0 ? T("find.cost", (long)c.Cost * v.Me!.FindScale / 100_000) + " " : "") + (c.Bad is null ? good : T("find.odds", c.Odds, good, Texts.Effects(C, c.Bad, v.Me.FindScale))));
+            }
+            p.Line(); p.Buttons(new Act(T("find.later"), () => CloseFind(true), Tip: T("find.later.tip")), new Act(T("find.look"), () => { CloseFind(false); VisitFind(at); }, Icon: "enter")); p.End();
+        }
+        Callable.From(() => { _find.ResetSize(); PlaceFind(); }).CallDeferred();
+    }
+}

@@ -25,7 +25,7 @@ public static class Env
 public class DeterminismTests
 {
     // The same number must come out on Windows and Linux. Update it only when a change of rules or content is intended.
-    private const ulong Golden = 0x9C3C7AAF6D886059;
+    private const ulong Golden = 0xF5CAF87904940DDE;
 
     [Fact] public void Golden_game_has_the_expected_checksum() => Assert.Equal(Golden.ToString("X16"), Env.Played(60 * 360, 12345, 100, 4).Checksum().ToString("X16"));
 
@@ -470,11 +470,28 @@ public class HostTests
         string dir = Directory.CreateTempSubdirectory("space4x").FullName, path = Path.Combine(dir, "auto.sav");
         try
         {
-            using (var h = new Host.SimHost(new Setup(5, 60, 3, 2), 0, Duties.Survey, path)) { Assert.Equal(2, h.Current.Me!.Species); h.Speed = 4; Wait(() => h.Current.Day > 200); }
+            using (var h = new Host.SimHost(new Setup(5, 60, 3, 2), 0, Duties.Survey, path) { AutoPause = false }) { Assert.Equal(2, h.Current.Me!.Species); h.Speed = 4; Wait(() => h.Current.Day > 200); }
             using (var watch = new Host.SimHost(new Setup(9), -1, Duties.None, Path.Combine(dir, "none.sav"))) { watch.Load(path); Wait(() => watch.Current.Human == 0); Assert.Equal(Duties.Survey, watch.Current.Duties); Assert.True(watch.Current.Day > 200); }
             Assert.True(File.Exists(path));
         }
         finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact] public void A_find_pauses_the_game_asks_and_tells_what_came_of_it()
+    {
+        using var h = new Host.SimHost(new Setup(5, 60, 3, 2), 0, Duties.Survey); h.Speed = 4; Wait(() => !h.Alerts.IsEmpty && h.Speed == 0);
+        Assert.True(h.Alerts.TryDequeue(out var e)); Assert.Equal(EventKind.Found, e.Kind); Wait(() => h.Current.Me!.Finds.Any(f => f.System == e.A && f.Open)); int day = h.Current.Day, last = h.Content.Finds[e.B].Choices.Length - 1;
+        var answer = new Command(CommandKind.Decide, 0, e.A, last); Assert.Equal(Refusal.None, h.Current.Can(answer)); h.Submit(answer); Wait(() => h.Alerts.Any(a => a.Kind == EventKind.Decided && a.A == e.A));
+        Wait(() => h.Current.News.Any(n => n.Kind == EventKind.Decided)); Assert.Equal(day, h.Current.Day); Assert.All(h.Current.News, n => Assert.False(string.IsNullOrWhiteSpace(Host.Texts.News(h.Current, n)))); h.Resume(); Assert.Equal(4, h.Speed);
+        h.Alerts.Clear(); h.Delegate(Duties.Finds, true); h.AutoPause = false; Wait(() => h.Current.Day > day + 1500); Assert.DoesNotContain(h.Alerts, a => a.Kind is EventKind.Found or EventKind.Decided && a.Day > day + 400);
+    }
+
+    [Fact] public void A_find_that_waits_is_asked_again_before_its_time_is_over()
+    {
+        using var h = new Host.SimHost(new Setup(5, 60, 3, 2), 0, Duties.Survey); h.Speed = 4; Wait(() => !h.Alerts.IsEmpty && h.Speed == 0); Assert.True(h.Alerts.TryPeek(out var e)); h.Delegate(Duties.Survey, false);
+        for (int i = 0; i < 20 && h.Alerts.Count(a => a.Kind == EventKind.Found && a.A == e.A) < 2; i++) { h.Resume(); Wait(() => h.Speed == 0); }
+        Assert.Equal(Host.SimHost.LastCallDays, h.Current.Me!.Finds.Single(f => f.System == e.A).DaysLeft); Assert.DoesNotContain(h.Alerts, a => a.Kind == EventKind.Decided && a.A == e.A);
+        h.Resume(); Wait(() => h.Alerts.Any(a => a.Kind == EventKind.Decided && a.A == e.A)); Assert.Equal(h.Content.Finds[e.B].Choices.Length - 1, h.Alerts.First(a => a.Kind == EventKind.Decided && a.A == e.A).B % 100 / 2);
     }
 
     [Fact] public void New_colonies_get_the_governor_of_the_rest()
@@ -518,6 +535,12 @@ public class HostTests
         foreach (var f in Env.Content.Facilities) Assert.True(Host.Texts.All.ContainsKey("fac." + f.Id));
         foreach (var x in Env.Content.Ships) Assert.True(Host.Texts.All.ContainsKey("ship." + x.Id));
         foreach (var t in Env.Content.Techs) { Assert.True(Host.Texts.All.ContainsKey("tech." + t.Id)); Assert.True(Host.Texts.All.ContainsKey("effect." + t.Effect)); }
+        foreach (var f in Env.Content.Finds)
+        {
+            Assert.True(Host.Texts.All.ContainsKey($"find.{f.Id}") && Host.Texts.All.ContainsKey($"find.{f.Id}.text"));
+            foreach (var c in f.Choices) { Assert.True(Host.Texts.All.ContainsKey($"find.{f.Id}.{c.Id}") && Host.Texts.All.ContainsKey($"find.{f.Id}.{c.Id}.good")); Assert.Equal(c.Bad is not null, Host.Texts.All.ContainsKey($"find.{f.Id}.{c.Id}.bad")); Assert.NotEmpty(Host.Texts.Effects(Env.Content, c.Good, 26)); }
+        }
+        Assert.Equal(Env.Content.Finds.Sum(f => 2 + f.Choices.Sum(c => c.Bad is null ? 2 : 3)), Host.Texts.All.Keys.Count(k => k.StartsWith("find.") && Env.Content.Finds.Any(f => k == $"find.{f.Id}" || k.StartsWith($"find.{f.Id}."))));
         foreach (var r in Enum.GetValues<Refusal>()) Assert.True(r == Refusal.None || Host.Texts.All.ContainsKey("no." + r));
         foreach (var d in Enum.GetValues<Duties>()) Assert.True(d is Duties.None or Duties.All || Host.Texts.All.ContainsKey("duty." + d));
         Assert.Equal(256, Enumerable.Range(0, 256).Select(i => Host.Texts.SystemName(77, i)).Distinct().Count());
