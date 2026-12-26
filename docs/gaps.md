@@ -12,8 +12,8 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 5 | A second way to win | Domination, or the Threshold: a ring around a star that rivals see and can take | Each way wins at least 20 % of the games, and 80 of 100 games have a winner | Done in 0.6.0: 200 of 200 games have a winner, 37 % by domination and 63 % by the Threshold. A peaceful empire wins 26 of 100. The Threshold never wins before year 138 |
 | 6 | Technology worth choosing | 12 technologies that cost less while you live through them, and 8 forks between two schools | Random research is clearly worse in year 50 | Done in 0.7.0: random has about 81 % of the output of the best choice in year 50 and is behind in 3 of 4 of 180 games. The difference fades by year 200, when almost everything is known. **Weaker since 0.8.0:** median 93, 92 and 78 % in three groups, over the limit of 90 % in two. No person has played it yet |
 | 7 | Regions that ask, bargain and leave (our own idea) | Far regions ask for something, take promises, warn and become states of their own | One inner crisis in every long game | Done in 0.8.0: a crisis in 95 to 100 % of the games, the first around year 45, and a secession in 56 % of 280. To refuse everything costs 16 % of the output; to grant everything costs nothing measurable, so generosity is still too cheap. No person has played it yet |
-| 8 | Your own empire | 4 species that differ by 10 % | Each species has a rule of its own | **Next** |
-| 9 | Fewer clicks in war | 40 to 60 ship orders a year | Fleet templates; fewer than 10 a year | Open |
+| 8 | Your own empire | 4 species, each with a rule, a living body and a port of its own | Each species has a rule of its own and wins 15 to 35 % | Done in 0.9.0: each wins 21 to 26 % of 200 games that start from the same places. There is no way to design an own species or government |
+| 9 | Fewer clicks in war | 40 to 60 ship orders a year | Fleet templates; fewer than 10 a year | **Next** |
 | 10 | Useful aegis ships | Aegis only: leads 1 % | No single type leads more than 30 % or less than 20 % | Open |
 | 11 | Sound and music | None | Every order and event can be heard | Open |
 | 12 | Tutorial | One help page | A new player ends a game without help | Open |
@@ -21,4 +21,4 @@ How to use this page: take the first open row, write how it will be measured, bu
 
 Not planned: ship designer, espionage, tactical combat, multiplayer.
 
-The figures of the column "Today" were measured on 0.2.0, except rows 1 to 7.
+The figures of the column "Today" were measured on 0.2.0, except rows 1 to 8.

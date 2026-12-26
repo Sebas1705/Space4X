@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
+            string only = Arg("--only", "species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -74,7 +74,7 @@ public partial class Main
     private async Task PlayGame()
     {
         Expect(_shade.Visible && !_menu.HasAutosave, "the menu opens first and offers no game to continue"); await Picture("menu");
-        await Push(_menu, Texts.Get("empire.1")); await Push(_menu, "60"); All<LineEdit>(_menu).First().Text = "7"; await Push(_menu, Texts.Get("start"));
+        await Push(_menu, Texts.Get("being.okhul")); await Push(_menu, "60"); All<LineEdit>(_menu).First().Text = "7"; await Push(_menu, Texts.Get("start"));
         await Until(() => Now.Human == 0 && Now.Seed == 7, "a game starts from the menu"); await Frames(3);
         Expect(Now.Me!.Species == 1 && Now.Systems.Length == 60 && Now.Empires.Length == 4 && _host.Speed == 0, "with the chosen empire, size and rivals, and paused");
         await Until(() => _map.Inside == Now.Me!.Capital, "the player begins at home"); await Until(() => _map.Painter.Idle, "with its worlds painted"); _host.Delegate(Duties.Finds, true); // they have a check of their own
@@ -176,13 +176,35 @@ public partial class Main
         _host.AutoPause = false; _host.Delegate(Duties.Survey, false); _host.Delegate(Duties.All & ~Duties.Survey & ~Duties.Finds, true); for (int i = 0; i < 8 && (i == 0 || Now.Me!.Finds.All(f => f.Open)); i++) { _host.Speed = 4; await Until(() => { _alert.Visible = false; if (_find.Visible) CloseFind(false); _host.Alerts.Clear(); if (!Now.Me!.Finds.Any(f => !f.Open && f.DaysLeft > 120) || World.MaxSurveys <= Now.Me.Projects.Count(p => p.Kind is ProjectKind.Survey or ProjectKind.Study)) return false; _host.Speed = 0; return true; }, "years later a signal comes", 30); await Frames(10); } // at full speed a signal can fade before the clock stops
         if (Now.Me!.Finds.FirstOrDefault(f => !f.Open) is not { } signal) { Expect(false, "the signal is gone"); return; }
         await Push(_warnings, Texts.Get("warn.signal", Texts.SystemName(Now.Seed, signal.System))); Expect(_map.Selected == signal.System, "its button shows where"); await Push(_page, Texts.Get("do.study", Now.Terms!.StudyDays)); await Until(() => Now.Me!.Projects.Any(p => p.Kind == ProjectKind.Study), "an explorer goes there");
-        _map.VisitFind(signal.System); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Frames(20); await Picture("study"); _host.AutoPause = true; _host.Speed = 3; await Until(() => _find.Visible && _findAt == signal.System, "and finds out what it is"); await Picture("signal"); CloseFind(false); _host.Speed = 0; await Outside();
+        _map.VisitFind(signal.System); await Until(() => _map.Painter.Idle, "with its worlds painted"); await Frames(20); await Picture("study"); _host.AutoPause = true; _host.Speed = 3; await Until(() => { if (_find.Visible) { if (_findAt == signal.System) return true; CloseFind(false); } _alert.Visible = false; if (_host.Speed == 0 && _host.Alerts.IsEmpty) _host.Speed = 3; return false; }, "and finds out what it is", 30); // other news may stop the game before await Picture("signal"); CloseFind(false); _host.Speed = 0; await Outside();
     }
 
     /// <summary>A region from its first question to its own flag.</summary>
+    /// <summary>Every species can be met in the menu, and what only it does can be read and seen in a game.</summary>
+    private async Task Kinds()
+    {
+        bool Reads(Node where, string text) => All<Label>(where).Any(l => l.IsVisibleInTree() && l.Text == text);
+        foreach (string language in new[] { "en", "es" })
+        {
+            Texts.Language = language; _menu.Refresh(); await Frames(3);
+            for (int k = C.Species.Length - 1; k >= 0; k--)
+            {
+                await Push(_menu, Texts.Get("being." + C.Species[k].Id)); await Frames(3); Expect(_menu.Species == k && Reads(_menu, SpeciesTexts.Rule(C, k)) && Reads(_menu, Texts.Get("rule." + C.Species[k].Trait)), $"{C.Species[k].Id} tells its rule in {language}");
+                Expect(_guest.Visible && _guest.Being == C.Species[k].Id && _menu.GetGlobalRect().End.Y <= GetViewportRect().Size.Y && !_menu.GetGlobalRect().Intersects(_guest.GetGlobalRect().Grow(-60)), "and stands beside the menu");
+            }
+        }
+        for (int k = 0; k < C.Species.Length; k++)
+        {
+            _host.AutoPause = false; StartGame(new Setup(15, FirstSpecies: k), true); await Until(() => Now.Human == 0 && Now.Me!.Species == k && Now.Day < 60, "a game of " + C.Species[k].Id); _host.Delegate(Duties.All, true); await Until(() => Now.Duties == Duties.All, "with advisors"); _host.Speed = 4;
+            bool Shows() { var life = Now.Me!.Life; return C.Species[k].Trait switch { Trait.OreEaters => life.EatsOre > 0 && life.EatsFood == 0, Trait.AnyWorld => Now.Colonies.Any(c => c.Owner == 0 && Now.Planets[c.Planet].Habitability < C.Rules.MinHabitability), Trait.Shipborn => life is { Working: > 0, CrewOre: > 0 }, _ => Now.Me!.Regions.All(r => r.Asks < 0) && Now.Colonies.Where(c => c.Owner == 0).All(c => c.AutonomistPercent == 0) && Now.Day > 20 * SimHost.Year }; }
+            await Until(Shows, "its rule works", 30); _host.Speed = 0; _alert.Visible = false; await Frames(6); SetTab(Tab.Empires); WriteTexts(); await Frames(4); Expect(Reads(_page, SpeciesTexts.Rule(C, k)) && All<Showcase>(_page).Any(s => s.Being == C.Species[k].Id), "and is on the page of empires, with a living being"); await Picture("page" + k);
+            int home = Now.Me!.Capital; _map.Enter(home); await Until(() => _map.Inside == home && _map.Near.Main(Now) is { Port: not null }, "its capital has a port"); Expect((string)_map.Near.Main(Now)!.Port!.GetMeta("model") == "port_" + C.Species[k].Id, "of its own kind"); await Picture("port" + k); _map.Leave();
+        }
+    }
+
     private async Task Regions()
     {
-        _host.AutoPause = true; StartGame(new Setup(21), true); await Until(() => Now.Human == 0 && Now.Seed == 21 && Now.Day < 60, "a game that will grow too wide"); _host.Delegate(Duties.All & ~Duties.Regions, true); await Outside();
+        _host.AutoPause = true; StartGame(new Setup(21, FirstSpecies: 2), true); await Until(() => Now.Human == 0 && Now.Seed == 21 && Now.Day < 60, "a game that will grow too wide"); _host.Delegate(Duties.All & ~Duties.Regions, true); await Outside();
         async Task Next(Func<bool> ready, double seconds, string what) { ulong end = Time.GetTicksMsec() + (ulong)(seconds * 1000); while (!ready() && Time.GetTicksMsec() < end) { if (!_find.Visible) { _alert.Visible = false; if (_host.Speed == 0 && _host.Alerts.IsEmpty) _host.Speed = 4; } await Frames(1); } Expect(ready(), what); }
         await Next(() => _find.Visible && _regionAt >= 0, 45, "a region asks for something"); if (_regionAt < 0) return; await Frames(3); int at = _regionAt; var r = RegionAt(at)!; string name = SystemNameOf(at); var def = C.Demands[r.Asks]; Expect(_host.Speed == 0 && r.Tension >= C.Rules.RegionAsk && r.DaysLeft > C.Rules.RegionDays - 40, "and the game waits for the answer");
         foreach (string language in new[] { "en", "es" }) { Texts.Language = language; WriteTexts(); await Frames(4); foreach (var a in def.Answers) Expect(All<Button>(_findPage).Any(b => b.IsVisibleInTree() && b.Text == Texts.Get($"demand.{def.Id}.{a.Id}")), $"it can be answered with {a.Id} in {language}"); Expect(_find.GetGlobalRect().End.Y <= GetViewportRect().Size.Y, "and the card fits"); }

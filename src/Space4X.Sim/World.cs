@@ -92,13 +92,14 @@ public sealed partial class World
         planet.Colony = Colonies.Count;
         var facilities = new int[Content.Facilities.Length];
         foreach (Res r in Enum.GetValues<Res>()) facilities[Content.FacilityFor[(int)r]] = r == Res.Insight ? 1 : 2;
+        if (EatsOre(species)) { facilities[Content.FacilityFor[(int)Res.Food]] = 0; facilities[Content.FacilityFor[(int)Res.Ore]] += 2; }
         Colonies.Add(new Colony { Planet = Planets.Count - 1, Owner = id, Facilities = facilities, Pops = [new PopGroup { Species = species, Amount = R.StartPops }] });
         var e = new Empire
         {
             Species = species, Capital = Colonies.Count - 1, Techs = new int[Content.Techs.Length], Surveyed = new bool[Systems.Count],
             Seen = new bool[Content.Finds.Length], AtWar = new bool[count], PeaceOffer = new int[count], Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(),
         };
-        e.Stock[(int)Res.Power] = R.StartPower; e.Stock[(int)Res.Ore] = R.StartOre; e.Stock[(int)Res.Food] = R.StartFood;
+        e.Stock[(int)Res.Power] = R.StartPower; e.Stock[(int)Res.Ore] = R.StartOre; if (EatsOre(species)) e.Stock[(int)Res.Ore] += R.StartFood / 2; else e.Stock[(int)Res.Food] = R.StartFood;
         e.Surveyed[system] = true;
         foreach (int next in home.Lanes) e.Surveyed[next] = true;
         Empires.Add(e);
@@ -123,8 +124,7 @@ public sealed partial class World
     public long TechCost(int empire, int tech, int level = -1)
     {
         if (tech == WorkResearch) return WorkInsight(empire);
-        int colonies = 0; foreach (var c in Colonies) if (c.Owner == empire) colonies++;
-        long cost = (long)Content.Techs[tech].Cost * (1 + (level < 0 ? Empires[empire].Techs[tech] : level)) / 10 * (100 + R.TechCostPerColonyPercent * Math.Max(0, colonies - 1)) / 100;
+        long cost = (long)Content.Techs[tech].Cost * (1 + (level < 0 ? Empires[empire].Techs[tech] : level)) / 10 * (100 + R.TechCostPerColonyPercent * Burden(empire)) / 100;
         if (Practised(empire, Content.Techs[tech].Practice)) cost = cost * (100 - R.PracticePercent) / 100;
         return Known(empire, tech) && Bonus(empire, Effect.Borrow) is var b and > 0 ? cost * (100 - b) / 100 : cost;
     }

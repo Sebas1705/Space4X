@@ -136,13 +136,13 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
 
     private void Expand(World w)
     {
-        var e = w.Empires[me]; var r = w.Content.Rules;
+        var e = w.Empires[me]; var r = w.Content.Rules; int least = w.MinHabitability(me);
         long ore = e.Stock[(int)Res.Ore];
-        if (ore >= r.ColonizeCost && e.Stock[(int)Res.Food] > 20_000 && World.Count(e, ProjectKind.Colonize) == 0)
+        if (ore >= r.ColonizeCost && (e.Stock[(int)Res.Food] > 20_000 || w.EatsOre(e.Species)) && World.Count(e, ProjectKind.Colonize) == 0)
         {
             int best = -1;
             for (int p = 0; p < w.Planets.Count; p++)
-                if (w.Planets[p].Colony < 0 && w.Planets[p].Habitability >= r.MinHabitability && w.Systems[w.Planets[p].System].Owner == me && w.Systems[w.Planets[p].System].SiegeBy < 0
+                if (w.Planets[p].Colony < 0 && w.Planets[p].Habitability >= least && w.Systems[w.Planets[p].System].Owner == me && w.Systems[w.Planets[p].System].SiegeBy < 0
                     && (best < 0 || Value(w, p) > Value(w, best))) best = p;
             if (best >= 0) { Do(w, CommandKind.Colonize, best); ore = e.Stock[(int)Res.Ore]; }
         }
@@ -153,7 +153,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             {
                 if (w.Systems[s].Owner >= 0 || !e.Surveyed[s] || !w.Systems[s].Lanes.Exists(v => w.Systems[v].Owner == me) || e.Projects.Exists(p => p.Kind == (int)ProjectKind.Claim && p.Target == s)) continue;
                 long score = -20L * w.JumpsFromCapital(me, s);
-                foreach (int p in w.Systems[s].Planets) if (w.Planets[p].Habitability >= r.MinHabitability) score += Value(w, p) / 10;
+                foreach (int p in w.Systems[s].Planets) if (w.Planets[p].Habitability >= least) score += Value(w, p) / 10;
                 if (score > bestScore) { best = s; bestScore = score; }
             }
             if (best >= 0) Do(w, CommandKind.Claim, best);
@@ -195,6 +195,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         bool war = Array.IndexOf(e.AtWar, true) >= 0;
         long room = w.Storage(me); bool full = e.Stock[(int)Res.Ore] > room / 2; // a full store is better spent on ships
         long navy = Strength(w, me), wanted = (400_000L + colonies * 200_000L) * (war ? 2 : 1) * (full ? 2 : 1);
+        if (w.Crews(me) is { Room: > 0 } crews) wanted = Math.Max(wanted, crews.Room * (long)w.Content.Ships[0].Cost / w.Content.Ships[0].Size); // ships that work at home pay for themselves
         long reserve = war ? 0 : 200_000;
         if (navy >= wanted || e.Income[(int)Res.Power] < 1500 || e.Stock[(int)Res.Power] < 40_000 || e.Stock[(int)Res.Ore] < reserve + w.Content.Ships[0].Cost) return;
         // Answer what the enemies have: build the type that is strong against their most common one.

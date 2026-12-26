@@ -182,10 +182,10 @@ public sealed partial class World
         {
             var c = Colonies[Planets[p].Colony];
             c.Owner = by; c.Queue.Clear(); c.Policy = (int)Policy.Direct; c.Budget = 0; c.Funds = 0; c.LastReason = 0; c.LastBuilt = -1;
-            foreach (var g in c.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal) Shift(c, g, Leaning.Autonomist, g.Amount * (100 - Bonus(by, Effect.Welcome)) / 200);
+            foreach (var g in c.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal && !OneMind(by, g)) Shift(c, g, Leaning.Autonomist, g.Amount * (100 - Bonus(by, Effect.Welcome)) / 200);
         }
         Events.Add(new(Day, EventKind.SystemTaken, by, system, old));
-        LoseWork(system, old, by); CheckAlive(old); if (Empires[old].Alive) Tally(by, old);
+        Mourn(old); LoseWork(system, old, by); CheckAlive(old); if (Empires[old].Alive) Tally(by, old);
     }
 
     private void CheckAlive(int empire)
@@ -239,14 +239,10 @@ public sealed partial class World
     {
         var p = Planets[planet];
         if (Systems[p.System].Owner != empire || p.Colony >= 0) return false;
-        Colony? from = null;
-        foreach (var c in Colonies) if (c.Owner == empire && (from is null || c.Population > from.Population)) from = c;
-        PopGroup? g = null;
-        if (from is not null) foreach (var x in from.Pops) if (g is null || x.Amount > g.Amount) g = x;
-        if (g is null || g.Amount <= R.ColonyPops) return false;
+        if (Settlers(empire, p.Habitability) is not { } g) return false;
         long people = Math.Min(g.Amount - 1, R.ColonyPops * (100L + 2 * Bonus(empire, Effect.Settle)) / 100); g.Amount -= people;
         p.Colony = Colonies.Count;
-        var facilities = new int[Content.Facilities.Length]; facilities[Content.FacilityFor[(int)Res.Food]] = 1;
+        var facilities = new int[Content.Facilities.Length]; facilities[Content.FacilityFor[(int)(EatsOre(g.Species) ? Res.Ore : Res.Food)]] = 1;
         Colonies.Add(new Colony { Planet = planet, Owner = empire, Facilities = facilities, Pops = [new PopGroup { Species = g.Species, Leaning = g.Leaning, Amount = people }] });
         Events.Add(new(Day, EventKind.Colonized, empire, planet));
         return true;
@@ -302,15 +298,15 @@ public sealed partial class World
         // Bills.
         long upkeep = 0; for (int f = 0; f < kinds; f++) upkeep += (long)c.Facilities[f] * Content.Facilities[f].Upkeep;
         Gain(e, Res.Power, -upkeep);
-        Gain(e, Res.Food, -(people * R.FoodPerPop / 1000));
-        bool starving = e.Stock[(int)Res.Food] == 0;
+        var (food, ore) = Meals(c); Gain(e, Res.Food, -food); if (ore > 0) Gain(e, Res.Ore, -ore);
+        bool noFood = food > 0 && e.Stock[(int)Res.Food] == 0, noOre = ore > 0 && e.Stock[(int)Res.Ore] == 0, starving = noFood || noOre;
 
         // People.
         long room = Housing(c); long all = 0;
         foreach (var g in c.Pops) all += g.Amount;
         foreach (var g in c.Pops)
         {
-            if (starving) { if (all > 500) g.Amount -= g.Amount / 100; continue; }
+            if (EatsOre(g.Species) ? noOre : noFood) { if (all > 500) g.Amount -= g.Amount / 100; continue; }
             if (all >= room) { if (all > room + room / 20) g.Amount -= g.Amount / 200; continue; }
             g.Amount += g.Amount * R.GrowthPerMille / 1000 * Content.Species[g.Species].Growth / 100 * (100 + Bonus(c.Owner, Effect.Growth)) / 100 * (room - all) / room;
         }
@@ -322,7 +318,7 @@ public sealed partial class World
         for (int i = 0, n = c.Pops.Count; i < n; i++)
         {
             var g = c.Pops[i];
-            if (c.Stability < 50 && g.Leaning == (int)Leaning.Loyal) Shift(c, g, Leaning.Autonomist, g.Amount / 100);
+            if (c.Stability < 50 && g.Leaning == (int)Leaning.Loyal && !OneMind(c.Owner, g)) Shift(c, g, Leaning.Autonomist, g.Amount / 100);
             else if (c.Stability > 65 && g.Leaning == (int)Leaning.Autonomist) Shift(c, g, Leaning.Loyal, Math.Max(g.Amount / 100, Math.Min(10, g.Amount)));
         }
         c.Pops.RemoveAll(g => g.Amount == 0);
@@ -368,14 +364,16 @@ public sealed partial class World
     public (Res Resource, GovernorReason Reason) Wanted(int empire, int[] weights, Colony c)
     {
         var e = Empires[empire];
-        foreach (Res r in (ReadOnlySpan<Res>)[Res.Food, Res.Power])
-            if (e.Income[(int)r] < 0 && e.Stock[(int)r] < -e.Income[(int)r] * 36 && !Coming(empire, r)) return (r, GovernorReason.Shortage);
+        int eaters = FoodEaters(empire);
+        foreach (Res r in (ReadOnlySpan<Res>)(eaters < 100 ? [Res.Ore, Res.Food, Res.Power] : [Res.Food, Res.Power]))
+            if ((r != Res.Food || eaters > 0) && e.Income[(int)r] < 0 && e.Stock[(int)r] < -e.Income[(int)r] * 36 && !Coming(empire, r)) return (r, GovernorReason.Shortage);
         if (e.Stock[(int)Res.Ore] < Content.Facilities[Content.FacilityFor[(int)Res.Ore]].Cost && !HasMine(empire) && !Coming(empire, Res.Ore)) return (Res.Ore, GovernorReason.Shortage);
         long plenty = Storage(empire) / 2;
         int best = 0; long bestScore = -1;
         for (int r = 0; r < 4; r++)
         {
-            long score = 1_000_000L * weights[r] * Planets[c.Planet].Richness[r] / 100 / (1 + 2 * c.Facilities[Content.FacilityFor[r]]);
+            int weight = r == (int)Res.Food ? weights[r] * eaters : r == (int)Res.Ore ? weights[r] * 100 + weights[(int)Res.Food] * (100 - eaters) / 2 : weights[r] * 100;
+            long score = 10_000L * weight * Planets[c.Planet].Richness[r] / 100 / (1 + 2 * c.Facilities[Content.FacilityFor[r]]);
             if (e.Stock[r] > plenty && e.Income[r] >= 0) score /= 4; // there is plenty already
             if (score > bestScore) { best = r; bestScore = score; }
         }
@@ -416,7 +414,7 @@ public sealed partial class World
             else if (!work && e.Progress >= cost) { e.Progress -= cost; e.Techs[e.Research]++; Events.Add(new(Day, EventKind.TechDone, id, e.Research, e.Techs[e.Research])); e.Research = -1; }
         }
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o] && Day - e.Since[o] >= R.MaxWarDays) MakePeace(id, o);
-        Exchange(id); Harvest(id); Listen(id); HearRegions(id);
+        Exchange(id); Harvest(id); if (CrewOre(id) is var crews and > 0) Gain(e, Res.Ore, crews); Listen(id); HearRegions(id);
         long room = Storage(id); for (int r = 0; r < 4; r++) e.Stock[r] = Math.Min(e.Stock[r], room);
         Array.Copy(e.Accumulating, e.Income, 4); Array.Clear(e.Accumulating);
     }

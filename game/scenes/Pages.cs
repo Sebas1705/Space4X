@@ -52,7 +52,7 @@ public partial class Main
             case Tab.Empires: EmpiresPage(p, v); break;
             case Tab.Advisors: AdvisorsPage(p, v); break;
             case Tab.News: NewsPage(p, v); break;
-            default: p.Title(T("tab.Help")); p.Text(T("help", C.Rules.MinHabitability, C.Rules.CommandWidth)); break;
+            default: p.Title(T("tab.Help")); p.Text(T("help", v.Me?.Life.Least ?? C.Rules.MinHabitability, C.Rules.CommandWidth)); break;
         }
         p.End();
         _tree.Visible = _tab == Tab.Colonies; if (_tree.Visible) WriteTree(v);
@@ -110,7 +110,8 @@ public partial class Main
             if (w.Colony >= 0) { ColonyBlock(p, v, v.Colonies[w.Colony], mine && me!.Alive); continue; }
             var on = me?.Projects.FirstOrDefault(x => x.Kind == ProjectKind.Colonize && x.Target == planet);
             if (on is not null) p.Bar(T("proj.Colonize", on.DaysLeft), "", 1 - on.DaysLeft / (double)Math.Max(1, on.Days), Good);
-            else if (w.Habitability < C.Rules.MinHabitability) p.Note(T("hostile"));
+            else if (w.Habitability < (me?.Life.Least ?? C.Rules.MinHabitability)) p.Note(T("hostile"));
+            else if (mine && w.Habitability < C.Rules.MinHabitability) { p.Note(T("harsh")); p.Buttons(Try(T("do.colonize", C.Rules.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize")); }
             else if (mine) p.Buttons(Try(T("do.colonize", C.Rules.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize"));
         }
     }
@@ -207,7 +208,7 @@ public partial class Main
         p.Title(T("tab.Fleets")); if (v.Me is not { Alive: true } me) { p.Note(T("nofleets")); return; }
         p.Text(T("order.ships"));
         p.Ships(v.Human, [.. C.Ships.Select((x, i) => (x.Id, T("ship." + x.Id), new[] { 1, 5, 20 }.Select(n => new Act($"+{n}", () => _host.OrderShips(i, n), me.Stock[1] >= v.Terms!.Ships[i], Tip: ShipTip(i))).ToArray()))]);
-        p.Line(); int b = v.Terms!.Supply;
+        if (C.Species[me.Species].Trait == Trait.Shipborn) RuleNow(p, v, me); p.Line(); int b = v.Terms!.Supply;
         p.Note(T("width", C.Rules.CommandWidth, b, b * 4));
         var mine = v.Fleets.Where(f => f.Owner == v.Human).OrderByDescending(f => f.Size).ThenBy(f => f.Id).ToArray(); if (mine.Length == 0) { p.Note(T("nofleets")); return; }
         bool locked = Has(Duties.Fleets); string? tip = locked ? T("locked") : null; p.Note(locked ? tip! : T("fleethint"));
@@ -276,6 +277,19 @@ public partial class Main
         p.Cards(me.Id, [.. schools.Select(s => (C.Techs[s].Id, T("tech." + C.Techs[s].Id), About(C, s), open ? new[] { Try(T("school.take", Amount(v.Terms!.Techs[s])), CommandKind.Research, s, icon: "Research") with { On = me.Research == s } } : []))]);
     }
 
+    /// <summary>What the rule of a species does to its empire today.</summary>
+    private void RuleNow(Page p, Snapshot v, EmpireView e)
+    {
+        var life = e.Life;
+        switch (C.Species[e.Species].Trait)
+        {
+            case Trait.OneMind: { var b = e.Boons.FirstOrDefault(x => x.Effect == Effect.Stability && x.Percent == -C.Species[e.Species].Amount && x.DaysLeft > 0); if (b.DaysLeft > 0) p.Text(T("rule.mourning", b.Percent, b.DaysLeft), Bad); else p.Text(T("rule.whole"), Good); break; }
+            case Trait.OreEaters: p.Text(T("rule.meals", Amount(life.EatsOre), Amount(life.EatsFood))); break;
+            case Trait.AnyWorld: p.Text(T("rule.harsh", v.Colonies.Count(c => c.Owner == e.Id && v.Planets[c.Planet].Habitability < C.Rules.MinHabitability), e.Colonies)); break;
+            case Trait.Shipborn: p.Bar(T("rule.crews"), T("m.of", life.Working, life.Room), life.Working / (double)Math.Max(1, life.Room), Calm); p.Text(T("rule.crews.gain", Amount(life.CrewOre)), life.CrewOre > 0 ? Good : null); break;
+        }
+    }
+
     private void EmpiresPage(Page p, Snapshot v)
     {
         p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Text(T("ways"), Colors.White, 17); p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); p.Bar(T("work"), me0.Work.At < 0 ? T("m.of", me0.Techs, C.Rules.WorkTechs) : T("m.of", me0.Work.Stage, C.Rules.WorkStages), me0.Work.At < 0 ? 0 : (me0.Work.Stage + me0.Work.Percent / 100.0) / C.Rules.WorkStages, new Color("ffd27a")); p.Note(me0.Work.At < 0 ? T("work.need", C.Rules.WorkTechs, me0.Techs) : T("work.text")); }
@@ -283,7 +297,8 @@ public partial class Main
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
             if (e.Parent >= 0) p.Note(T("free.was", Empire(v, e.Parent)));
-            if (!e.Alive) continue;
+            if (!e.Alive) continue; var kin = C.Species[e.Species]; bool own = e.Id == v.Human;
+            p.Being(kin.Id, e.Id, own ? 170 : 110); p.Text(T("rule." + kin.Trait), new Color("ffd27a"), own ? 17 : 15); if (own) { p.Note(SpeciesTexts.Rule(C, e.Species)); RuleNow(p, v, e); }
             var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));
             if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : new Color("ffd27a")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
             if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (v.Me is null && e.Pacts.Length > 0) p.Note(T("pacts", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With))))); if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }

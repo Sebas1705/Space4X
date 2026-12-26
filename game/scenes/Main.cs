@@ -74,14 +74,15 @@ public partial class Main : Control
         Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind();
 
         _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
-        _menu = new Menu(_host.Content); _shade.AddChild(_menu); _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
+        _menu = new Menu(_host.Content); _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => _guest.Meet(C.Species[s].Id, 0); _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
         _shade.Resized += PlaceMenu;
     }
 
     /// <summary>In the middle of the map, below the warnings.</summary>
     private void PlaceAlert() => _alert.Position = new Vector2(Mathf.Max(8, (_map.Size.X - _alert.Size.X) / 2), _map.GlobalPosition.Y + 56).Round();
 
-    private void PlaceMenu() { var s = new Vector2(Mathf.Min(620, _shade.Size.X - 20), Mathf.Min(_menu.Tall, _shade.Size.Y - 20)); _menu.Size = s; _menu.Position = _started || _shade.Size.X < 1250 ? ((_shade.Size - s) / 2).Round() : new Vector2(_shade.Size.X * .05f, (_shade.Size.Y - s.Y) / 2).Round(); }
+    private readonly Showcase _guest = new(); // the chosen species, as large as the window allows
+    private void PlaceMenu() { _guest.Visible = !_started && _shade.Size.X >= 1250; float tall = _shade.Size.Y * .94f; _guest.Size = new Vector2(tall * .95f, tall); _guest.Position = new Vector2(Mathf.Min(_shade.Size.X - tall * .95f, _shade.Size.X * .05f + 620 + (_shade.Size.X * .95f - 620 - tall * .95f) * .35f), _shade.Size.Y * .05f).Round(); var s = new Vector2(Mathf.Min(620, _shade.Size.X - 20), Mathf.Min(_menu.Tall, _shade.Size.Y - 20)); _menu.Size = s; _menu.Position = _started || _shade.Size.X < 1250 ? ((_shade.Size - s) / 2).Round() : new Vector2(_shade.Size.X * .05f, (_shade.Size.Y - s.Y) / 2).Round(); }
 
     private static readonly string[] Res = ["power", "ore", "food", "insight"];
 
@@ -259,6 +260,7 @@ public partial class Main : Control
         if (me.Work.At >= 0 && me.Work.Stage < C.Rules.WorkStages && !me.Work.Active && (me.Work.Paid || me.Stock[1] >= me.Work.Ore)) yield return Open(Texts.Get("warn.work"), Tab.Research) with { Icon = "threshold" };
         if (v.Winner < 0) foreach (var e in v.Empires) if (e.Id != v.Human && e.Work.At >= 0 && e.Work.Stage >= C.Rules.WorkStages - 1) yield return new(Texts.Get("warn.close", Texts.Empire(v, e.Id)), () => See(e.Work.At), Icon: "warn");
         foreach (int r in new[] { 0, 2 }) if (me.Income[r] < 0 && me.Stock[r] < -me.Income[r] * 12) yield return Open(Texts.Get(r == 0 ? "warn.power" : "warn.food"), Tab.Colonies);
+        if (me.Life.EatsOre > 0 && me.Income[1] < 0 && me.Stock[1] < -me.Income[1] * 12) yield return Open(Texts.Get("warn.meals"), Tab.Colonies);
         if (me.Stock[1] >= me.Storage * 95 / 100) yield return Open(Texts.Get("warn.full"), Tab.Fleets);
         foreach (var e in v.Empires) if (e.OffersPeace && me.Enemies.Contains(e.Id)) yield return Open(Texts.Get("warn.peace", Texts.Empire(v, e.Id)), Tab.Empires);
         foreach (var e in v.Empires) if (e.Offers.Contains(v.Human) && me.Pacts.Length < World.MaxPacts) yield return Open(Texts.Get("warn.pact", Texts.Empire(v, e.Id)), Tab.Empires) with { Icon = "pact" };

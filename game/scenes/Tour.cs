@@ -23,7 +23,8 @@ public partial class Main
         try
         {
             Texts.Language = Arg("--language", "es"); await Frames(5); if (Want("menu")) { await Settle(1.5); await Picture("menu"); }
-            _host.AutoPause = false; StartGame(new Setup(ulong.Parse(Arg("--seed", "15"))), true); _host.Delegate(Duties.All, true); await Until(() => Now.Human == 0 && Now.Day < 100, "a game"); await Frames(3); _map.Enter(Now.Me!.Capital); _host.Speed = 2; if (Want("start")) { await Settle(3); await Picture("start"); }
+            int kin = int.Parse(Arg("--species", only == "regions" ? "2" : "0")); if (Want("species")) { _menu.Pick(kin); await Settle(1.5); await Picture("menu-" + kin); }
+            _host.AutoPause = false; StartGame(new Setup(ulong.Parse(Arg("--seed", "15")), FirstSpecies: kin), true); _host.Delegate(Duties.All, true); await Until(() => Now.Human == 0 && Now.Day < 100, "a game"); await Frames(3); _map.Enter(Now.Me!.Capital); _host.Speed = 2; if (Want("start")) { await Settle(3); await Picture("start"); }
             if (Want("finds"))
             {
                 var seen = new System.Collections.Generic.HashSet<string>(); _host.Delegate(Duties.Finds, false); _host.AutoPause = true; int asked = 0, told = 0; ulong end = Time.GetTicksMsec() + 60_000; _tab = Tab.System;
@@ -55,6 +56,14 @@ public partial class Main
                 // Every machine, two at a time, as the page of the forks shows them.
                 _host.Speed = 0; SetTab(Tab.Research); foreach (int t in Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf.Contains(t))) { _tech = t; WriteTexts(); await Frames(3); _scroll.ScrollVertical = 9999; await Settle(.8); await Picture("school-" + C.Techs[t].Id); }
                 if (only == "schools") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+            }
+            if (Want("species"))
+            {
+                // What only this species has: its port, its rule on the page and its sign in space.
+                _map.Leave(); _host.Speed = 4; await Until(() => { _alert.Visible = false; return Now.Day > 45 * 360; }, "forty five years", 40); _host.Speed = 1; int main = Now.Me!.Capital; string k = "-" + kin; SetTab(Tab.Empires); WriteTexts(); _map.Centre(main); _map.Closer(5); await Settle(2.5); await Picture("species-map" + k);
+                await Visit(main); _map.Follow(_map.Near.Main(Now)!.Planet); await Settle(2.5); await Picture("species-port" + k);
+                if (Now.Fleets.Where(f => f.Owner == 0 && f.From == f.To && Now.Systems[f.From].Owner == 0).OrderByDescending(f => f.Size).FirstOrDefault() is { } own) { _tab = Tab.Fleets; Choose(own.From); await Visit(own.From); _map.Approach(); await Settle(3); await Picture("species-fleet" + k); }
+                if (only == "species") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
             }
             if (Want("regions"))
             {

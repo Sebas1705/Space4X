@@ -97,7 +97,7 @@ public partial class Showcase : SubViewportContainer
 {
     private readonly SubViewport _view = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible }; private Craft? _craft; private string _key = ""; private readonly Camera3D _camera = new() { Fov = 28, KeepAspect = Camera3D.KeepAspectEnum.Width };
 
-    private readonly OmniLight3D _flash = new() { OmniRange = 60, OmniAttenuation = 0, LightEnergy = 0 }; private float _react;
+    private readonly OmniLight3D _flash = new() { OmniRange = 60, OmniAttenuation = 0, LightEnergy = 0 }; private float _react, _time = GD.Randf() * 20;
     /// <summary>Something has happened to it.</summary>
     public void React(Color c) { _flash.LightColor = c; _react = 1; }
 
@@ -108,10 +108,20 @@ public partial class Showcase : SubViewportContainer
         _view.AddChild(new DirectionalLight3D { LightEnergy = 2.4f, LightColor = new Color(1, .93f, .82f), RotationDegrees = new Vector3(-35, 40, 0) }); _view.AddChild(new DirectionalLight3D { LightEnergy = 1.1f, LightColor = new Color(.4f, .6f, 1), RotationDegrees = new Vector3(10, 215, 0) });
     }
 
-    public void Set(string model, int empire, bool wide = false, float far = 1)
+    private bool _alive;
+    /// <summary>The living being that is shown.</summary>
+    public string Being { get; private set; } = "";
+    /// <summary>A living being: it looks at whoever looks at it.</summary>
+    public void Meet(string being, int empire, bool shown = true)
     {
-        if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0, h = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var b = m.GetAabb(); h = Mathf.Max(h, Mathf.Max(-b.Position.Y, b.End.Y)); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } if (far > 1) far *= Mathf.Max(1, 1.5f * h / r); _camera.LookAtFromPosition(new Vector3(0, r * .72f * far, r * (wide ? 2.8f : 2.55f) * far), new Vector3(0, -r * .05f, 0)); _camera.Fov = 26; _camera.KeepAspect = wide ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
+        _alive = true; Being = being; Modulate = new Color(1, 1, 1, shown ? 1 : .6f); if (_key == being + empire) return; _key = being + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(being, empire));
+        _camera.Fov = 26; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height; _camera.LookAtFromPosition(new Vector3(0, .55f, 9.6f), new Vector3(0, -.04f, 0));
     }
 
-    public override void _Process(double delta) { if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
+    public void Set(string model, int empire, bool wide = false, float far = 1)
+    {
+        _alive = false; Being = ""; if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0, h = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var b = m.GetAabb(); h = Mathf.Max(h, Mathf.Max(-b.Position.Y, b.End.Y)); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } if (far > 1) far *= Mathf.Max(1, 1.5f * h / r); _camera.LookAtFromPosition(new Vector3(0, r * .72f * far, r * (wide ? 2.8f : 2.55f) * far), new Vector3(0, -r * .05f, 0)); _camera.Fov = 26; _camera.KeepAspect = wide ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
+    }
+
+    public override void _Process(double delta) { _time += (float)delta; if (_craft is not null && _alive) _craft.Rotation = new Vector3(0, .5f * Mathf.Sin(_time * .33f), 0); else if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
 }

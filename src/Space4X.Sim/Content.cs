@@ -12,7 +12,7 @@ public enum Practice { None, Hunger, Mines, Plants, Archives, YoungWorlds, Crowd
 
 public sealed record FacilityDef(string Id, Res Output, int PerWorker, int Jobs, int Cost, int Days, int Upkeep);
 public sealed record ShipDef(string Id, int Attack, int Hull, int Cost, int Days, int Upkeep, int Size, int Speed, string StrongAgainst);
-public sealed record SpeciesDef(string Id, int Growth, int Food, int Ore, int Power, int Insight)
+public sealed record SpeciesDef(string Id, int Growth, int Food, int Ore, int Power, int Insight, Trait Trait, int Amount)
 {
     public int Percent(Res r) => r switch { Res.Power => Power, Res.Ore => Ore, Res.Food => Food, _ => Insight };
 }
@@ -30,7 +30,8 @@ public sealed record RulesDef(
     int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent,
     int SchoolLevel, int PracticePercent,
     int RegionJumps, int RegionVoices, int RegionMonths, int RegionBase, int RegionMood, int RegionApart, int RegionPride, int RegionAsk, int RegionLast, int RegionPause, int RegionDays, int RegionGuard, int RegionMilitia, int RegionExample, int RegionGrudge,
-    int PromiseKept, int PromiseBroken);
+    int PromiseKept, int PromiseBroken,
+    int MourningDays, int CrewsPerSystem);
 
 /// <summary>The rules as data. Amounts are thousandths; durations are days; everything else is whole numbers or percentages.</summary>
 public sealed class Content
@@ -84,7 +85,7 @@ public sealed class Content
         Need(FacilityFor.All(i => i >= 0), "every resource needs a facility");
         Need(Facilities.All(f => f is { PerWorker: > 0, Jobs: > 0, Cost: > 0, Days: > 0, Upkeep: >= 0 }), "facility values must be positive");
         Need(Ships.Length > 0 && Ships.All(s => s is { Attack: > 0, Hull: > 0, Cost: > 0, Days: > 0, Size: > 0, Speed: > 0, Upkeep: >= 0 }), "ship values must be positive");
-        Need(Species.Length > 0 && Species.All(s => s is { Growth: > 0, Food: > 0, Ore: > 0, Power: > 0, Insight: > 0 }), "species values must be positive");
+        Need(Species.Length > 0 && Species.All(s => s is { Growth: > 0, Food: > 0, Ore: > 0, Power: > 0, Insight: > 0 } && (s.Trait == Trait.None) == (s.Amount == 0) && s.Amount is >= 0 and < 5000 && (s.Trait != Trait.AnyWorld || s.Amount < Rules.MinHabitability) && (s.Trait != Trait.OneMind || s.Amount <= 100)), "species values must be positive, and a trait needs an amount");
         Need(Techs.All(t => t is { Cost: > 0, Levels: > 0, Percent: > 0 }), "tech values must be positive");
         Unique(Finds.Select(f => f.Id), "find"); Need(Finds.Any(f => f is { Chain: false, World: false }), "some find must fit everywhere");
         foreach (var f in Finds)

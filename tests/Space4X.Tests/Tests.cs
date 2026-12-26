@@ -25,7 +25,7 @@ public static class Env
 public class DeterminismTests
 {
     // The same number must come out on Windows and Linux. Update it only when a change of rules or content is intended.
-    private const ulong Golden = 0xE1BB24B8548D91E2;
+    private const ulong Golden = 0x830C9125EAEAF1F3;
 
     [Fact] public void Golden_game_has_the_expected_checksum() => Assert.Equal(Golden.ToString("X16"), Env.Played(60 * 360, 12345, 100, 4).Checksum().ToString("X16"));
 

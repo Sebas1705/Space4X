@@ -172,12 +172,12 @@ public class TechTests
     [Theory, InlineData(0), InlineData(1)]
     public void Salvage_recovers_ore_from_both_fleets(int level)
     {
-        var w = Env.New(); int b = Learn(w, Effect.Salvage, level); long ore = w.Empires[0].Stock[(int)Res.Ore];
+        var w = Env.New(); int b = Learn(w, Effect.Salvage, level); long ore = w.Empires[0].Stock[(int)Res.Ore], theirs = w.Empires[1].Stock[(int)Res.Ore];
         var (mine, enemy) = Battle(w, w.CapitalSystem(1)); int n = C.Rules.CommandWidth / C.Ships[0].Size;
         Assert.True(mine.Ships[0] < n && enemy.Ships[0] < n);
         long wrecks = (2 * n - mine.Ships[0] - enemy.Ships[0]) * (long)C.Ships[0].Cost;
         Assert.Equal(ore + wrecks * b / 100, w.Empires[0].Stock[(int)Res.Ore]);
-        Assert.Equal(ore, w.Empires[1].Stock[(int)Res.Ore]);
+        Assert.Equal(theirs, w.Empires[1].Stock[(int)Res.Ore]);
     }
 
     [Fact] public void Bastions_prolong_only_friendly_sieges()

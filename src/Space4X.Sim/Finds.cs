@@ -129,7 +129,7 @@ public sealed partial class World
             foreach (var g in capital.Pops) if (g.Species == species && g.Leaning == (int)Leaning.Loyal) group = g;
             if (group is null) capital.Pops.Add(group = new PopGroup { Species = species, Leaning = (int)Leaning.Loyal }); group.Amount += Math.Max(1, (long)o.People * scale / 100);
         }
-        if (o.Unrest > 0) foreach (var g in capital.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal) Shift(capital, g, Leaning.Autonomist, g.Amount * o.Unrest / 100);
+        if (o.Unrest > 0) foreach (var g in capital.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal && !OneMind(id, g)) Shift(capital, g, Leaning.Autonomist, g.Amount * o.Unrest / 100);
         if (o.Next.Length > 0)
         {
             var places = new List<int>(); for (int s = 0; s < Systems.Count; s++) if (s != system && e.Surveyed[s] && !Taken(s) && Systems[s].Owner is var x && (x < 0 || x == id)) places.Add(s);

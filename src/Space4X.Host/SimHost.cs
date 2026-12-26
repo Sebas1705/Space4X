@@ -38,7 +38,12 @@ public sealed record RegionView(int Seat, int Tension, int Goal, int Asks, int D
 /// <param name="Offers">Empires that this one has offered a pact.</param>
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
     int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer, FindView[] Finds, int FindScale, (Effect Effect, int Percent, int DaysLeft)[] Boons,
-    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat);
+    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life);
+
+/// <summary>What the species of an empire makes different.</summary>
+/// <param name="Working">Size of the ships that work at home, and <paramref name="Room"/> how much finds work there.</param>
+/// <param name="Least">The least habitable world that it settles.</param>
+public sealed record LifeView(int Working, int Room, long CrewOre, long EatsFood, long EatsOre, int Least);
 public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply, int[] Path);
 
 /// <summary>What things cost the player today: the schools change it.</summary>
@@ -290,7 +295,8 @@ public sealed class SimHost : IDisposable
             e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft, p.Days)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
             e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray(),
             Others(o => e.Pact[o] > 0).Select(o => new PactView(o, w.Trust(i, o), w.Trade(i, o), w.Day + 1 - e.Pact[o])).ToArray(), Others(o => e.PactOffer[o] == 1).ToArray(),
-            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat)).ToArray();
+            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i))).ToArray();
+        LifeView Life(int i) { long food = 0, ore = 0; foreach (var c in w.Colonies) if (c.Owner == i) { var (f, o) = w.Meals(c); food += f; ore += o; } var (working, room) = w.Crews(i); return new(working, room, w.CrewOre(i), food, ore, w.MinHabitability(i)); }
         RegionView Region(int i, Empire e, Region r)
         {
             var mine = w.ColoniesOf(i, r); long people = Math.Max(1, mine.Sum(c => c.Population)), all = Math.Max(1, w.Colonies.Where(c => c.Owner == i).Sum(c => c.Population)), made = Math.Max(1, w.Colonies.Where(c => c.Owner == i).Sum(c => c.LastOutput.Sum())); int share = w.Share(r);

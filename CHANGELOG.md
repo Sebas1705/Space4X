@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 - 2026-12-26
+
+- Each species has a rule of its own. The Sedari are one mind that never splits but mourns every lost system. The Okhul eat ore. The Velim settle worlds that nobody else wants. The ships of the Tarrow mine while they rest at home.
+- You meet the four species alive in the menu, and the chosen one stands beside it. They are also on the page of empires, with their rule and what it does today.
+- Every species builds its own kind of port over its worlds: bells around a light, a furnace in a rock, a tree with gardens, or old hulls joined together.
+- Threads join the colonies of one mind on the map, and resting shipborn crews cut a rock.
+- A warning tells when the ore that your people eat runs out.
+- Governors no longer build farms for people who have left.
+- Saves of earlier versions cannot be opened.
+
 ## 0.8.0 - 2026-12-26
 
 - Colonies far from your capital form regions with a voice. They ask for work, a guard, a lighter levy or a say, and you grant it, bargain, promise or refuse.

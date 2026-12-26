@@ -27,8 +27,9 @@ public static class Program
             case "research": return Research();
             case "schools": return Schools();
             case "regions": return Regions();
+            case "species": return Species();
             case "bench": return Bench();
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, finds, peace, research, schools, regions, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, finds, peace, research, schools, regions, species, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
         }
 
         int Run()
@@ -36,7 +37,7 @@ public static class Program
             var lines = new string[games]; int bad = 0; var ends = new (int Year, int Way)[games]; int begun = 0, lost = 0;
             Parallel.For(0, games, many, g =>
             {
-                var problems = new List<string>(); int won = 0, stuck = 0, taken = 0, late = 0, wars = 0; World? w = null;
+                var problems = new List<string>(); int won = 0, stuck = 0, taken = 0, late = 0, wars = 0; World? w = null; var dry = new HashSet<int>();
                 try
                 {
                     w = new World(content, new Setup((ulong)(seed + g), systems, empires));
@@ -52,7 +53,7 @@ public static class Program
                         if (x.Day % Year != 0) return;
                         problems.AddRange(x.Problems().Select(p => $"day {x.Day}: {p}"));
                         // Blocked: no ore, no ore income and nothing under way.
-                        foreach (var e in x.Empires) if (e.Alive && e.Stock[(int)Res.Ore] < 1000 && e.Income[(int)Res.Ore] <= 0) stuck++;
+                        for (int i = 0; i < x.Empires.Count; i++) { var e = x.Empires[i]; if (!(e.Alive && e.Stock[(int)Res.Ore] < 1000 && e.Income[(int)Res.Ore] <= 0)) dry.Remove(i); else if (!dry.Add(i)) stuck++; } // twice in a row: it does not come out by itself
                     });
                 }
                 catch (Exception e) { problems.Add($"day {w?.Day}: {e.GetType().Name}: {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
@@ -265,6 +266,38 @@ public static class Program
             Console.WriteLine($"promises kept {kept}, broken {broken}; new states after twenty years: {alive} of {grown} still there");
             foreach (var e in ears) Console.WriteLine($"{e,-5} loses {gone[(int)e] / (double)games:F1} regions, ends with {lands[(int)e] / games} systems and {output[(int)e] * 100 / Math.Max(1, output[0])} % of the output, leads in {led[(int)e] * 100 / games} %");
             return share >= 90 ? 0 : 1;
+        }
+
+        // Is every species worth playing, and does its rule show in how its empires look?
+        int Species()
+        {
+            int n = content.Species.Length; var won = new int[n]; var leads = new int[n]; var output = new long[n]; var early = new long[n]; var alive = new int[n]; var land = new long[n]; var colonies = new long[n]; var harsh = new long[n]; var farms = new long[n]; var sites = new long[n]; var crews = new long[n]; var ore = new long[n]; var asked = new long[n]; var gone = new int[n]; int ended = 0;
+            Parallel.For(0, games, many, g =>
+            {
+                // Every four games have the same galaxy, and each species plays once from each place in it.
+                var w = new World(content, new Setup((ulong)(seed + g / n), systems, n, g % n)); var bots = Game.Bots(n).ToList(); bool open = true;
+                while (w.Day < years * Year)
+                {
+                    Game.Join(w, bots); foreach (var b in bots) b.Act(w); w.Step();
+                    foreach (var x in w.Events) if (x.Empire >= 0 && x.Empire < n) { if (x.Kind == EventKind.RegionAsked) Interlocked.Increment(ref asked[w.Empires[x.Empire].Species]); } else if (x.Kind == EventKind.Seceded && x.B < n) Interlocked.Increment(ref gone[w.Empires[x.B].Species]);
+                    if (open && w.Winner >= 0) { open = false; Interlocked.Increment(ref ended); Interlocked.Increment(ref won[w.Empires[w.Winner].Species]); }
+                    if (w.Day == 50 * Year) for (int e = 0; e < n; e++) Interlocked.Add(ref early[w.Empires[e].Species], Output(w, e));
+                    if (w.Day == 100 * Year) for (int e = 0; e < n; e++)
+                    {
+                        int s = w.Empires[e].Species; if (w.Empires[e].Alive) Interlocked.Increment(ref alive[s]); Interlocked.Add(ref output[s], Output(w, e)); Interlocked.Add(ref land[s], w.Holds(e)); if (Enumerable.Range(0, w.Empires.Count).All(o => w.Holds(o) <= w.Holds(e))) Interlocked.Increment(ref leads[s]);
+                        foreach (var c in w.Colonies) if (c.Owner == e) { Interlocked.Increment(ref colonies[s]); if (w.Planets[c.Planet].Habitability < content.Rules.MinHabitability) Interlocked.Increment(ref harsh[s]); Interlocked.Add(ref farms[s], c.Facilities[content.FacilityFor[(int)Res.Food]]); Interlocked.Add(ref sites[s], c.Built); Interlocked.Add(ref ore[s], c.LastOutput[(int)Res.Ore]); }
+                        Interlocked.Add(ref crews[s], w.CrewOre(e));
+                    }
+                    w.Events.Clear(); w.Log.Clear();
+                }
+            });
+            int bad = 0; long all = Math.Max(1, output.Sum()), young = Math.Max(1, early.Sum());
+            for (int s = 0; s < n; s++)
+            {
+                int share = won[s] * 100 / Math.Max(1, ended); if (share is < 15 or > 35) bad++;
+                Console.WriteLine($"{content.Species[s].Id,-7} wins {share,2} %; output {early[s] * 100 / young,2} % in year 50, {output[s] * 100 / all,2} % in year 100; alive {alive[s] * 100 / games,3} %, leads {leads[s] * 100 / games,2} %, systems {land[s] / (double)games:F1}, colonies {colonies[s] / (double)games:F1} ({harsh[s] * 100 / Math.Max(1, colonies[s])} % harsh), farms {farms[s] * 100 / Math.Max(1, sites[s])} % of the sites, crews {crews[s] * 100 / Math.Max(1, ore[s] + crews[s])} % of its ore, petitions {asked[s] / (double)games:F1}, secessions {gone[s] / (double)games:F1}");
+            }
+            Console.WriteLine($"{ended * 100 / games} % of the games have a winner"); return bad == 0 ? 0 : 1;
         }
 
         static long Output(World w, int empire) { long n = 0; foreach (var c in w.Colonies) if (c.Owner == empire) n += c.LastOutput.Sum(); return n; }

@@ -73,14 +73,14 @@ public sealed partial class World
     /// <summary>Points of tension that the life in the region tends to: 100 is the point where it leaves.</summary>
     public int Pressure(int empire, Region r)
     {
-        long people = 0, mood = 0, apart = 0, all = 0;
+        long people = 0, mood = 0, apart = 0, all = 0, one = 0;
         foreach (var c in Colonies)
         {
             if (c.Owner != empire) continue; long n = c.Population; all += n;
             if (RegionOf(Planets[c.Planet].System) != r) continue;
-            people += n; mood += n * c.Stability; foreach (var g in c.Pops) if (g.Leaning == (int)Leaning.Autonomist) apart += g.Amount;
+            people += n; mood += n * c.Stability; foreach (var g in c.Pops) { if (g.Leaning == (int)Leaning.Autonomist) apart += g.Amount; if (OneMind(empire, g)) one += g.Amount; }
         }
-        if (people == 0) return 0;
+        if (people == 0 || one * 2 > people) return 0; // one mind has nothing to ask of itself
         int p = R.RegionBase + (int)((100 - mood / people) * R.RegionMood / 100 + apart * R.RegionApart / people + people * R.RegionPride / Math.Max(1, all)) // the larger its part of the empire, the less it needs the rest
             + Math.Min(20, 2 * JumpsFromCapital(empire, r.Seat)) * (100 - Bonus(empire, Effect.Reach)) / 100 - r.Calm;
         p -= Share(r) / 2;

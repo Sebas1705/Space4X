@@ -11,10 +11,10 @@
     { "id": "aegis", "attack": 11, "hull": 130, "cost": 120000, "days": 90, "upkeep": 1200, "size": 3, "speed": 4, "strongAgainst": "needle" }
   ],
   "species": [
-    { "id": "sedari", "growth": 98, "food": 100, "ore": 100, "power": 100, "insight": 110 },
-    { "id": "okhul", "growth": 98, "food": 95, "ore": 120, "power": 105, "insight": 95 },
-    { "id": "velim", "growth": 107, "food": 105, "ore": 95, "power": 100, "insight": 90 },
-    { "id": "tarrow", "growth": 101, "food": 100, "ore": 100, "power": 115, "insight": 100 }
+    { "id": "sedari", "growth": 98, "food": 100, "ore": 100, "power": 100, "insight": 105, "trait": "oneMind", "amount": 20 },
+    { "id": "okhul", "growth": 98, "food": 95, "ore": 110, "power": 105, "insight": 95, "trait": "oreEaters", "amount": 55 },
+    { "id": "velim", "growth": 107, "food": 105, "ore": 95, "power": 100, "insight": 90, "trait": "anyWorld", "amount": 15 },
+    { "id": "tarrow", "growth": 101, "food": 100, "ore": 100, "power": 110, "insight": 100, "trait": "shipborn", "amount": 1400 }
   ],
   "techs": [
     { "id": "closed_ecology", "cost": 3200000, "levels": 3, "requires": [], "effect": "food", "percent": 20, "practice": "hunger" },
@@ -87,6 +87,7 @@
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
     "workTechs": 34, "workStages": 5, "workInsight": 62000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35,
     "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30,
-    "promiseKept": 20, "promiseBroken": 30
+    "promiseKept": 20, "promiseBroken": 30,
+    "mourningDays": 720, "crewsPerSystem": 4
   }
 }

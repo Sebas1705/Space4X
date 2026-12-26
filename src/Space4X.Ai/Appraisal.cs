@@ -31,14 +31,16 @@ public sealed class Appraisal
             sites += w.Planets[c.Planet].Size; free += w.FreeSites(c);
         }
         people = Math.Max(1, people); _full = (int)Math.Min(100, people * 100 / Math.Max(1, homes)); _rebels = (int)(rebels * 100 / people); _far = (int)(far / people); _stability = (int)(calm / people); _sites = (int)(free * 100 / Math.Max(1, sites));
+        int least = w.MinHabitability(me); bool stone = w.EatsOre(_e.Species); if (stone) { _output[(int)Res.Food] = 0; foreach (var c in w.Colonies) if (c.Owner == me) _output[(int)Res.Food] += w.Meals(c).Ore; }
         for (int s = 0; s < w.Systems.Count; s++)
         {
             var x = w.Systems[s]; bool mine = x.Owner == me;
             if (mine && !x.Planets.Exists(p => w.Planets[p].Colony >= 0)) _empty++;
-            if (mine || (x.Owner < 0 && _e.Surveyed[s])) foreach (int p in x.Planets) if (w.Planets[p].Colony < 0 && w.Planets[p].Habitability >= w.Content.Rules.MinHabitability) _targets++;
+            if (mine || (x.Owner < 0 && _e.Surveyed[s])) foreach (int p in x.Planets) if (w.Planets[p].Colony < 0 && w.Planets[p].Habitability >= least) _targets++;
         }
         long room = w.Storage(me);
         foreach (var r in Enum.GetValues<Res>()) { int i = (int)r; _output[i] += 1_000; _all += _output[i]; bool short_ = _e.Income[i] < 0 && _e.Stock[i] < room / 2; _weight[i] = r == Res.Insight ? 210 : short_ ? 160 : _e.Stock[i] > room * 8 / 10 ? 35 : r == Res.Ore ? 100 : r == Res.Power ? 100 : 80; }
+        if (stone) _weight[(int)Res.Food] = 100; // what technology saves of their meals is ore
         _navy = Bot.Strength(w, me); for (int o = 0; o < w.Empires.Count; o++) if (o != me && !w.Allied(me, o)) _threat = Math.Max(_threat, Bot.Strength(w, o));
     }
 
@@ -68,7 +70,7 @@ public sealed class Appraisal
             Effect.Salvage => Fleet * p / (_peaceful ? 300 : 130),
             Effect.Welcome => Value(Effect.Stability, (int)(_rebels * p / 200)) + (_peaceful ? 0 : _all * p / 100 / 60),
             Effect.Reach => Value(Effect.Stability, (int)(_far * p / 100)),
-            Effect.Scouting => _w.FindScale(_me) * 90L * p / 100 + (_targets < 3 ? 1_500 : 0),
+            Effect.Scouting => _w.FindScale(_me) * 118L * p / 100 + (_targets < 3 ? 1_500 : 0),
             _ => 0,
         };
     }

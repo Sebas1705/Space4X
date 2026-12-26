@@ -17,7 +17,7 @@ public class RegionTests
 
     private static (World, Region) New(int voices = 2, int empires = 2)
     {
-        var w = Env.New(1, 120, empires); w.Day = R.RegionPause - 1;
+        var w = Env.New(1, 120, empires); w.Day = R.RegionPause - 1; w.Empires[0].Species = 2; // the first species is of one mind and its regions ask for nothing
         int s = Enumerable.Range(0, w.Systems.Count).First(i => w.Systems[i].Owner < 0 && w.JumpsFromCapital(0, i) >= R.RegionJumps && w.Systems[i].Lanes.Any(j => w.Systems[j].Owner < 0));
         Settle(w, s); if (voices > 1) Settle(w, w.Systems[s].Lanes.First(j => w.Systems[j].Owner < 0));
         var r = new Region { Seat = s, Tension = 500 }; w.Empires[0].Regions.Add(r); return (w, r);

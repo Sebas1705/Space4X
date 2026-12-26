@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.8.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
+**State: 0.9.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. It has no sound and no tutorial beyond the help page, and people have not balanced it yet.
 
 ## Run it
 
@@ -30,6 +30,7 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 - A button that is off says why when the mouse rests on it.
 - Explorers find something in about one of three systems, and signals appear for the whole game. Each find asks what to do with it; if you never answer, its last answer is taken.
 - A technology costs less while your empire lives through what it is about. Eight of them let you follow one of two schools at their second level, and the other one closes for ever.
+- Choose one of four species in the menu. Each one has a rule of its own, which the page **Empires** explains.
 - Colonies four or more jumps from your capital form regions. Listen to them in the card that opens or in **Colonies**: a region that is refused too often warns once and then leaves with all its worlds.
 - You need not fight: offer pacts in **Empires**. Partners trade with you and join your side when somebody attacks you, and you join theirs.
 - **Advisors** take over exploration, finds, science, expansion, colonies, regions, shipyards, the navy or diplomacy, and you can take each one back at any time.
@@ -47,6 +48,7 @@ On Windows, `python tools/run-hidden.py <godot> --path game -- --check` runs the
 | `research` | Is random research clearly worse than a good choice in year 50? |
 | `schools` | Are both schools of every pair chosen in at least 15 % of the cases? |
 | `regions` | Do at least 90 % of long games have an inner crisis? It also compares who listens and who does not |
+| `species` | Does each species win 15 to 35 % of the games when all start from the same places? Does its rule show? |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 
 ## Layout

@@ -143,7 +143,7 @@ public static class Texts
         ["saved"] = ("Game saved", "Partida guardada"), ["loaded"] = ("Game loaded", "Partida cargada"), ["error"] = ("It did not work: {0}", "No ha funcionado: {0}"),
     };
 
-    static Texts() { foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); }
+    static Texts() { foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); foreach (var (k, t) in SpeciesTexts.All) All.Add(k, t); }
 
     public static string Get(string key, params object[] args) { var (en, es) = All[key]; string s = Language == "es" ? es : en; return args.Length == 0 ? s : string.Format(System.Globalization.CultureInfo.InvariantCulture, s, args); }
 

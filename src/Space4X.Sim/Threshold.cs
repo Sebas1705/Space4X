@@ -14,8 +14,7 @@ public sealed partial class World
 
     private long WorkScale(int empire, long cost)
     {
-        int colonies = 0; foreach (var c in Colonies) if (c.Owner == empire) colonies++;
-        return cost * (100 + R.TechCostPerColonyPercent * Math.Max(0, colonies - 1)) / 100;
+        return cost * (100 + R.TechCostPerColonyPercent * Burden(empire)) / 100;
     }
 
     /// <summary>Insight for one stage.</summary>

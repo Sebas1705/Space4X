@@ -17,6 +17,9 @@ public partial class Menu : Glass
     private readonly Page _page = new();
     private readonly LineEdit _seed = new() { CustomMinimumSize = new Vector2(150, 32), MaxLength = 18 };
     private readonly Content _content;
+    /// <summary>The species that is chosen has changed.</summary>
+    public event Action<int>? Met;
+    public int Species => _species;
     private int _species, _systems = 100, _rivals = 3;
 
     public Menu(Content content) : base(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }, 24, dark: .70f)
@@ -43,14 +46,17 @@ public partial class Menu : Glass
         go.Add(new(Texts.Get("load"), () => Chosen?.Invoke("load"), HasSave)); go.Add(new(Texts.Get("language"), () => Chosen?.Invoke("language"))); go.Add(new(Texts.Get("quit"), () => Chosen?.Invoke("quit")));
         p.Buttons([.. go]); if (Message.Length > 0) p.Text(Message, new Color("ffcf70")); p.Line();
         p.Title(Texts.Get("choose"));
-        p.Buttons([.. Enumerable.Range(0, _content.Species.Length).Select(i => new Act(Texts.Get("empire." + i), () => { _species = i; Refresh(); }, On: _species == i))]);
+        p.Beings([.. _content.Species.Select(x => (x.Id, Texts.Get("being." + x.Id)))], _species, i => { _species = i; Refresh(); });
         var s = _content.Species[_species]; static string Sign(int v) => (v - 100).ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture) + " %";
+        p.Text(Texts.Get("rule." + s.Trait), new Color("ffd27a"), 17); p.Note(Texts.Get($"being.{s.Id}.text")); p.Text(SpeciesTexts.Rule(_content, _species));
         p.Note(Texts.Get("traits", Sign(s.Growth), Sign(s.Food), Sign(s.Ore), Sign(s.Power), Sign(s.Insight)));
         p.Text(Texts.Get("size")); p.Buttons([.. new[] { 60, 100, 200, 300 }.Select(n => new Act(n.ToString(System.Globalization.CultureInfo.InvariantCulture), () => { _systems = n; Refresh(); }, On: _systems == n))]);
         p.Text(Texts.Get("rivals")); p.Buttons([.. new[] { 1, 2, 3, 5, 7 }.Select(n => new Act(n.ToString(System.Globalization.CultureInfo.InvariantCulture), () => { _rivals = n; Refresh(); }, On: _rivals == n))]);
-        p.End(); _seedLabel.Text = Texts.Get("seed.label");
+        p.End(); Met?.Invoke(_species); _seedLabel.Text = Texts.Get("seed.label");
         var b = _bottom; b.Begin(); b.Buttons(new Act(Texts.Get("start"), () => Go(true), On: true), new Act(Texts.Get("watch"), () => Go(false))); b.Note(Texts.Get("autosaved")); b.End();
     }
+
+    public void Pick(int species) { _species = species; Refresh(); }
 
     /// <summary>Any text works as a galaxy number, so a typing mistake never stops the player.</summary>
     private void Go(bool play)

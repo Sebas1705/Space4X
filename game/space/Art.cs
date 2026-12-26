@@ -53,7 +53,7 @@ public static class Looks
 public static class Art
 {
     private static readonly Dictionary<string, Shader> Shaders = [];
-    private static readonly Dictionary<(string, int), StandardMaterial3D> Metals = [];
+    private static readonly Dictionary<(string, int), Material> Metals = [];
     private static readonly Dictionary<string, PackedScene> Scenes = [];
     private static readonly Dictionary<(string, int), ArrayMesh> Far = [];
     public static readonly string[] Ships = ["needle", "arc", "aegis"];
@@ -82,8 +82,8 @@ public static class Art
 
     private static StandardMaterial3D Light(Color c) => new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = c };
 
-    /// <summary>One of the five materials of the models. Each empire paints its ships in its own colour.</summary>
-    public static StandardMaterial3D Metal(string part, int empire)
+    /// <summary>One of the materials of the models. Each empire paints its ships in its own colour.</summary>
+    public static Material Metal(string part, int empire)
     {
         var key = (part, part == "paint" ? empire : 0); if (Metals.TryGetValue(key, out var m)) return m;
         return Metals[key] = part switch
@@ -91,8 +91,17 @@ public static class Art
             "hull" => Plate(new Color(.78f, .80f, .84f), .35f, .55f), "dark" => Plate(new Color(.20f, .21f, .25f), .5f, .8f), "paint" => Livery(empire),
             "stone" => new StandardMaterial3D { AlbedoColor = new Color(.52f, .45f, .36f), VertexColorUseAsAlbedo = true, Roughness = .9f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.3f, Uv1Triplanar = true, Uv1Scale = Vector3.One * .9f },
             "crystal" => new StandardMaterial3D { AlbedoColor = new Color(.30f, .85f, .95f, .82f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always, Metallic = .15f, Roughness = .06f, RimEnabled = true, Rim = 1, RimTint = .2f, EmissionEnabled = true, Emission = new Color(.10f, .55f, .80f), EmissionEnergyMultiplier = .9f },
+            "basalt" => new StandardMaterial3D { AlbedoColor = new Color(.34f, .33f, .37f), VertexColorUseAsAlbedo = true, Roughness = .75f, Metallic = .25f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.6f, Uv1Triplanar = true, Uv1Scale = Vector3.One * 1.3f, RimEnabled = true, Rim = .5f, RimTint = .4f },
+            "ember" => Light(new Color(1.7f, .30f, .03f)), "silk" => Shade("silk"), "visor" => new StandardMaterial3D { AlbedoColor = new Color(.62f, .85f, 1, .16f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .04f, Metallic = .1f, MetallicSpecular = 1, RimEnabled = true, Rim = 1, RimTint = .1f }, "leaf" => Living(new Color(.42f, .62f, .24f), .62f, new Color(.10f, .20f, .03f), .35f), "hide" => Living(new Color(.62f, .36f, .28f), .55f, new Color(.20f, .06f, .03f), .25f),
             "glow" => Light(new Color(1.6f, 3.2f, 5.5f)), _ => Light(new Color(2.0f, 1.45f, .85f)),
         };
+    }
+
+    /// <summary>Skin: light goes into it and comes out again at the edges.</summary>
+    private static StandardMaterial3D Living(Color c, float rough, Color inner, float glow)
+    {
+        var m = new StandardMaterial3D { AlbedoColor = c, VertexColorUseAsAlbedo = true, Roughness = rough, RimEnabled = true, Rim = .9f, RimTint = .6f, EmissionEnabled = true, Emission = inner, EmissionEnergyMultiplier = glow, BacklightEnabled = true, Backlight = inner, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        m.AlbedoTexture = Grain(false); m.NormalEnabled = true; m.NormalTexture = Grain(true); m.NormalScale = .7f; m.Uv1Triplanar = true; m.Uv1Scale = Vector3.One * 1.6f; return m;
     }
 
     private static void Paint(MeshInstance3D m, int empire, float shadow = 1)
@@ -141,7 +150,7 @@ public static class Art
 /// <summary>A ship or a station on the screen: flames that follow its thrust and parts that turn.</summary>
 public partial class Craft : Node3D
 {
-    private readonly List<(Node3D Node, string Kind, Basis Still, float Phase)> _turning = []; private readonly List<MeshInstance3D> _flames = [];
+    private readonly List<(Node3D Node, string Kind, Transform3D Still, float Phase)> _turning = []; private readonly List<MeshInstance3D> _flames = [];
     private static readonly CylinderMesh Cone = new() { TopRadius = .12f, BottomRadius = .82f, Height = 4, CapTop = false, CapBottom = false, RadialSegments = 20, Rings = 1 };
     public float Thrust = 1, Work = 1; private float _time = GD.Randf() * 100;
     public Vector3? Aim; // where its guns point, in the space of the world
@@ -152,7 +161,7 @@ public partial class Craft : Node3D
         foreach (var n in Art.Find<Node3D>(body).ToArray())
         {
             string s = n.Name;
-            if (s.StartsWith("turn_")) _turning.Add((n, s.Split('_')[1].TrimEnd("0123456789".ToCharArray()), n.Basis, GD.Randf() * 6));
+            if (s.StartsWith("turn_")) _turning.Add((n, s.Split('_')[1].TrimEnd("0123456789".ToCharArray()), n.Transform, GD.Randf() * 6));
             if (!s.StartsWith("flame")) continue;
             var f = n.Put(Cone, Art.Shade("flame")); f.RotationDegrees = new Vector3(90, 0, 0); f.Position = new Vector3(0, 0, 2); _flames.Add(f);
         }
@@ -162,8 +171,10 @@ public partial class Craft : Node3D
     {
         _time += (float)delta;
         foreach (var f in _flames) { f.Visible = Thrust > .02f; ((ShaderMaterial)f.MaterialOverride).SetShaderParameter("power", Mathf.Min(1.3f, .4f + Thrust)); float l = Mathf.Max(.05f, Thrust); f.Scale = new Vector3(1, l, 1); f.Position = new Vector3(0, 0, 2 * l); }
-        foreach (var (n, kind, rest, phase) in _turning)
+        foreach (var (n, kind, still, phase) in _turning)
         {
+            var rest = still.Basis;
+            if (Breathe(n, kind, still, phase)) continue;
             if (kind == "wheel") n.Basis = new Basis(Vector3.Up, (_time * .3f + phase) * Work * ((n.Name.ToString()[^1] & 1) == 0 ? 1 : -1)) * rest;
             else if (kind == "ring") n.Basis = rest * new Basis(Name == "station" ? Vector3.Up : Vector3.Back, _time * .22f * Work);
             else if (kind == "crane") n.Position = new Vector3(0, n.Position.Y, 2.6f * Mathf.Sin(_time * .5f * Work + phase));
@@ -174,6 +185,24 @@ public partial class Craft : Node3D
                 float want = Mathf.Atan2(-to.X, -to.Z), now = (rest.Inverse() * n.Basis).GetEuler().Y; n.Basis = rest * new Basis(Vector3.Up, Mathf.LerpAngle(now, want, 1 - Mathf.Exp(-3 * (float)delta)));
             }
             else n.Basis = rest * new Basis(Vector3.Up, Mathf.Sin(_time * .35f + phase) * .6f);
+        }
+    }
+}
+
+/// <summary>What a living thing never stops doing.</summary>
+public partial class Craft
+{
+    private bool Breathe(Node3D n, string kind, Transform3D still, float phase)
+    {
+        float t = _time, s = phase; var rest = still.Basis;
+        switch (kind)
+        {
+            case "sway": n.Basis = rest * new Basis(Vector3.Right, .10f * Mathf.Sin(t * .9f + s) + .04f * Mathf.Sin(t * 2.1f + s * 2)) * new Basis(Vector3.Back, .08f * Mathf.Sin(t * .7f + s * 1.7f)); return true;
+            case "nod": n.Basis = rest * new Basis(Vector3.Up, .42f * Mathf.Sin(t * .45f + s) * Mathf.Sin(t * .17f)) * new Basis(Vector3.Right, .07f * Mathf.Sin(t * .8f + s)); return true;
+            case "chew": n.Basis = rest * new Basis(Vector3.Right, .20f * Mathf.Max(0, Mathf.Sin(t * 2.4f)) * Mathf.SmoothStep(-.2f, .5f, Mathf.Sin(t * .5f))); return true;
+            case "float": n.Position = still.Origin + new Vector3(.03f * Mathf.Sin(t * .5f + s), .07f * Mathf.Sin(t * .8f + s), .03f * Mathf.Cos(t * .6f + s)); return true;
+            case "pulse": { float p = Mathf.Pow(.5f + .5f * Mathf.Sin(t * 1.5f), 3); n.Basis = rest.Scaled(new Vector3(1 - .11f * p, 1 + .10f * p, 1 - .11f * p)); return true; } // all of them at the same time: one mind
+            default: return false;
         }
     }
 }

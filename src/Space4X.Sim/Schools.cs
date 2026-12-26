@@ -16,7 +16,7 @@ public sealed partial class World
         var e = Empires[empire];
         switch (p)
         {
-            case Practice.Hunger: return e.Income[(int)Res.Food] < 0;
+            case Practice.Hunger: return e.Income[(int)Res.Food] < 0 || (EatsOre(e.Species) && e.Income[(int)Res.Ore] < 0);
             case Practice.War: foreach (bool war in e.AtWar) if (war) return true; return false;
             case Practice.Exploring: return Explorers(e) >= MaxSurveys;
             case Practice.FarFleets: foreach (var f in Fleets) if (f.Owner == empire && Systems[f.System].Owner != empire) return true; return false;

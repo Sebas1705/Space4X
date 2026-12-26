@@ -16,7 +16,7 @@ public partial class GalaxyStage : Node3D
 
     private sealed class Mark { public Vector3 At, Way = Vector3.Forward; public int Type, Owner, Count, Size; public bool Seen, Fresh = true; public int[] Fleets = []; public Vector3 Goal, GoalWay; }
 
-    private Vector3[] _at = []; private int _game = -1, _owners; private Snapshot? _view; private double _time;
+    private readonly Content _content; private Vector3[] _at = []; private int _game = -1, _owners; private Snapshot? _view; private double _time;
     private MultiMeshInstance3D _stars = null!, _marks = null!, _flashes = null!; private MeshInstance3D _routes = null!, _lanes = null!, _bonds = null!, _haze = null!, _area = null!;
     private readonly Dictionary<(int Type, int Owner), MultiMeshInstance3D> _ships = []; private readonly Dictionary<int, Mark> _fleets = [];
     private readonly List<(int System, int A, int B)> _battles = []; private readonly List<(Vector3 At, float Born, float Size, float Seed)> _sparks = [];
@@ -61,7 +61,7 @@ public partial class GalaxyStage : Node3D
 
         var r = new HashCode(); r.Add(v.Game); foreach (var x in v.Routes) { r.Add(x.A); r.Add(x.B); foreach (int s in x.Way) r.Add(s); } int ways = r.ToHashCode(); if (ways != _ways) { _ways = ways; Routes(v); }
 
-        var ties = new HashCode(); ties.Add(v.Game); foreach (var (e, x) in Voices(v)) { ties.Add(e.Id); ties.Add(x.Seat); ties.Add(x.Tension / 4); foreach (int s in x.Systems) ties.Add(s); } int bonds = ties.ToHashCode(); if (bonds != _tied) { _tied = bonds; Bonds(v); }
+        var ties = new HashCode(); ties.Add(v.Game); foreach (var (e, x) in Voices(v)) { ties.Add(e.Id); ties.Add(x.Seat); ties.Add(x.Tension / 4); foreach (int s in x.Systems) ties.Add(s); } foreach (var (e, a, b, grief) in Minds(v)) { ties.Add(e); ties.Add(a); ties.Add(b); ties.Add(grief); } int bonds = ties.ToHashCode(); if (bonds != _tied) { _tied = bonds; Bonds(v); }
 
         foreach (var f in _fleets.Values) f.Seen = false;
         foreach (var g in v.Fleets.GroupBy(f => (f.Owner, f.From, f.To, f.DaysLeft)))
@@ -90,16 +90,26 @@ public partial class GalaxyStage : Node3D
     /// <summary>The regions that the player hears of: all of the own ones, and those of others once they are restless.</summary>
     private static IEnumerable<(EmpireView Empire, RegionView Region)> Voices(Snapshot v) => v.Empires.Where(e => e.Alive).SelectMany(e => e.Regions.Where(r => r.Systems.Length > 1 && (v.Human < 0 || e.Id == v.Human || r.Tension >= 40)).Select(r => (e, r)));
 
-    /// <summary>A thread from the seat of each region to everything it speaks for.</summary>
+    /// <summary>One mind: every colony is tied to the nearest one that is closer to the capital. When a system is lost, all the threads hurt.</summary>
+    private IEnumerable<(int Empire, int From, int To, bool Grief)> Minds(Snapshot v)
+    {
+        foreach (var e in v.Empires)
+        {
+            if (!e.Alive || (v.Human >= 0 && e.Id != v.Human) || _content.Species[e.Species] is not { Trait: Trait.OneMind } kin) continue;
+            var home = _at[e.Capital]; bool grief = e.Boons.Any(b => b.Effect == Effect.Stability && b.Percent == -kin.Amount && b.DaysLeft > 0); var all = Enumerable.Range(0, v.Systems.Length).Where(s => v.Systems[s].Owner == e.Id && v.Systems[s].Colonies > 0).OrderBy(s => _at[s].DistanceSquaredTo(home)).ToArray();
+            for (int i = 1; i < all.Length; i++) yield return (e.Id, all.Take(i).MinBy(o => _at[o].DistanceSquaredTo(_at[all[i]])), all[i], grief);
+        }
+    }
+
+    /// <summary>A thread from the seat of each region to everything it speaks for, and those of one mind.</summary>
     private void Bonds(Snapshot v)
     {
         var mesh = new ArrayMesh(); var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles); bool any = false;
-        foreach (var (e, r) in Voices(v))
+        var ties = Voices(v).SelectMany(x => x.Region.Systems.Where(s => s != x.Region.Seat).Select(s => (From: x.Region.Seat, To: s, Tint: new Color(Looks.Of(x.Empire.Id), x.Region.Tension / 100f)))).Concat(Minds(v).Select(x => (x.From, x.To, Tint: new Color(Looks.Of(x.Empire).Lerp(new Color("b9a8ff"), .5f), x.Grief ? .85f : .28f))));
+        foreach (var (seat, s, c) in ties)
         {
-            var c = new Color(Looks.Of(e.Id), r.Tension / 100f);
-            foreach (int s in r.Systems)
             {
-                if (s == r.Seat) continue; any = true; const int steps = 10; Vector3 a = _at[r.Seat], b = _at[s], side = (b - a).Normalized().Cross(Vector3.Up).Normalized(); float l = a.DistanceTo(b), bend = l * .10f * (s % 2 == 0 ? 1 : -1);
+                any = true; const int steps = 10; Vector3 a = _at[seat], b = _at[s], side = (b - a).Normalized().Cross(Vector3.Up).Normalized(); float l = a.DistanceTo(b), bend = l * .10f * (s % 2 == 0 ? 1 : -1);
                 Vector3 Along(float t) => a.Lerp(b, .06f + .86f * t) + side * bend * 4 * t * (1 - t) + Vector3.Up * Unit * (.02f + .5f * t * (1 - t) * l / Unit * .25f);
                 for (int k = 0; k < steps; k++)
                 {
@@ -164,7 +174,7 @@ public partial class GalaxyStage : Node3D
         }
     }
     private readonly int _stages;
-    public GalaxyStage(Content content) => _stages = content.Rules.WorkStages; // next to the types of warships
+    public GalaxyStage(Content content) { _content = content; _stages = content.Rules.WorkStages; } // next to the types of warships
 
     /// <summary>For every point, whose space it is and how far the nearest border is.</summary>
     private static byte[] PaintArea(Vector3[] at, int[] owner, float reach)

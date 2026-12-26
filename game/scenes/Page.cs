@@ -54,6 +54,10 @@ public partial class Page : VBoxContainer
     public void Techs(Space4X.Sim.Content c, Space4X.Host.EmpireView e, Space4X.Host.TermsView terms, int chosen, Action<int> choose) => Next<TechSky>().Set(c, e, terms, chosen, choose);
     /// <summary>Things to choose from, side by side: a model, its name, what it does and its buttons.</summary>
     public void Cards(int empire, params (string Model, string Name, string Note, Act[] Acts)[] cards) => Next<CardRow>().Set(empire, cards);
+    /// <summary>One living being, large.</summary>
+    public void Being(string id, int empire, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Meet(id, empire); }
+    /// <summary>All species side by side, alive; one of them is chosen.</summary>
+    public void Beings((string Id, string Name)[] all, int chosen, Action<int> choose) => Next<BeingRow>().Set(all, chosen, choose);
     public void Ships(int empire, params (string Model, string Name, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
 }
 
@@ -82,6 +86,24 @@ public partial class CardRow : HBoxContainer
             Line(16, "ffffff"); Line(14, "a7b2ca").SizeFlagsVertical = SizeFlags.ExpandFill; c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center });
         }
         for (int i = 0; i < cards.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(cards[i].Model, empire, far: 1.35f); c.GetChild<Label>(1).Text = cards[i].Name; c.GetChild<Label>(2).Text = cards[i].Note.Replace(" %", "\u00a0%"); c.GetChild<ButtonRow>(3).Set(cards[i].Acts); }
+    }
+}
+
+/// <summary>The species that can be played. A click on a being or on its name chooses it.</summary>
+public partial class BeingRow : HBoxContainer
+{
+    private Action<int>? _choose;
+    public BeingRow() { SizeFlagsHorizontal = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 6); }
+
+    public void Set((string Id, string Name)[] all, int chosen, Action<int> choose)
+    {
+        _choose = choose;
+        while (GetChildCount() < all.Length)
+        {
+            int i = GetChildCount(); var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseDefaultCursorShape = CursorShape.PointingHand }; AddChild(c); c.AddChild(new Showcase { CustomMinimumSize = new Vector2(0, 150) }); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center });
+            c.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _choose?.Invoke(i); };
+        }
+        for (int i = 0; i < all.Length; i++) { int at = i; var c = GetChild(i); c.GetChild<Showcase>(0).Meet(all[i].Id, i == chosen ? 0 : -1, i == chosen); c.GetChild<ButtonRow>(1).Set(new Act(all[i].Name, () => _choose?.Invoke(at), On: i == chosen)); }
     }
 }
 
