@@ -175,13 +175,16 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         int total = 0; foreach (var f in mine) total += w.FleetSize(f);
         int groups = style.Concentrate ? 1 : Math.Clamp(total / width, 1, 6);
 
-        // Join what waits in the same place: always the small ones, and the rest while there are more groups than the plan needs.
+        // Keep groups separate if they cannot be fed together.
         for (int i = 0; i < mine.Count; i++) for (int j = mine.Count - 1; j > i; j--)
             if (!mine[i].Moving && !mine[j].Moving && mine[i].System == mine[j].System
+                && (w.Systems[mine[i].System].Owner != me || w.FleetSize(mine[i]) + w.FleetSize(mine[j]) <= w.SupplyLimit(me, mine[i].System))
                 && (Groups(w, mine) > groups || w.FleetSize(mine[j]) < SmallGroup || w.FleetSize(mine[i]) < SmallGroup))
             { Do(w, CommandKind.Merge, mine[i].Id, mine[j].Id); mine.RemoveAt(j); }
         // More than can fire together is worth more as two groups.
-        foreach (var f in mine) if (!f.Moving && Groups(w, mine) < groups && w.FleetSize(f) > width * 3 / 2 && !Fighting(w, f)) { Do(w, CommandKind.Split, f.Id, 50); mine = Mine(w); break; }
+        foreach (var f in mine) if (!f.Moving && w.FleetSize(f) > width * 3 / 2 && !Fighting(w, f)
+            && (Groups(w, mine) < groups || (w.Systems[f.System].Owner == me && w.FleetSize(f) > w.SupplyLimit(me, f.System))))
+        { Do(w, CommandKind.Split, f.Id, 50); mine = Mine(w); break; }
         mine.Sort((a, b) => w.FleetValue(a) != w.FleetValue(b) ? w.FleetValue(b).CompareTo(w.FleetValue(a)) : a.Id.CompareTo(b.Id));
 
         var taken = new HashSet<int>();
@@ -190,14 +193,26 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             var f = mine[i];
             if (f.Moving || Fighting(w, f)) continue;
             bool own = w.Systems[f.System].Owner == me;
-            // New ships gather at the capital and go to the front only as a group.
-            if (w.FleetSize(f) < SmallGroup || (style.Concentrate && i > 0)) { if (f.System != home) Do(w, CommandKind.Move, f.Id, home); continue; }
-            if (f.Supply < 30) { if (!own || w.SupplyLimit(me, f.System) < w.FleetSize(f)) Do(w, CommandKind.Move, f.Id, Haven(w, f)); continue; }
-            if (!war) { int post = Haven(w, f); if (w.SupplyLimit(me, f.System) < w.FleetSize(f) && post != f.System) Do(w, CommandKind.Move, f.Id, post); continue; }
+            int size = w.FleetSize(f);
+            if (size < SmallGroup || (style.Concentrate && i > 0))
+            {
+                int gather = Room(w, home, f) >= size ? home : Haven(w, f, gather: true);
+                if (gather != f.System) Do(w, CommandKind.Move, f.Id, gather);
+                continue;
+            }
+            if (f.Supply < 30 || !war)
+            {
+                if (own ? Room(w, f.System, f) < size : f.Supply < 30 || w.SupplyLimit(me, f.System) < size)
+                {
+                    int post = Haven(w, f);
+                    if (post != f.System) Do(w, CommandKind.Move, f.Id, post);
+                }
+                continue;
+            }
             if (own && f.Supply < 90) continue;
             if (!own && w.AtWar(me, w.Systems[f.System].Owner)) { taken.Add(f.System); continue; } // keep the siege going
             // The single pile picks up its reinforcements when they are worth the trip.
-            if (style.Concentrate && mine.Count > 1 && mine[1].System == home && !mine[1].Moving && w.FleetSize(mine[1]) * 3 > w.FleetSize(f)) { Do(w, CommandKind.Move, f.Id, home); continue; }
+            if (style.Concentrate && mine.Count > 1 && mine[1].System == home && !mine[1].Moving && w.FleetSize(mine[1]) * 3 > size && Room(w, home, f) >= size) { Do(w, CommandKind.Move, f.Id, home); continue; }
             int target = Target(w, f, taken);
             if (target >= 0) { taken.Add(target); if (target != f.System) Do(w, CommandKind.Move, f.Id, target); }
         }
@@ -208,15 +223,23 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
 
     private static bool Fighting(World w, Fleet f) { foreach (var o in w.Fleets) if (!o.Moving && o.System == f.System && w.AtWar(f.Owner, o.Owner)) return true; return false; }
 
-    /// <summary>The nearest own system that can feed this fleet next to those already there, or the best one there is.</summary>
-    private int Haven(World w, Fleet f)
+    // Count each fleet at its destination as soon as it gets orders.
+    private int Room(World w, int system, Fleet f)
+    {
+        int left = w.SupplyLimit(me, system);
+        foreach (var o in w.Fleets) if (o.Owner == me && o != f && (o.Moving ? o.Path[^1] : o.System) == system) left -= w.FleetSize(o);
+        return left;
+    }
+
+    /// <summary>The nearest own system that can feed this fleet next to those already there, or the best one there is. To gather, near the capital: the same place from every yard.</summary>
+    private int Haven(World w, Fleet f, bool gather = false)
     {
         var d = w.Jumps(f.System); int best = w.SystemOf(w.Empires[me].Capital); long bestScore = long.MinValue; int size = w.FleetSize(f);
         for (int s = 0; s < d.Length; s++)
         {
             if (w.Systems[s].Owner != me) continue;
-            int left = w.SupplyLimit(me, s); foreach (var o in w.Fleets) if (o.Owner == me && o != f && (o.Moving && o.Path.Count > 0 ? o.Path[^1] : o.System) == s) left -= w.FleetSize(o);
-            long score = Math.Min(0, left - size) * 100L - d[s];
+            int left = Room(w, s, f);
+            long score = Math.Min(0, left - size) * 100L - (gather ? w.JumpsFromCapital(me, s) : d[s]);
             if (score > bestScore) { best = s; bestScore = score; }
         }
         return best;

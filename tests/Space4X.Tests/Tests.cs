@@ -25,7 +25,7 @@ public static class Env
 public class DeterminismTests
 {
     // The same number must come out on Windows and Linux. Update it only when a change of rules or content is intended.
-    private const ulong Golden = 0x0EAB22C35F3263DB;
+    private const ulong Golden = 0x9C3C7AAF6D886059;
 
     [Fact] public void Golden_game_has_the_expected_checksum() => Assert.Equal(Golden.ToString("X16"), Env.Played(60 * 360, 12345, 100, 4).Checksum().ToString("X16"));
 
@@ -387,8 +387,40 @@ public class WarTests
     }
 }
 
-public class LongGameTests
+public class LongGameTests(Xunit.Abstractions.ITestOutputHelper output)
 {
+    [Fact] public void Peaceful_fleets_spread_out_and_gather_where_there_is_room()
+    {
+        var w = Env.New(empires: 1); int home = w.CapitalSystem(0);
+        var nearby = Enumerable.Range(0, w.Systems.Count).Where(s => s != home).OrderBy(s => w.JumpsFromCapital(0, s)).Take(3).ToArray();
+        foreach (int s in nearby) w.Systems[s].Owner = 0;
+        for (int i = 0; i < 6; i++) w.AddFleet(0, home, 40, 0, 0);
+        w.AddFleet(0, nearby[1], 5, 0, 0); w.AddFleet(0, nearby[2], 5, 0, 0);
+
+        Game.Play(w, [new Bot(0, new Style(Peaceful: true), Duties.Fleets)], 360, x => x.Empires[0].Stock[(int)Res.Power] = 900_000);
+        Assert.Equal(w.SupplyLimit(0, home), w.Fleets.Where(f => f.System == home).Sum(w.FleetSize));
+        Assert.Equal(250, w.Fleets.Sum(w.FleetSize));
+        Assert.Contains(w.Fleets, f => w.FleetSize(f) == 10);
+        Assert.DoesNotContain(w.Log, x => x.Command.Kind == CommandKind.Move && x.Day >= 180);
+        Assert.All(w.Fleets, f => { Assert.False(f.Moving); Assert.True(f.Supply > 0); });
+    }
+
+    [Fact] public void Idle_fleets_in_own_systems_rarely_run_out_of_supply()
+    {
+        long empty = 0, total = 0;
+        for (ulong seed = 1; seed <= 4; seed++)
+            Game.Play(Env.New(seed, 100, 4), Game.Bots(4), 80 * 360, w =>
+            {
+                foreach (var f in w.Fleets) if (!f.Moving && w.Systems[f.System].Owner == f.Owner)
+                {
+                    int size = w.FleetSize(f); total += size;
+                    if (f.Supply == 0) empty += size;
+                }
+            });
+        output.WriteLine($"{empty}/{total} idle fleet-size-days without supply ({(double)empty / total:P3})");
+        Assert.True(empty * 100 < total);
+    }
+
     [Fact] public void Bot_games_stay_healthy() => Parallel.For(1, 13, new ParallelOptions { MaxDegreeOfParallelism = 4 }, seed =>
     {
         int empires = 2 + seed % 5; var w = Env.New((ulong)seed, 30 + seed * 10, empires);
