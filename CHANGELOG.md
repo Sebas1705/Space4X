@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0 - 2026-12-27
+
+- A guide for new players: one of your own people looks at your empire, says one thing to do next and why, and a light leads you to the button or the star.
+- First you do each thing once. Then the guide offers you an adviser for it.
+- "Show me" opens the right place, "Later" puts a step off for two years, and the cross hides the guide. Help brings it back and lists what you have already done.
+- While there is nothing to do, it tells you what your empire is waiting for.
+- The game no longer stops for an offer of a pact that you have no room for.
+- The page of an order shows its effect at once, also while the clock runs.
+- Saves of 0.11.0 and 0.12.0 still open.
+
 ## 0.12.0 - 2026-12-26
 
 - The game can be heard: every order and every event has a sound of its own, and so do buttons, pages, the clock and refusals.

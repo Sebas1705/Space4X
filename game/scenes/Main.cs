@@ -37,7 +37,7 @@ public partial class Main : Control
         _folder = check || tour ? System.IO.Directory.CreateTempSubdirectory("space4x-check").FullName : ProjectSettings.GlobalizePath("user://");
         Texts.Language = OS.GetLocaleLanguage() == "es" ? "es" : "en";
         _host = new SimHost(new Setup(1), autosave: AutosavePath);
-        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); ReadSettings(); Build(); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
+        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); ReadSettings(); if (check || tour) _guide = false; Build(); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
         if (check) _ = Check(); else if (tour) _ = Tour();
     }
 
@@ -74,7 +74,7 @@ public partial class Main : Control
 
         var alert = new VBoxContainer(); alert.AddThemeConstantOverride("separation", 12); _alertWho = new Hero(); alert.AddChild(_alertWho); _alert = new Glass(alert, 20, new Color("ff8a6a"), .82f, body: new Color("2a1219")); _alert.Visible = false; AddChild(_alert);
         alert.AddChild(_alertText = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(420, 0) }); alert.AddChild(_alertButtons = new ButtonRow());
-        Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind();
+        Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind(); BuildGuide();
 
         _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
         _menu = new Menu(_host.Content, _audio); _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { _guest.Meet(C.Species[s].Id, 0); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
@@ -183,11 +183,11 @@ public partial class Main : Control
         _sinceText += delta; if (_statusTime > 0 && (_statusTime -= delta) <= 0) Say("");
         if (_host.Error != _error) { _error = _host.Error; if (_error is not null && _host.Notices.IsEmpty) Say(Texts.Get("error", _error)); }
         while (_host.Notices.TryDequeue(out var notice)) Hear(notice);
-        while (_host.Refused.TryDequeue(out var no)) { _audio.Press("ui.no"); Say(Why(no.Command, no.Refusal)); } while (_host.Heard.TryDequeue(out var cue)) _audio.Hear(cue);
+        while (_host.Refused.TryDequeue(out var no)) { _given = null; _audio.Press("ui.no"); Say(Why(no.Command, no.Refusal)); } while (_host.Heard.TryDequeue(out var cue)) _audio.Hear(cue);
         bool told = !_host.Alerts.IsEmpty; var now = _host.Current; bool other = _shown is null || now.Game != _shown.Game, news = !ReferenceEquals(now, _shown);
         _map.View = _shown = now; if (other && _started || _loading && other) _audio.Galaxy(now.Seed, now.Me?.Species ?? 0); _audio.Follow(now, _started, _map.Inside, _host.Speed);
         if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; Dress(); _tab = Tab.System; Say(Texts.Get("loaded")); }
-        if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askWar = _askLeave = -1; _treeKey = ""; }
+        if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askWar = _askLeave = -1; _treeKey = ""; ForgetGuide(); }
         if (_map.Chosen.Count > 0) _map.Chosen.IntersectWith(now.Fleets.Where(f => f.Owner == now.Human).Select(f => f.Id));
         if (told && _find.Visible && _host.Alerts.TryPeek(out var answer) && answer.Kind == EventKind.Decided && answer.A == _findAt && _host.Alerts.TryDequeue(out _)) ShowDecided(answer);
         else if (told && _find.Visible && _host.Alerts.TryPeek(out answer) && answer.Kind == EventKind.RegionAnswered && answer.A == _regionAt && _host.Alerts.TryDequeue(out _)) ShowAnswered(answer);
@@ -197,7 +197,7 @@ public partial class Main : Control
         if (_home && _map.Knows) { _home = false; _map.Enter(now.Me!.Capital); }
         if (_title && _map.Settled) { _title = false; int home = now.Empires[0].Capital; _map.Enter(home); _map.Admire(); }
         // Nobody can read numbers that change sixty times a second. While paused, an order shows its effect at once.
-        if (other || (news && (_sinceText > 0.2 || _host.Speed == 0))) WriteTexts(); else WriteSpeeds();
+        if (other || (news && (_sinceText > 0.2 || _host.Speed == 0))) WriteTexts(); else WriteSpeeds(); PointGuide(delta);
     }
 
     private int _fit; // frames left in which the alert takes the height of its wrapped text
@@ -213,7 +213,7 @@ public partial class Main : Control
         var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true);
         if (e.Kind == EventKind.PactOffered)
         {
-            if (!v.Empires[e.Empire].Offers.Contains(v.Human)) { _host.Resume(); return; } // they have thought better of it
+            if (!v.Empires[e.Empire].Offers.Contains(v.Human) || v.Can(new(CommandKind.OfferPact, v.Human, e.Empire)) != Refusal.None) { _host.Resume(); return; } // they have thought better of it, or there is no room for another partner
             ok = Try(Texts.Get("pact.accept"), CommandKind.OfferPact, e.Empire, tip: Texts.Get("pact.tip", World.MaxPacts), icon: "pact") with { Do = () => { _alert.Visible = false; Order(CommandKind.OfferPact, e.Empire); _host.Resume(); }, On = true };
             _alertButtons.Set(ok, new Act(Texts.Get("not.now"), () => { _alert.Visible = false; _host.Resume(); }), new Act(Texts.Get("show"), () => { SetTab(Tab.Empires); WriteTexts(); _alert.Visible = false; Choose(place); _map.Centre(place); }));
         }
@@ -230,7 +230,7 @@ public partial class Main : Control
     private int _speedShown = -1;
     private void WriteSpeeds(bool force = false)
     {
-        if (!force && _speedShown == _host.Speed) return; if (_speedShown >= 0 && _speedShown != _host.Speed && _started && !_shade.Visible) _audio.Press(_host.Speed == 0 ? "ui.pause" : _speedShown == 0 ? "ui.go" : "ui.faster"); _speedShown = _host.Speed;
+        if (!force && _speedShown == _host.Speed) return; if (_speedShown >= 0 && _speedShown != _host.Speed && _started && !_shade.Visible) _audio.Press(_host.Speed == 0 ? "ui.pause" : _speedShown == 0 ? "ui.go" : "ui.faster"); _speedShown = _host.Speed; if (!force) WriteGuide();
         _speeds.Set([.. Enumerable.Range(0, SimHost.Speeds.Length).Select(i => new Act(Texts.Get(i == 0 ? "pause" : "speed." + i), () => { _host.Speed = i; WriteSpeeds(); }, On: _host.Speed == i, Icon: i == 0 ? "pause" : "speed" + i, Short: true))]);
     }
 
@@ -246,7 +246,7 @@ public partial class Main : Control
         }
         _menuButton.Set(new Act(Texts.Get("menu"), () => OpenMenu(), Icon: "menu"));
         _tabs.Set([.. Enum.GetValues<Tab>().Where(t => v.Human >= 0 || t is not (Tab.Fleets or Tab.Research or Tab.Advisors)).Select(t => new Act(Texts.Get("tab." + t), () => { SetTab(t); WriteTexts(); }, On: _tab == t, Icon: t.ToString(), Short: _tab != t))]);
-        _warnings.Set([.. Warnings(v)]); _back.Visible = _map.Inside >= 0 && _started; _back.Set(new Act(Texts.Get("galaxy"), _map.Leave, Icon: "galaxy")); WritePage(); WriteFind();
+        _warnings.Set([.. Warnings(v)]); _back.Visible = _map.Inside >= 0 && _started; _back.Set(new Act(Texts.Get("galaxy"), _map.Leave, Icon: "galaxy")); WritePage(); WriteFind(); WriteGuide();
     }
 
     private IEnumerable<Act> Warnings(Snapshot v)
@@ -254,12 +254,12 @@ public partial class Main : Control
         if (v.Me is not { Alive: true } me) yield break;
         foreach (var f in me.Finds)
         {
-            if (f.Open) yield return new(Texts.Get("warn.find", Texts.Get("find." + C.Finds[f.Def].Id)), () => OpenFind(f.System), Icon: "find");
+            if (f.Open) yield return new(Texts.Get("warn.find", Texts.Get("find." + C.Finds[f.Def].Id)), () => OpenFind(f.System), Icon: "find", Order: new(CommandKind.Decide, v.Human, f.System));
             else if (!me.Projects.Any(p => p.Kind == ProjectKind.Study && p.Target == f.System)) yield return new(Texts.Get("warn.signal", Texts.SystemName(v.Seed, f.System)), () => { Choose(f.System); if (_map.Inside < 0) _map.Centre(f.System); }, Icon: "find");
         }
         foreach (var r in me.Regions)
         {
-            if (r.Asks >= 0 && !Has(Duties.Regions)) yield return new(Texts.Get(r.Warned ? "warn.region.last" : "warn.region", SystemNameOf(r.Seat)), () => OpenRegion(r.Seat), Icon: r.Warned ? "warn" : "region");
+            if (r.Asks >= 0 && !Has(Duties.Regions)) yield return new(Texts.Get(r.Warned ? "warn.region.last" : "warn.region", SystemNameOf(r.Seat)), () => OpenRegion(r.Seat), Icon: r.Warned ? "warn" : "region", Order: new(CommandKind.AnswerRegion, v.Human, r.Seat));
             if (r.Promise != Promise.None && r.PromiseDays < 360) yield return new(Texts.Get("warn.owed", SystemNameOf(r.Seat), r.PromiseDays), () => { SetTab(Tab.Colonies); WriteTexts(); }, Icon: "region");
         }
         Act Open(string text, Tab t) => new(text, () => { SetTab(t); WriteTexts(); }, Icon: "warn");

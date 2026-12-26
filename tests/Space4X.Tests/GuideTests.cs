@@ -1,0 +1,115 @@
+using System.Text.RegularExpressions;
+using Space4X.Ai;
+using Space4X.Host;
+using Space4X.Sim;
+using Xunit;
+
+namespace Space4X.Tests;
+
+public class GuideTests
+{
+    [Fact] public void Every_step_and_lesson_has_the_same_gaps_in_both_languages()
+    {
+        static string Gaps(string s) => string.Join(",", Regex.Matches(s, @"\{\d+\}").Select(m => m.Value).Order());
+        static void Check(string key)
+        {
+            Assert.True(Texts.All.TryGetValue(key, out var t), key);
+            Assert.False(string.IsNullOrWhiteSpace(t.En), key); Assert.False(string.IsNullOrWhiteSpace(t.Es), key);
+            Assert.Equal(Gaps(t.En), Gaps(t.Es));
+        }
+
+        string[] steps = ["find", "region", "peace", "peace.ask", "pact.accept", "campaign", "work", "work.raise", "work.on",
+            "research", "govern", "govern.more", "colonize", "claim", "expand", "banner", "colonies", "science", "pact", "diplomacy", "banner.more", "clock"];
+        foreach (var id in steps) { Check("guide." + id); Check("guide." + id + ".text"); }
+        foreach (var id in new[] { "work", "war", "Claim", "Colonize", "ore", "claim", "goal" }) Check("guide.wait." + id);
+        foreach (var id in Guide.Lessons) Check("lesson." + id);
+    }
+
+    private static SimHost New(int seed = 1, Duties duties = Duties.Survey) => SimHost.ByHand(new Setup((ulong)seed, 40, 2, seed % 4), 0, duties);
+    private static Hint? Next(SimHost h, int speed = 1) => Guide.Next(h.Current, h.Content, _ => false, speed);
+
+    private static void Do(SimHost h, Hint hint)
+    {
+        if (hint.Ask == Ask.Hand) h.Delegate(hint.Hand, true); else h.Submit(hint.Order);
+        h.Advance(0); Assert.Empty(h.Refused);
+        if (Next(h) is { } next) Assert.NotEqual((hint.Id, hint.Order), (next.Id, next.Order));
+    }
+
+    [Fact] public void Research_and_a_governor_come_before_starting_the_clock()
+    {
+        using var h = New();
+        foreach (var id in new[] { "research", "govern" })
+        {
+            var hint = Next(h, 0)!; Assert.Equal((id, Ask.Order), (hint.Id, hint.Ask)); Do(h, hint);
+        }
+        if (Next(h, 0) is { Id: "colonize" } colony) Do(h, colony);
+        if (Next(h, 0) is { Id: "claim" } claim) Do(h, claim);
+        var clock = Next(h, 0)!; Assert.Equal(("clock", Ask.Clock), (clock.Id, clock.Ask));
+        Assert.Equal(Ask.Wait, Next(h)!.Ask);
+    }
+
+    [Fact] public void Skipping_can_leave_only_the_clock_or_a_wait()
+    {
+        using var h = New(); var v = h.Current;
+        Assert.Equal("govern", Guide.Next(v, h.Content, id => id == "research", 1)!.Id);
+        Assert.Equal(Ask.Clock, Guide.Next(v, h.Content, _ => true, 0)!.Ask);
+        Assert.Equal(Ask.Wait, Guide.Next(v, h.Content, _ => true, 1)!.Ask);
+    }
+
+    [Fact] public void The_guide_is_silent_for_watchers_fallen_empires_and_finished_games()
+    {
+        using var h = New(); var v = h.Current;
+        Hint? Step(Snapshot s) => Guide.Next(s, h.Content, _ => false, 1);
+        Assert.Null(Step(v with { Human = -1 }));
+        Assert.Null(Step(v with { Empires = [v.Empires[0] with { Alive = false }, v.Empires[1]] }));
+        Assert.Null(Step(v with { Winner = 0 }));
+    }
+
+    private static Snapshot Follow(int seed, int years, Duties duties = Duties.Survey)
+    {
+        using var h = New(seed, duties); bool research = false, expand = false;
+        bool Keep(string id, bool learnt)
+        {
+            bool now = Guide.Learnt(h.Current, h.Content, id);
+            if (learnt) Assert.True(now, id);
+            return now;
+        }
+        void CheckLessons()
+        {
+            research = Keep("research", research); expand = Keep("expand", expand);
+        }
+
+        while (h.Current.Winner < 0 && h.Current.Day < years * SimHost.Year)
+        {
+            if (Next(h) is { Ask: Ask.Order or Ask.Hand } hint)
+            {
+                if (duties == Duties.All) Assert.Contains(hint.Id, new[] { "work", "work.raise", "work.on" });
+                Do(h, hint); CheckLessons();
+            }
+            h.Advance(30); CheckLessons();
+        }
+        return h.Current;
+    }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4), InlineData(5), InlineData(6)]
+    public void Following_the_guide_teaches_the_first_six_lessons(int seed)
+    {
+        var v = Follow(seed, 40);
+        foreach (var id in new[] { "research", "govern", "claim", "colonize", "banner", "expand" })
+            Assert.True(Guide.Learnt(v, Env.Content, id), id);
+    }
+
+    [Fact] public void Following_the_same_guide_twice_gives_the_same_empire()
+    {
+        var a = Follow(1, 10); var b = Follow(1, 10);
+        Assert.Equal(a.Day, b.Day); Assert.Equal(a.Me!.Systems, b.Me!.Systems); Assert.Equal(a.Me!.Stock, b.Me!.Stock);
+    }
+
+    [Fact] public void With_everything_delegated_only_the_Threshold_needs_the_player() => Follow(1, 60, Duties.All);
+
+    [Fact] public void A_game_with_its_own_clock_cannot_be_advanced_by_hand()
+    {
+        using var h = new SimHost(new Setup(1, 40, 2));
+        Assert.Throws<InvalidOperationException>(() => h.Advance(30));
+    }
+}

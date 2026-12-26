@@ -1,11 +1,14 @@
 using System;
 using System.Linq;
 using Godot;
+using Space4X.Ai;
+using Space4X.Sim;
 
 namespace Space4X.Game;
 
 /// <summary>A button of a page. <paramref name="Tip"/> explains it, or why it is off. A <paramref name="Short"/> one shows its icon alone and its text when the mouse is on it.</summary>
-public sealed record Act(string Text, Action Do, bool Enabled = true, bool On = false, string? Tip = null, string? Icon = null, bool Short = false);
+/// <param name="Order">What the button orders, and <paramref name="Hand"/> the area it hands over: the guide finds its buttons by them.</param>
+public sealed record Act(string Text, Action Do, bool Enabled = true, bool On = false, string? Tip = null, string? Icon = null, bool Short = false, Command? Order = null, Duties Hand = Duties.None);
 
 /// <summary>
 /// Content that is described again on every refresh and reuses its controls, so nothing flickers and a button is never replaced while it is being pressed.
@@ -152,6 +155,7 @@ public partial class ButtonRow : HFlowContainer
 
 public partial class ActButton : Button
 {
+    public Act? Act { get; private set; }
     private Action? _do, _held; private float _hover, _press; private string? _icon;
     private static readonly System.Collections.Generic.Dictionary<string, StyleBoxFlat> Boxes = new[] { ("normal", "1d2a45", .62f, "3a5684"), ("hover", "2a4270", .80f, "6fa8ee"), ("pressed", "2763ad", .88f, "8cc3ff"), ("hover_pressed", "3276c8", .92f, "b3d8ff"), ("disabled", "141b2b", .45f, "232f49") }
         .ToDictionary(x => x.Item1, x => { var b = new StyleBoxFlat { BgColor = new Color(x.Item2, x.Item3), BorderColor = new Color(x.Item4), ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4 }; b.SetCornerRadiusAll(6); b.SetBorderWidthAll(1); return b; });
@@ -167,7 +171,7 @@ public partial class ActButton : Button
 
     public void Set(Act a)
     {
-        _do = a.Do; string text = a.Short ? "" : a.Text; if (Text != text) Text = text; IconAlignment = a.Short ? HorizontalAlignment.Center : HorizontalAlignment.Left; CustomMinimumSize = new Vector2(a.Short ? 40 : 0, 32); if (Disabled == a.Enabled) Disabled = !a.Enabled; if (_icon != a.Icon) { _icon = a.Icon; Icon = Icons.Of(a.Icon); }
+        Act = a; _do = a.Do; string text = a.Short ? "" : a.Text; if (Text != text) Text = text; IconAlignment = a.Short ? HorizontalAlignment.Center : HorizontalAlignment.Left; CustomMinimumSize = new Vector2(a.Short ? 40 : 0, 32); if (Disabled == a.Enabled) Disabled = !a.Enabled; if (_icon != a.Icon) { _icon = a.Icon; Icon = Icons.Of(a.Icon); }
         TooltipText = a.Tip ?? (a.Short ? a.Text : ""); if (ButtonPressed != a.On) SetPressedNoSignal(a.On);
     }
 

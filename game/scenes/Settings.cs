@@ -15,11 +15,12 @@ public partial class Main
         float Volume(string key, float usual) { var v = f.GetValue("sound", key, usual); float x = v.VariantType is Variant.Type.Float or Variant.Type.Int ? v.AsSingle() : usual; return float.IsFinite(x) ? Mathf.Clamp(x, 0, 1) : usual; }
         _audio.Music = Volume("music", _audio.Music); _audio.Effects = Volume("effects", _audio.Effects); var mute = f.GetValue("sound", "mute", false); _audio.Mute = mute.VariantType == Variant.Type.Bool && mute.AsBool();
         string language = f.GetValue("game", "language", "").ToString(); if (language is "es" or "en") Texts.Language = language;
+        var guide = f.GetValue("game", "guide", true); _guide = guide.VariantType != Variant.Type.Bool || guide.AsBool();
     }
 
     private void KeepSettings()
     {
-        var f = new ConfigFile(); f.SetValue("sound", "music", _audio.Music); f.SetValue("sound", "effects", _audio.Effects); f.SetValue("sound", "mute", _audio.Mute); f.SetValue("game", "language", Texts.Language);
+        var f = new ConfigFile(); f.SetValue("sound", "music", _audio.Music); f.SetValue("sound", "effects", _audio.Effects); f.SetValue("sound", "mute", _audio.Mute); f.SetValue("game", "language", Texts.Language); f.SetValue("game", "guide", _guide);
         if (f.Save(SettingsPath) is var e && e != Error.Ok) GD.PushWarning("The settings were not kept: " + e);
     }
 }

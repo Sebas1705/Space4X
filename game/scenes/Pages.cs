@@ -25,13 +25,14 @@ public partial class Main
     private Content C => _host.Content;
     private bool Has(Duties d) => (_shown!.Duties & d) != 0;
 
-    private void Order(CommandKind kind, int a, int b = 0, int c = 0) => _host.Submit(new(kind, _shown!.Human, a, b, c));
+    private void Order(CommandKind kind, int a, int b = 0, int c = 0) => Give(new(kind, _shown!.Human, a, b, c));
+    private void Give(Command c) { _given = c; _host.Submit(c); _sinceText = 1; } // its effect is shown with the next picture of the game
 
     /// <summary>A button for a command: off, and explaining why, when the simulation would refuse it.</summary>
     private Act Try(string text, CommandKind kind, int a, int b = 0, string? tip = null, string? icon = null)
     {
         var c = new Command(kind, _shown!.Human, a, b); var no = _shown.Can(c);
-        return new(text, () => _host.Submit(c), no == Refusal.None, Tip: no == Refusal.None ? tip : Why(c, no) + (tip is null ? "" : "\n" + tip), Icon: icon);
+        return new(text, () => Give(c), no == Refusal.None, Tip: no == Refusal.None ? tip : Why(c, no) + (tip is null ? "" : "\n" + tip), Icon: icon, Order: c);
     }
 
     private static string Why(Command c, Refusal r) => (c.Kind, r) switch
@@ -52,7 +53,7 @@ public partial class Main
             case Tab.Empires: EmpiresPage(p, v); break;
             case Tab.Advisors: AdvisorsPage(p, v); break;
             case Tab.News: NewsPage(p, v); break;
-            default: p.Title(T("tab.Help")); p.Text(T("help", v.Me?.Life.Least ?? C.Rules.MinHabitability, C.Rules.CommandWidth)); break;
+            default: HelpPage(p, v); break;
         }
         p.End();
         _tree.Visible = _tab == Tab.Colonies; if (_tree.Visible) WriteTree(v);
@@ -131,7 +132,7 @@ public partial class Main
         if (!mine) return;
         bool locked = Has(Duties.Colonies); string? tip = locked ? T("locked") : null;
         p.Note($"{T("governor")}: {(c.Policy == Policy.Direct ? T("policy.0") : T("reason." + (int)c.Reason))}");
-        p.Buttons([.. Enum.GetValues<Policy>().Select(x => new Act(T("policy." + (int)x), () => Order(CommandKind.SetGovernor, c.Id, (int)x, x == Policy.Direct ? 0 : (int)Math.Max(20_000, c.Budget)), !locked, c.Policy == x, tip))]);
+        p.Buttons([.. Enum.GetValues<Policy>().Select(x => new Act(T("policy." + (int)x), () => Order(CommandKind.SetGovernor, c.Id, (int)x, x == Policy.Direct ? 0 : (int)Math.Max(20_000, c.Budget)), !locked, c.Policy == x, tip, Order: new(CommandKind.SetGovernor, _shown!.Human, c.Id, (int)x)))]);
         if (c.Policy == Policy.Direct)
         {
             p.Note(T("build")); p.Buttons([.. C.Facilities.Select((f, i) => Try(T("fac." + f.Id), CommandKind.BuildFacility, c.Id, i, T("cost", _shown!.Terms!.Facilities[i] / 1000, f.Days), FacilityIcon(f.Id)))]);
@@ -220,7 +221,7 @@ public partial class Main
         string more = (b.Coming > 0 ? " · " + T("banner.coming", b.Coming) : "") + (b.Building > 0 ? " · " + T("banner.building", b.Building) : ""); p.Bar(T("banner.strength"), T("m.of", b.With, b.Size) + more, part, part < .3 ? Bad : part < .8 ? Warm : Good);
         var f = v.Fleets.FirstOrDefault(x => x.Id == b.Fleet); if (f is not null) p.Bar(T("m.supply"), T("m.days", f.Supply), f.Supply / 120.0, f.Supply < 30 ? Bad : f.Supply < 60 ? Warm : Calm); if (f is not null) Shelter(p, f.Size, f.Ships);
         if (b.Muster is Muster.Ore or Muster.Power or Muster.Yards) p.Text(b.Muster == Muster.Ore && me.Enemies.Length == 0 ? T("muster.Ore.peace", Amount(C.Rules.MusterReserve)) : T("muster." + b.Muster), Warm);
-        p.Buttons([.. Enum.GetValues<Stance>().Select(s => new Act(T("stance." + s), () => Order(CommandKind.OrderBanner, b.Id, (int)s, b.Base), On: b.Stance == s, Tip: T("stance." + s + ".tip")))]);
+        p.Buttons([.. Enum.GetValues<Stance>().Select(s => new Act(T("stance." + s), () => Order(CommandKind.OrderBanner, b.Id, (int)s, b.Base), On: b.Stance == s, Tip: T("stance." + s + ".tip"), Order: new(CommandKind.OrderBanner, v.Human, b.Id, (int)s)))]);
         var acts = new List<Act>(); if (f is not null) { acts.Add(new(T("banner.see"), () => See(f.From), Icon: "enter")); acts.Add(new(T("select"), () => { if (!_map.Chosen.Remove(f.Id)) _map.Chosen.Add(f.Id); WriteTexts(); }, On: _map.Chosen.Contains(f.Id), Tip: T("banner.byhand"))); }
         acts.Add(new(T("banner.adjust"), () => { _adjust = _adjust == b.Id ? -1 : b.Id; _askDrop = -1; WriteTexts(); }, On: _adjust == b.Id)); p.Buttons([.. acts]); if (_adjust != b.Id) return;
         p.Wings(v.Human, [.. C.Templates.Select((x, i) => (Few(i == b.Template ? b.Mix : Shown(x), 8), T("template." + x.Id)))], b.Template, i => Order(CommandKind.PlanBanner, b.Id, i, b.Size)); p.Note(T("template." + C.Templates[b.Template].Id + ".text"));
@@ -245,7 +246,7 @@ public partial class Main
             p.Text(T(me.Banners.Length == 0 ? "banners.first" : "banners.more"), Colors.White); var plan = C.Templates[_template]; var mix = Shown(plan);
             p.Wings(v.Human, [.. C.Templates.Select(x => (Few(Shown(x), 8), T("template." + x.Id)))], _template, i => { _template = i; WriteTexts(); }); p.Note(T("template." + plan.Id + ".text"));
             long Price(int size) => mix.Select((m, i) => (long)size * m / 100 / C.Ships[i].Size * v.Terms!.Ships[i]).Sum();
-            p.Buttons([.. BannerSizes.Select(n => new Act(T("banners.raise", n), () => Order(CommandKind.RaiseBanner, -1, _template, n), Tip: T("banners.raise.tip", Amount(Price(n)), C.Rules.CommandWidth), Icon: "Fleets"))]);
+            p.Buttons([.. BannerSizes.Select(n => new Act(T("banners.raise", n), () => Order(CommandKind.RaiseBanner, -1, _template, n), Tip: T("banners.raise.tip", Amount(Price(n)), C.Rules.CommandWidth), Icon: "Fleets", Order: new(CommandKind.RaiseBanner, v.Human, -1, _template, n)))]);
         }
         p.Line(); if (C.Species[me.Species].Trait == Trait.Shipborn) { RuleNow(p, v, me); p.Line(); } int feed = v.Terms!.Supply;
         p.Text(T("loose"), Colors.White, 18); p.Note(T("order.ships"));
@@ -370,7 +371,7 @@ public partial class Main
     {
         p.Title(T("tab.Advisors")); p.Note(T("advisors"));
         foreach (var d in new[] { Duties.Survey, Duties.Finds, Duties.Research, Duties.Expand, Duties.Colonies, Duties.Regions, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy })
-            p.Buttons(new Act((Has(d) ? "✓ " : "") + T("duty." + d), () => { _host.Delegate(d, !Has(d)); if (d == Duties.Fleets) _map.Chosen.Clear(); }, v.Me is { Alive: true }, Has(d)));
+            p.Buttons(new Act((Has(d) ? "✓ " : "") + T("duty." + d), () => { _host.Delegate(d, !Has(d)); if (d == Duties.Fleets) _map.Chosen.Clear(); }, v.Me is { Alive: true }, Has(d), Hand: d));
         p.Line(); p.Buttons(new Act((_host.AutoPause ? "✓ " : "") + T("autopause"), () => { _host.AutoPause = !_host.AutoPause; WriteTexts(); }, On: _host.AutoPause));
         if (v.Me is { Boons.Length: > 0 } me) { p.Line(); p.Text(T("boons"), new Color("ffd27a"), 17); foreach (var b in me.Boons) p.Note(T(b.DaysLeft > 0 ? "out.for" : "out.ever", (b.Percent > 0 ? "+" : "") + b.Percent, T("effect." + b.Effect), (b.DaysLeft + SimHost.Year - 1) / SimHost.Year)); }
     }

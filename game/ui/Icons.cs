@@ -20,7 +20,7 @@ public static class Icons
         ["Advisors"] = "<circle cx='12' cy='8' r='4.500'/><path d='M3.500 22c0-5 4-7.500 8.500-7.500s8.500 2.500 8.500 7.500'/>",
         ["News"] = "<path d='M12 13v9M8 22h8'/><circle cx='12' cy='10' r='2' fill='#dfe9ff'/><path d='M7.500 14.500a6.400 6.400 0 0 1 0-9M16.500 5.500a6.400 6.400 0 0 1 0 9M4.500 17.500a10.600 10.600 0 0 1 0-15M19.500 2.500a10.600 10.600 0 0 1 0 15'/>",
         ["Help"] = "<circle cx='12' cy='12' r='10'/><path d='M9 9.500a3 3 0 1 1 4 2.800c-.700.300-1 .800-1 1.700v.500M12 17.500v.500'/>",
-        ["pause"] = "<path d='M8 5v14M16 5v14' stroke-width='3.500'/>", ["menu"] = "<path d='M4 6h16M4 12h16M4 18h16'/>",
+        ["pause"] = "<path d='M8 5v14M16 5v14' stroke-width='3.500'/>", ["close"] = "<path d='M6 6l12 12M18 6 6 18'/>", ["menu"] = "<path d='M4 6h16M4 12h16M4 18h16'/>",
         ["speed1"] = "<path d='M8 5l9 7-9 7z' fill='#dfe9ff'/>", ["speed2"] = "<path d='M4 5l8 7-8 7zM12 5l8 7-8 7z' fill='#dfe9ff'/>",
         ["speed3"] = "<path d='M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6l6 6-6 6z' fill='#dfe9ff'/>", ["speed4"] = "<path d='M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6v12M20 6v12' fill='#dfe9ff'/>",
         ["find"] = "<path d='M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='#ffd27a' fill-opacity='.35' stroke='#ffd27a'/><circle cx='12' cy='12' r='1.8' fill='#fff'/>",

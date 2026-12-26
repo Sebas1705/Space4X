@@ -23,6 +23,7 @@ public static class Cues
         // Buttons and the map
         new("ui.click", Hand.Glass, [24], 0, Quiet * .7, .05, Room: .15), new("ui.tab", Hand.Glass, [19, 24], .035, Quiet, .06, Room: .2), new("ui.star", Hand.Pluck, [24], 0, Quiet, .1, Room: .4), new("ui.fleet", Hand.Horn, [12, 12], .07, Quiet, .06, Room: .3),
         new("ui.no", Hand.Reed, [3, 0], .10, Answer * .8, .10, Room: .2), new("ui.pause", Hand.Pluck, [19, 12], .07, Quiet * 1.2, .1), new("ui.go", Hand.Pluck, [12, 19], .07, Quiet * 1.2, .1), new("ui.faster", Hand.Pluck, [12, 19, 24], .05, Quiet * 1.2, .1), new("ui.saved", Hand.Glass, [15, 22, 27], .08, Answer * .7),
+        new("ui.step", Hand.Glass, [12, 19, 24], .09, Answer * .7, .12),
         new("ui.dive", Hand.Pluck, [0], 0, Quiet * 1.4, .1, Rush(300, 2400, .9)), new("ui.rise", Hand.Pluck, [7], 0, Quiet * 1.4, .1, Rush(2400, 300, .9, side: .05)),
         // Orders: work rings like metal, science like glass, ships like horns, and words like voices
         new("order.SetGovernor", Hand.Metal, [12, 15], .09, Answer), new("order.BuildFacility", Hand.Metal, [0, 7, 12], .10, Answer, More: Thud), new("order.BuildShip", Hand.Metal, [0, 0, 10], .12, Answer, More: Thud),

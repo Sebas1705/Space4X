@@ -15,10 +15,10 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 8 | Your own empire | 4 species, each with a rule, a living body and a port of its own | Each species has a rule of its own and wins 15 to 35 % | Done in 0.9.0: each wins 21 to 26 % of 200 games that start from the same places. There is no way to design an own species or government |
 | 9 | Fewer clicks in war | Banners: fleets with a template, a size and a standing order | Fleet templates; fewer than 10 a year | Done in 0.10.0: 0.8 orders in a year of war against 58 by hand, and as many wars won (48 % of 253). Measured between bots |
 | 10 | Useful aegis ships | Each ship has a job: needles arrive first, arcs hit hardest, aegis shelter and besiege | No single type leads more than 30 % or less than 20 % | Done in 0.11.0: needles only lead 21 %, arcs 27 %, aegis 22 % and a mix 28 % of 480 games. Measured between bots |
-| 11 | Sound and music | 73 sounds and music that the game makes itself, in the key of each galaxy | Every order and event can be heard | Done in 0.12.0: all 23 orders and 26 events have a sound, and a test fails when one is missing. Measured, but nobody has judged yet whether it is pleasant |
-| 12 | Tutorial | One help page | A new player ends a game without help | **Next** |
-| 13 | A late crisis | The leader of year 100 wins 86 % | The leader of year 50 wins less than half | Open |
+| 11 | Sound and music | 74 sounds and music that the game makes itself, in the key of each galaxy | Every order and event can be heard | Done in 0.12.0: all 23 orders and 26 events have a sound, and a test fails when one is missing. Measured, but nobody has judged yet whether it is pleasant |
+| 12 | Tutorial | One of your own people says one thing to do next, and a light leads to it | A new player ends a game without help | Done in 0.13.0 as far as a machine can tell: a player who only does what the guide says wins 26 % of 240 games, a bot 22 % and one who does nothing 0 %. No new person has tried it yet |
+| 13 | A late crisis | The leader of year 100 wins 86 % | The leader of year 50 wins less than half | **Next** |
 
 Not planned: ship designer, espionage, tactical combat, multiplayer.
 
-The figures of the column "Today" were measured on 0.2.0, except rows 1 to 11.
+The figures of the column "Today" were measured on 0.2.0, except rows 1 to 12.

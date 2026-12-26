@@ -101,7 +101,7 @@ public sealed class SimHost : IDisposable
 
     private readonly ConcurrentQueue<Action> _requests = new();
     private readonly List<WorldEvent> _news = [], _due = []; private bool _pause; // alerts that wait for the snapshot that shows what they tell
-    private readonly Thread _thread;
+    private readonly Thread? _thread;
     private readonly string? _autosave;
     private volatile Snapshot _current;
     private volatile string? _error;
@@ -122,6 +122,19 @@ public sealed class SimHost : IDisposable
         _autosave = autosave; Start(new World(Content, setup), human, duties, Policy.Direct, 0); _current = Take();
         _thread = new Thread(Loop) { IsBackground = true, Name = "Simulation" }; _thread.Start();
     }
+
+    /// <summary>A game without a clock or a thread of its own, for tests and measurements: it only moves with <see cref="Advance"/>.</summary>
+    public static SimHost ByHand(Setup setup, int human, Duties duties = Duties.None) => new(new World(LoadContent(), setup), human, duties);
+    private SimHost(World world, int human, Duties duties) { Start(world, human, duties, Policy.Direct, 0); _current = Take(); }
+
+    /// <summary>Carries out what was asked for and then lets some days go by. Only for a game made with <see cref="ByHand"/>.</summary>
+    public void Advance(int days)
+    {
+        if (_thread is not null) throw new InvalidOperationException("This game has a clock of its own.");
+        while (_requests.TryDequeue(out var request)) request(); for (; days > 0; days--) Live(); _current = Take(); foreach (var e in _due) Alerts.Enqueue(e); _due.Clear(); _pause = false;
+    }
+
+    private void Live() { Ai.Game.Join(_world, _bots); foreach (var b in _bots) b.Act(_world); _world.Step(); Flush(); LastCall(); }
 
     public int Speed { get => _speed; set { _held = 0; _speed = Math.Clamp(value, 0, Speeds.Length - 1); } }
     /// <summary>Goes on at the speed from before the last automatic pause, unless the player has chosen another since.</summary>
@@ -200,9 +213,7 @@ public sealed class SimHost : IDisposable
             {
                 while (owed >= 1 && !_stop && _speed > 0 && !_pause && Stopwatch.GetElapsedTime(now).TotalMilliseconds < 25)
                 {
-                    Ai.Game.Join(_world, _bots); foreach (var b in _bots) b.Act(_world);
-                    _world.Step(); owed--; changed = true;
-                    Flush(); LastCall();
+                    Live(); owed--; changed = true;
                 }
                 if (owed > 1000) owed = 1000; // a slow computer runs slower; it does not fall behind for ever
                 if (_human >= 0 && _autosave is not null && changed && _speed > 0 && Stopwatch.GetElapsedTime(_savedAt).TotalSeconds > 20)
@@ -334,5 +345,5 @@ public sealed class SimHost : IDisposable
         return new Snapshot(_game, w.Seed, w.Day, w.Winner, (Victory)w.WonBy, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], terms, Options(), [.. routes]);
     }
 
-    public void Dispose() { _stop = true; _thread.Join(5000); }
+    public void Dispose() { _stop = true; _thread?.Join(5000); }
 }

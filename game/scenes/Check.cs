@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "sound,roles,banners,species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
+            string only = Arg("--only", "sound,guide,guide-sizes,roles,banners,species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("guide", Guided), ("guide-sizes", GuidedElsewhere), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
             foreach (var (name, part) in parts) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
@@ -252,7 +252,7 @@ public partial class Main
         async Task Next(Func<bool> ready, double seconds, string what) { ulong end = Time.GetTicksMsec() + (ulong)(seconds * 1000); while (!ready() && Time.GetTicksMsec() < end) { if (!_find.Visible) { _alert.Visible = false; if (_host.Speed == 0 && _host.Alerts.IsEmpty) _host.Speed = 4; } await Frames(1); } Expect(ready(), what); }
         await Next(() => _find.Visible && _regionAt >= 0, 45, "a region asks for something"); if (_regionAt < 0) return; await Frames(3); int at = _regionAt; var r = RegionAt(at)!; string name = SystemNameOf(at); var def = C.Demands[r.Asks]; Expect(_host.Speed == 0 && r.Tension >= C.Rules.RegionAsk && r.DaysLeft > C.Rules.RegionDays - 40, "and the game waits for the answer");
         foreach (string language in new[] { "en", "es" }) { Texts.Language = language; WriteTexts(); await Frames(4); foreach (var a in def.Answers) Expect(All<Button>(_findPage).Any(b => b.IsVisibleInTree() && b.Text == Texts.Get($"demand.{def.Id}.{a.Id}")), $"it can be answered with {a.Id} in {language}"); Expect(_find.GetGlobalRect().End.Y <= GetViewportRect().Size.Y, "and the card fits"); }
-        await Push(_findPage, Texts.Get("find.later")); Expect(!_find.Visible, "it can wait"); _host.Speed = 0; await Frames(4); _host.Alerts.Clear(); await Push(_warnings, Texts.Get("warn.region", name)); Expect(_find.Visible && _regionAt == at, "the button over the map brings it back");
+        await Push(_findPage, Texts.Get("find.later")); Expect(!_find.Visible || _regionAt != at, "it can wait"); _host.Speed = 0; await Frames(4); _host.Alerts.Clear(); CloseFind(false); /* another one may have asked meanwhile */ await Push(_warnings, Texts.Get("warn.region", name)); Expect(_find.Visible && _regionAt == at, "the button over the map brings it back");
         await Push(_findPage, Texts.Get("region.see")); await Frames(5); Expect(!_find.Visible && _map.Inside == at && _map.Near.HallAt is { } hall && (_map.GlobalPosition + _map.PositionOf(hall)).DistanceTo(_map.GetGlobalRect().GetCenter()) < 40, "one press goes to its hall"); await Picture("hall");
         await Push(_page, Texts.Get("region.listen")); int before = RegionAt(at)!.Tension; await Push(_findPage, Texts.Get($"demand.{def.Id}.{def.Answers[^1].Id}")); await Until(() => _regionDone is not null, "the answer is told at once, while paused"); Expect(RegionAt(at) is { Asks: < 0 } now && now.Tension == before - def.Answers[^1].Relief, "and the tension moved as the card had said"); await Picture("told"); await Push(_findPage, Texts.Get("ok")); Expect(!_find.Visible, "the card closes"); await Outside();
         await Push(_tabs, Texts.Get("tab.Colonies")); Expect(All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == Texts.Get("region", name)), "the page of colonies lists it"); await Picture("page");
@@ -344,7 +344,7 @@ public partial class Main
 
     private async Task Speed()
     {
-        if (!_started) StartGame(new Setup(1), true); GetWindow().Size = new Vector2I(2560, 1440);
+        if (!_started) StartGame(new Setup(1), true); GetWindow().Size = new Vector2I(2560, 1440); SetGuide(Arg("--guide", "on") == "on");
         foreach (var (seed, systems, empires) in new[] { (15, 100, 4), (6, 300, 8) })
         {
             _host.AutoPause = false; _host.NewGame(new Setup((ulong)seed, systems, empires), 0, Duties.All); await Until(() => Now.Systems.Length == systems, $"{systems} systems and {empires} empires"); await Frames(3); _host.Speed = 4;

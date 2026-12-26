@@ -2,6 +2,7 @@
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Space4X.Ai\Space4X.Ai.csproj" />
+    <ProjectReference Include="..\..\src\Space4X.Host\Space4X.Host.csproj" />
     <ProjectReference Include="..\..\src\Space4X.Sound\Space4X.Sound.csproj" />
     <None Include="..\..\content\core.json" Link="content\core.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
