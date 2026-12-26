@@ -14,5 +14,5 @@ void fragment() {
 // The day grows softly from the edge of the night.
 void light() {
 	float n = max(dot(NORMAL, LIGHT), 0.); DIFFUSE_LIGHT += pow(n, 1.35) * LIGHT_COLOR * ATTENUATION / PI;
-	float g = mix(90., 6., ROUGHNESS); SPECULAR_LIGHT += pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.), g) * SPECULAR_AMOUNT * LIGHT_COLOR * ATTENUATION * (1. - ROUGHNESS) * .30 * step(0., n);
+	float g = mix(260., 6., ROUGHNESS); SPECULAR_LIGHT += pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.), g) * SPECULAR_AMOUNT * LIGHT_COLOR * ATTENUATION * (1. - ROUGHNESS) * .16 * step(0., n);
 }

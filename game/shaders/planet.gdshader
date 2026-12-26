@@ -25,12 +25,12 @@ void fragment() {
 	float web = smoothstep(.10, .0, abs(noise3(p * 26.) - .5)) * .35, lamps = smoothstep(.70, .95, noise3(p * 190.)) * 1.3 * smoothstep(.35, .75, noise3(p * 34.)) + web * noise3(p * 150.) + .03; lamps *= .85 + .15 * sin(TIME * 2. + noise3(p * 40.) * 40.);
 	vec3 e = vec3(1., .66, .30) * town * lamps * night * 3.2 * (1. - .6 * shade);
 	e += vec3(1., .22, .03) * lava * d.w * (1.6 + 1.1 * noise3(p * 9. + vec3(0., TIME * .12, 0.)));
-	float burn = smoothstep(.62, .9, noise3(p * 40. + TIME * .05)) * smoothstep(.50, .72, noise3(p * 6. + 3.)) * step(d.z, .5); e += vec3(1., .30, .05) * fire * burn * (2.2 + 1.5 * sin(TIME * 9. + noise3(p * 20.) * 60.));
+	float burn = smoothstep(.62, .9, noise3(p * 40. + TIME * .05)) * smoothstep(.50, .72, noise3(p * 6. + 3.)) * step(d.z, .5); e += vec3(1., .30, .05) * fire * burn * (.6 + 3.4 * noise3(p * 70. + vec3(0., TIME * 2.5, 0.)));
 	EMISSION = e * ready;
 }
 
 // The day grows softly from the edge of the night.
 void light() {
 	float n = max(dot(NORMAL, LIGHT), 0.); DIFFUSE_LIGHT += pow(n, 1.35) * LIGHT_COLOR * ATTENUATION / PI;
-	float g = mix(90., 6., ROUGHNESS); SPECULAR_LIGHT += pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.), g) * SPECULAR_AMOUNT * LIGHT_COLOR * ATTENUATION * (1. - ROUGHNESS) * .30 * step(0., n);
+	float g = mix(260., 6., ROUGHNESS); SPECULAR_LIGHT += pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.), g) * SPECULAR_AMOUNT * LIGHT_COLOR * ATTENUATION * (1. - ROUGHNESS) * .16 * step(0., n);
 }

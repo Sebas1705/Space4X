@@ -110,7 +110,7 @@ public partial class GalaxyStage : Node3D
             var next = ImageTexture.CreateFromImage(Image.CreateFromData(MapSize, MapSize, false, Image.Format.Rgba8, done.Result)); _painting = null;
             _areaPaint.SetShaderParameter("before", _areaNow ?? next); _areaPaint.SetShaderParameter("area", next); _change = _areaNow is null ? 1 : 0; _areaPaint.SetShaderParameter("change", _change); _areaNow = next;
         }
-        if (_again && _painting is null) { _again = false; var at = _at; var own = _view!.Systems.Select(s => s.Owner).ToArray(); float reach = Unit * 1.06f; _painting = Task.Run(() => PaintArea(at, own, reach)); }
+        if (_again && _painting is null) { _again = false; var at = _at; var own = _view!.Systems.Select(s => s.Owner).ToArray(); float reach = Unit * 1.06f; _areaPaint.SetShaderParameter("reach", reach); _painting = Task.Run(() => PaintArea(at, own, reach)); }
     }
 
     /// <summary>Moves everything that moves. <paramref name="snap"/> puts it in its place at once.</summary>

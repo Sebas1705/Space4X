@@ -196,7 +196,7 @@ public partial class Main : Control
         _alertText.Text = e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get("al.win") : Texts.Get("al.lose", Texts.Empire(v, e.Empire)) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind == EventKind.SystemTaken ? Texts.SystemName(v.Seed, e.A) : "");
         var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true);
         _alertButtons.Set(place < 0 ? [ok] : [ok, new Act(Texts.Get(e.Kind == EventKind.WarDeclared ? "show" : "tab.System"), () => { _alert.Visible = false; Choose(place); _map.Centre(place); })]);
-        _alert.Visible = true; _alert.ResetSize(); PlaceAlert();
+        _alert.Visible = true; Callable.From(() => { _alert.ResetSize(); PlaceAlert(); }).CallDeferred();
     }
 
     private int _speedShown = -1;

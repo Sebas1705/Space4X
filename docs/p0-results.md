@@ -7,16 +7,17 @@ Measured on 2026-12-24 on a Ryzen 9 7950X with an RTX 4080 SUPER, Windows 11, .N
 | Bot games of 200 years without errors, broken state or blocked economies | 100 of 100 | 200 of 200 (seeds 5000–5199) |
 | Same seed, same checksum | Windows and Linux | Windows yes; **Linux not run yet** (the CI workflow does it) |
 | Save, load and continue equals never saving | equal | equal at 4 different days |
-| Output of governors against direct orders | ≥ 80 % | 101 % on average, 100 % at worst (40 seeds) |
-| Balanced wars won by a single pile | ≤ 60 % | about 20 % (200 wars) |
+| Output of governors against direct orders | ≥ 80 % | 102 % on average, 100 % at worst (40 seeds, 2026-12-26) |
+| Balanced wars won by a single pile | ≤ 60 % | 23 % (400 wars, 2026-12-26) |
 | Average day / p99 / 200 years, 100 systems and 4 empires | 2 ms / 10 ms / 3 min | 0.02 ms / 0.10 ms / 1.6 s |
 | The same with 300 systems and 8 empires | 2 ms / 10 ms / 3 min | 0.13 ms / 0.51 ms / 9.5 s |
-| Viewer at maximum speed, 100 / 300 systems | 16.6 ms | 1.9 / 12.1 ms per frame |
+| 3D view at maximum speed, 2560x1440, 100 / 300 systems (0.3.0, 2026-12-26) | 16.6 ms | 2.7–3.8 / 2.4–5.1 ms on average; p99 up to 19 / 18 ms |
 
 ## Read these with care
 
-- **Delegation**: governors and the "direct" bot share the rule that picks the next facility, so 101 % shows that delegating costs nothing against *this* bot. It does not show how a good human compares.
-- **Single pile**: the criterion only has an upper limit. At 20 %, piling up is clearly the worse plan; the interesting range is probably 35–50 %.
+- **3D view**: the average is far below the target, but at maximum speed the slowest frame in a hundred goes over it. Only a fast graphics card has been measured.
+- **Delegation**: governors and the "direct" bot share the rule that picks the next facility, so 102 % shows that delegating costs nothing against *this* bot. It does not show how a good human compares.
+- **Single pile**: the criterion only has an upper limit. At 23 %, piling up is clearly the worse plan; the interesting range is probably 35–50 %.
 - **Bots against bots** says that the systems work together. It does not say that the game is fun.
 - **1,000 systems and 16 empires** take 134 s for 200 years and slow down 35 times by the end, when there are more than 800 fleets: supply, combat and bot orders compare fleets with each other. Index fleets by system before raising the size of the galaxy.
 - In about 1 of 4 games one empire ends with everything, and it has no opposition left.
