@@ -13,12 +13,12 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 6 | Technology worth choosing | 12 technologies that cost less while you live through them, and 8 forks between two schools | Random research is clearly worse in year 50 | Done in 0.7.0: random has about 81 % of the output of the best choice in year 50 and is behind in 3 of 4 of 180 games. The difference fades by year 200, when almost everything is known. **Weaker in 0.8.0:** median 93, 92 and 78 % in three groups, over the limit of 90 % in two; 88 and 85 % in 0.9.0. No person has played it yet |
 | 7 | Regions that ask, bargain and leave (our own idea) | Far regions ask for something, take promises, warn and become states of their own | One inner crisis in every long game | Done in 0.8.0: a crisis in 95 to 100 % of the games, the first around year 45, and a secession in 56 % of 280. To refuse everything costs 16 % of the output; to grant everything costs nothing measurable, so generosity is still too cheap. No person has played it yet |
 | 8 | Your own empire | 4 species, each with a rule, a living body and a port of its own | Each species has a rule of its own and wins 15 to 35 % | Done in 0.9.0: each wins 21 to 26 % of 200 games that start from the same places. There is no way to design an own species or government |
-| 9 | Fewer clicks in war | 40 to 60 ship orders a year | Fleet templates; fewer than 10 a year | **Next** |
-| 10 | Useful aegis ships | Aegis only: leads 1 % | No single type leads more than 30 % or less than 20 % | Open |
+| 9 | Fewer clicks in war | Banners: fleets with a template, a size and a standing order | Fleet templates; fewer than 10 a year | Done in 0.10.0: 0.8 orders in a year of war against 58 by hand, and as many wars won (48 % of 253). Measured between bots |
+| 10 | Useful aegis ships | Aegis only: leads 1 % | No single type leads more than 30 % or less than 20 % | **Next** |
 | 11 | Sound and music | None | Every order and event can be heard | Open |
 | 12 | Tutorial | One help page | A new player ends a game without help | Open |
 | 13 | A late crisis | The leader of year 100 wins 86 % | The leader of year 50 wins less than half | Open |
 
 Not planned: ship designer, espionage, tactical combat, multiplayer.
 
-The figures of the column "Today" were measured on 0.2.0, except rows 1 to 8.
+The figures of the column "Today" were measured on 0.2.0, except rows 1 to 9.

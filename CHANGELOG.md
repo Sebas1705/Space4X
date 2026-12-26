@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0 - 2026-12-26
+
+- Raise a banner: choose one of four templates and a size, and your yards build the fleet, replace its losses and send every new ship to it.
+- Give it an order once: wait, guard your border or go on campaign. A war needs about one order a year.
+- One of the templates builds what beats the ships that your enemies have most of.
+- The page of fleets shows each banner as a formation in flight, with the light of the ships that are still missing, what it is doing and why it waits.
+- Banners of light fly over their fleets, on the map and in space, and arrows run along the way of every fleet of yours.
+- You can still send a banner by hand, give one to a fleet that you already have or retire it.
+- The names on the sky of technologies no longer fail in a very narrow window.
+- Saves of earlier versions cannot be opened.
+
 ## 0.9.0 - 2026-12-26
 
 - Each species has a rule of its own. The Sedari are one mind that never splits but mourns every lost system. The Okhul eat ore. The Velim settle worlds that nobody else wants. The ships of the Tarrow mine while they rest at home.

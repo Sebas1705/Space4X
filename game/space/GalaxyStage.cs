@@ -14,7 +14,7 @@ public partial class GalaxyStage : Node3D
     public const float Radius = 100;
     private const int MapSize = 384; private const float Half = 125;
 
-    private sealed class Mark { public Vector3 At, Way = Vector3.Forward; public int Type, Owner, Count, Size; public bool Seen, Fresh = true; public int[] Fleets = []; public Vector3 Goal, GoalWay; }
+    private sealed class Mark { public Vector3 At, Way = Vector3.Forward; public int Type, Owner, Count, Size; public bool Seen, Fresh = true; public int[] Fleets = []; public int Banner; public bool War; public Vector3 Goal, GoalWay; }
 
     private readonly Content _content; private Vector3[] _at = []; private int _game = -1, _owners; private Snapshot? _view; private double _time;
     private MultiMeshInstance3D _stars = null!, _marks = null!, _flashes = null!; private MeshInstance3D _routes = null!, _lanes = null!, _bonds = null!, _haze = null!, _area = null!;
@@ -32,7 +32,7 @@ public partial class GalaxyStage : Node3D
         _areaPaint = Art.Shade("territory"); _area = this.Put(new PlaneMesh { Size = Vector2.One * Half * 2 }, _areaPaint, new Vector3(0, -2.2f, 0));
         _lanes = this.Put(new ArrayMesh(), Art.Shade("lane"));
         _routes = this.Put(new ArrayMesh(), Art.Shade("route"));
-        _bonds = this.Put(new ArrayMesh(), Art.Shade("bond"));
+        _bonds = this.Put(new ArrayMesh(), Art.Shade("bond")); _trails = this.Put(new ArrayMesh(), Art.Shade("trail"));
         _stars = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("sun_sprite"), 0);
         _marks = this.Many(new PlaneMesh { Size = Vector2.One * 2 }, Art.Shade("mark"), 160);
         _flashes = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("flash"), 64);
@@ -63,11 +63,13 @@ public partial class GalaxyStage : Node3D
 
         var ties = new HashCode(); ties.Add(v.Game); foreach (var (e, x) in Voices(v)) { ties.Add(e.Id); ties.Add(x.Seat); ties.Add(x.Tension / 4); foreach (int s in x.Systems) ties.Add(s); } foreach (var (e, a, b, grief) in Minds(v)) { ties.Add(e); ties.Add(a); ties.Add(b); ties.Add(grief); } int bonds = ties.ToHashCode(); if (bonds != _tied) { _tied = bonds; Bonds(v); }
 
+        var going = new HashCode(); going.Add(v.Game); foreach (var f in v.Fleets) if (f.Owner == v.Human && f.Path.Length > 0) { going.Add(f.From); foreach (int s in f.Path) { going.Add(s); going.Add(v.Me!.Enemies.Contains(v.Systems[s].Owner)); } } int gone = going.ToHashCode(); if (gone != _gone) { _gone = gone; Trails(v); }
+
         foreach (var f in _fleets.Values) f.Seen = false;
         foreach (var g in v.Fleets.GroupBy(f => (f.Owner, f.From, f.To, f.DaysLeft)))
         {
             var first = g.First(); if (!_fleets.TryGetValue(first.Id, out var k)) _fleets[first.Id] = k = new Mark();
-            k.Seen = true; k.Owner = first.Owner; k.Size = g.Sum(f => f.Size); k.Fleets = [.. g.Select(f => f.Id)]; k.Count = Mathf.Clamp(1 + k.Size / 30, 1, 5); int best = 0; for (int t = 1; t < 3; t++) if (g.Sum(f => f.Ships[t] * (t + 1)) > g.Sum(f => f.Ships[best] * (best + 1))) best = t; k.Type = best;
+            k.Seen = true; k.Owner = first.Owner; k.Size = g.Sum(f => f.Size); k.Fleets = [.. g.Select(f => f.Id)]; k.Banner = v.Empires[k.Owner].Banners.FirstOrDefault(b => k.Fleets.Contains(b.Fleet))?.Id ?? 0; k.War = v.Empires[k.Owner].Enemies.Length > 0; k.Count = Mathf.Clamp(1 + k.Size / 30, 1, 5); int best = 0; for (int t = 1; t < 3; t++) if (g.Sum(f => f.Ships[t] * (t + 1)) > g.Sum(f => f.Ships[best] * (best + 1))) best = t; k.Type = best;
         }
         foreach (int id in _fleets.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) _fleets.Remove(id);
 
@@ -86,7 +88,35 @@ public partial class GalaxyStage : Node3D
         st.Commit(mesh); _lanes.Mesh = mesh;
     }
 
-    private int _tied;
+    private int _tied, _gone; private MeshInstance3D _trails = null!; private readonly Dictionary<int, Standard> _standards = [];
+    /// <summary>Where the fleets of the player are going: arrows that run along the lanes, and turn to fire when there is an enemy at the end.</summary>
+    private void Trails(Snapshot v)
+    {
+        var mesh = new ArrayMesh(); var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles); bool any = false; var foes = v.Me?.Enemies ?? [];
+        foreach (var way in v.Fleets.Where(f => f.Owner == v.Human && f.Path.Length > 0).Select(f => (f.From, f.Path)).DistinctBy(x => x.From + ":" + string.Join(",", x.Path)))
+        {
+            var c = new Color(Looks.Of(v.Human), foes.Contains(v.Systems[way.Path[^1]].Owner) ? 1 : 0); int from = way.From; float run = 0;
+            foreach (int to in way.Path)
+            {
+                any = true; Vector3 a = _at[from] + Vector3.Up * Unit * .03f, b = _at[to] + Vector3.Up * Unit * .03f, side = (b - a).Normalized().Cross(Vector3.Up).Normalized() * Unit * .075f; float l = a.DistanceTo(b) / Unit * 2;
+                foreach (var (at, uv) in new[] { (a - side, new Vector2(0, run)), (a + side, new Vector2(1, run)), (b + side, new Vector2(1, run + l)), (a - side, new Vector2(0, run)), (b + side, new Vector2(1, run + l)), (b - side, new Vector2(0, run + l)) }) { st.SetColor(c); st.SetUV(uv); st.AddVertex(at); }
+                run += l; from = to;
+            }
+        }
+        if (any) st.Commit(mesh); _trails.Mesh = mesh;
+    }
+
+    /// <summary>A banner of light over each fleet that carries one.</summary>
+    private void Fly(Snapshot v)
+    {
+        foreach (int id in _standards.Keys.Where(id => !_fleets.Any(f => f.Key == id && f.Value.Banner > 0)).ToArray()) { _standards[id].QueueFree(); _standards.Remove(id); }
+        foreach (var (id, k) in _fleets)
+        {
+            if (k.Banner == 0) continue; if (_standards.TryGetValue(id, out var s) && s.Number != k.Banner) { s.QueueFree(); _standards.Remove(id); s = null; }
+            if (s is null) AddChild(_standards[id] = s = new Standard(k.Banner, k.Owner, Unit * .30f)); s.Position = k.At + Vector3.Up * Unit * .10f; s.War = k.War;
+        }
+    }
+
     /// <summary>The regions that the player hears of: all of the own ones, and those of others once they are restless.</summary>
     private static IEnumerable<(EmpireView Empire, RegionView Region)> Voices(Snapshot v) => v.Empires.Where(e => e.Alive).SelectMany(e => e.Regions.Where(r => r.Systems.Length > 1 && (v.Human < 0 || e.Id == v.Human || r.Tension >= 40)).Select(r => (e, r)));
 
@@ -218,7 +248,7 @@ public partial class GalaxyStage : Node3D
             var f = v.Fleets.First(x => x.Id == id); Goal(f, k); float s = snap || k.Fresh ? 1 : 1 - Mathf.Exp(-7 * delta); k.Fresh = false;
             k.At = k.At.Lerp(k.Goal, s); k.Way = k.Way.Slerp(k.GoalWay, snap ? 1 : 1 - Mathf.Exp(-5 * delta)).Normalized();
         }
-        foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
+        Fly(v); foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
         Convoys(v, delta);
         Works(v, delta);
         foreach (var k in _fleets.Values)

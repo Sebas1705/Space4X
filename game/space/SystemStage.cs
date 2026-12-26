@@ -55,7 +55,7 @@ public partial class SystemStage : Node3D
 
     public void Open(Snapshot v, int system)
     {
-        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _shots.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
+        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _shots.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
         _all.Put(Unit, Art.Shade("star", ("tint", tint))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("corona", ("tint", tint), ("core", .19f))).Scale = Vector3.One * size / .19f;
@@ -213,6 +213,7 @@ public partial class SystemStage : Node3D
         if (!wanted) return; if (c is null) { c = Art.Model(model, owner); c.SetMeta("owner", owner); c.SetMeta("model", model); parent.AddChild(c); } c.Scale = Vector3.One * scale;
     }
 
+    private readonly Dictionary<int, Standard> _signs = []; // a banner of light over the first ship of its fleet
     private void Navy(Snapshot v)
     {
         foreach (var b in _boats.Values) b.Seen = false; int room = 72;
@@ -226,6 +227,9 @@ public partial class SystemStage : Node3D
                 b.Seen = true; Vector3 way; b.Goal = Slot(v, f, n, t, out way); b.Way = way;
             }
         }
+        var signs = v.Empires.SelectMany(e => e.Banners.Select(b => (e.Id, Banner: b, Enemy: e.Enemies.Length > 0))).Where(x => _boats.Any(b => b.Key.Item1 == x.Banner.Fleet && b.Value.Seen)).ToArray();
+        foreach (int id in _signs.Keys.Where(id => !signs.Any(x => x.Banner.Fleet == id && x.Banner.Id == _signs[id].Number)).ToArray()) { _signs[id].QueueFree(); _signs.Remove(id); }
+        foreach (var (owner, b, enemy) in signs) { if (!_signs.TryGetValue(b.Fleet, out var s)) _all.AddChild(_signs[b.Fleet] = s = new Standard(b.Id, owner, .85f)); s.War = enemy; }
         foreach (var k in _boats.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) { var c = _boats[k].Craft; if (Fighting(v)) Burst(c.Position, 1.6f, 1.1f, 0, Colors.White); c.QueueFree(); _boats.Remove(k); }
     }
 
@@ -294,6 +298,7 @@ public partial class SystemStage : Node3D
                 if (g.Work is not null && g.Hull is not null) { var b = g.Hull.GlobalTransform; g.Work.SetShaderParameter("origin", b.Origin); g.Work.SetShaderParameter("nose", -b.Basis.Z.Normalized()); g.Work.SetShaderParameter("base", new Color(.34f, .36f, .39f)); }
             }
         }
+        foreach (var (fleet, sign) in _signs) { Craft? lead = null; for (int type = 2; type >= 0 && lead is null; type--) if (_boats.TryGetValue((fleet, type, 0), out var b)) lead = b.Craft; sign.Visible = lead is not null; if (lead is not null) sign.Position = lead.Position + Vector3.Up * .35f; }
         foreach (var n in _all.GetChildren()) if (n.Name == "belt") ((Node3D)n).RotateY(delta * _rate * .006f);
         foreach (var g in _gates) g.Ring.RotateObjectLocal(Vector3.Up, delta * .4f);
         if (_halo is not null)

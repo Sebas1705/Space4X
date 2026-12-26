@@ -10,6 +10,7 @@ public sealed partial class World
     /// Research: A tech. Move: A fleet, B system. Split: A fleet, B percent that leaves. Merge: A fleet that stays, B fleet that joins.
     /// DeclareWar / OfferPeace / OfferPact: A empire. LeavePact: A empire; it also takes back an offer.
     /// BeginWork: A system with a colony. RaiseWork: pays the next stage. Research with <see cref="WorkResearch"/>: work on it. Study: A system with a signal. Decide: A system with an open find, B answer.
+    /// RaiseBanner: A fleet or -1 for a new one, B template, C size. PlanBanner: A banner, B template, C size. OrderBanner: A banner, B stance, C system to rest in or -1. DropBanner: A banner.
     /// </summary>
     public Refusal Submit(Command c)
     {
@@ -91,7 +92,7 @@ public sealed partial class World
                 if (way is null) return Refusal.OutOfReach;
                 if (dry) return Refusal.None;
                 if (under) way.Insert(0, from); else f.DaysToNext = 0;
-                f.Path = way; return Refusal.None;
+                f.Path = way; Sent(f, c.B); return Refusal.None;
             }
             case CommandKind.Split:
             {
@@ -113,9 +114,7 @@ public sealed partial class World
                 if (OwnFleet(c.B, me, out var b) is var no2 && no2 != Refusal.None) return no2;
                 if (a == b || a.System != b.System || a.Moving || b.Moving) return Refusal.BadTarget;
                 if (dry) return Refusal.None;
-                int sizeA = FleetSize(a), sizeB = FleetSize(b);
-                a.Supply = (a.Supply * sizeA + b.Supply * sizeB) / (sizeA + sizeB);
-                for (int i = 0; i < a.Ships.Length; i++) { a.Ships[i] += b.Ships[i]; Hurt(a, i, b.Damage[i]); }
+                Join(a, b); Unite(a, b);
                 Fleets.Remove(b); return Refusal.None;
             }
             case CommandKind.DeclareWar:
@@ -131,6 +130,10 @@ public sealed partial class World
                 return Refusal.None;
             case CommandKind.BeginWork: return BeginWork(me, c.A, dry);
             case CommandKind.AnswerRegion: return AnswerRegion(me, c.A, c.B, dry);
+            case CommandKind.RaiseBanner: return RaiseBanner(c, e, dry);
+            case CommandKind.PlanBanner: return PlanBanner(c, dry);
+            case CommandKind.OrderBanner: return OrderBanner(c, dry);
+            case CommandKind.DropBanner: return DropBanner(c, e, dry);
             case CommandKind.RaiseWork: return RaiseWork(me, dry);
             case CommandKind.OfferPact:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || Allied(me, c.A)) return Refusal.BadTarget;

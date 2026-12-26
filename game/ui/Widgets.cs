@@ -123,5 +123,28 @@ public partial class Showcase : SubViewportContainer
         _alive = false; Being = ""; if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0, h = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var b = m.GetAabb(); h = Mathf.Max(h, Mathf.Max(-b.Position.Y, b.End.Y)); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } if (far > 1) far *= Mathf.Max(1, 1.5f * h / r); _camera.LookAtFromPosition(new Vector3(0, r * .72f * far, r * (wide ? 2.8f : 2.55f) * far), new Vector3(0, -r * .05f, 0)); _camera.Fov = 26; _camera.KeepAspect = wide ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
     }
 
-    public override void _Process(double delta) { _time += (float)delta; if (_craft is not null && _alive) _craft.Rotation = new Vector3(0, .5f * Mathf.Sin(_time * .33f), 0); else if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
+    private Node3D? _wing; private Vector3[] _rest = [];
+    /// <summary>A fleet in formation: the ships it has, and the light of those it still lacks.</summary>
+    public void Fly(int[] have, int[] plan, int empire, bool narrow = false)
+    {
+        string key = "wing" + empire + ":" + string.Join(",", have) + "/" + string.Join(",", plan); if (_key == key) return; _key = key; Being = ""; _alive = false; _craft?.QueueFree(); _craft = null; _wing?.QueueFree(); _view.AddChild(_wing = new Node3D()); var rest = new List<Vector3>(); int n = 0;
+        var line = new List<(int Type, bool Here)>(); for (int t = 2; t >= 0; t--) for (int i = 0; i < Mathf.Max(have[t], plan[t]); i++) line.Add((t, i < have[t])); var spare = new Queue<(int Type, bool Here)>(line.OrderByDescending(x => x.Here ? 1 : 0).ThenByDescending(x => x.Type));
+        while (spare.TryDequeue(out var s))
+        {
+            int row = 0, left = n++; while (left > row * 2) { left -= row * 2 + 1; row++; } var c = Art.Model(Art.Ships[s.Type], empire); c.Scale = Vector3.One * (.42f + .06f * s.Type); c.Thrust = s.Here ? .8f : 0;
+            if (!s.Here) foreach (var m in Art.Find<MeshInstance3D>(c)) { if (m.MaterialOverride is null) m.MaterialOverride = Art.Shade("ghost", ("tint", Looks.Of(Mathf.Max(0, empire)).Lightened(.35f))); }
+            var at = new Vector3((left - row) * 2.9f, .16f * ((n % 3) - 1), row * 2.6f); rest.Add(at); c.Position = at; _wing.AddChild(c);
+        }
+        float deep = rest.Max(r => r.Z) / 2, wide = rest.Max(r => Mathf.Abs(r.X)); _rest = [.. rest.Select(r => r - new Vector3(0, 0, deep))]; _camera.Fov = 26; _camera.KeepAspect = narrow ? Camera3D.KeepAspectEnum.Width : Camera3D.KeepAspectEnum.Height;
+        float reach = narrow ? Mathf.Max(wide, deep) * .95f + 1.5f : deep * .50f + wide * .16f + .80f; _camera.LookAtFromPosition(new Vector3(-.50f, .42f, -.76f).Normalized() * reach / Mathf.Tan(Mathf.DegToRad(13)), Vector3.Zero);
+    }
+
+    private void Wing(float delta)
+    {
+        if (_wing is null || !IsInstanceValid(_wing)) return; if (_craft is not null) { _wing.QueueFree(); _wing = null; return; }
+        _wing.Rotation = new Vector3(.05f * Mathf.Sin(_time * .5f), .16f * Mathf.Sin(_time * .27f), .10f * Mathf.Sin(_time * .41f));
+        for (int i = 0; i < _rest.Length && i < _wing.GetChildCount(); i++) { var c = (Node3D)_wing.GetChild(i); float s = i * 1.7f; c.Position = _rest[i] + new Vector3(.10f * Mathf.Sin(_time * .8f + s), .14f * Mathf.Sin(_time * 1.1f + s * 2), .18f * Mathf.Sin(_time * .6f + s)); c.Rotation = new Vector3(0, 0, .09f * Mathf.Sin(_time * .9f + s)); }
+    }
+
+    public override void _Process(double delta) { _time += (float)delta; if (IsVisibleInTree()) Wing((float)delta); if (_craft is not null && _alive) _craft.Rotation = new Vector3(0, .5f * Mathf.Sin(_time * .33f), 0); else if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
 }

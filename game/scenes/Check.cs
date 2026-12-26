@@ -63,7 +63,8 @@ public partial class Main
         try
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); foreach (var (name, part) in new (string, Func<Task>)[] { ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }) if (only.Split(',').Contains(name)) await part();
+            string only = Arg("--only", "banners,species,play,finds,research,pacts,regions,work,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
+            foreach (var (name, part) in parts) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
         GD.Print(_bad == 0 ? "CHECK PASSED" : $"CHECK FAILED: {_bad}"); _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(_bad == 0 ? 0 : 1);
@@ -180,6 +181,25 @@ public partial class Main
     }
 
     /// <summary>A region from its first question to its own flag.</summary>
+    /// <summary>A navy led by banners: raised, adjusted, sent and retired with the mouse, and seen on the map.</summary>
+    private async Task Standing()
+    {
+        bool Reads(string text) => All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == text); BannerView? First() => Now.Me!.Banners.FirstOrDefault();
+        _host.AutoPause = false; StartGame(new Setup(15), true); await Until(() => Now.Human == 0 && Now.Day < 60, "a game"); _host.Delegate(Duties.All & ~(Duties.Fleets | Duties.Shipyards | Duties.Diplomacy), true); SetTab(Tab.Fleets); WriteTexts(); await Frames(4);
+        foreach (string language in new[] { "en", "es" }) { Texts.Language = language; WriteTexts(); await Frames(3); foreach (var t in C.Templates) { await Push(_page, Texts.Get("template." + t.Id)); await Frames(3); Expect(Reads(Texts.Get("template." + t.Id + ".text")), $"{t.Id} is explained in {language}"); } }
+        await Push(_page, Texts.Get("template.swarm")); await Frames(3); await Push(_page, Texts.Get("banners.raise", 20)); await Until(() => First() is { Template: 1, Size: 20, Stance: Stance.Guard }, "a banner is raised with two clicks"); await Frames(4); Expect(Reads(BannerTexts.Name(1)) && Reads(Texts.Get("doing.none")), "and tells that its ships are being built"); await Picture("raised");
+        await Push(_page, Texts.Get("stance.Campaign")); await Until(() => First()!.Stance == Stance.Campaign, "it takes an order"); await Push(_page, Texts.Get("banner.adjust")); await Frames(4); await Push(_page, Texts.Get("banner.more") + " +10"); await Until(() => First()!.Size == 30, "it grows"); await Push(_page, Texts.Get("banner.less") + " −10"); await Until(() => First()!.Size == 20, "and shrinks");
+        Choose(Now.Me!.Capital); await Frames(3); await Push(_page, Texts.Get("banner.base.here", Texts.SystemName(Now.Seed, Now.Me.Capital))); await Until(() => First()!.Base == Now.Me!.Capital, "it gets a post"); await Frames(4); await Push(_page, Texts.Get("banner.base.free")); await Until(() => First()!.Base < 0, "and loses it");
+        _host.Speed = 4; await Until(() => { _alert.Visible = false; return First() is { With: >= 10 }; }, "the yards fill it without another order", 60); _host.Speed = 0; await Frames(4); int id = First()!.Fleet; Expect(Now.Fleets.First(f => f.Id == id).Banner == 1 && Reads(BannerTexts.Doing(Now, First()!)), "its fleet carries it and the page tells what it does");
+        _map.Leave(); _map.Centre(Now.Fleets.First(f => f.Id == id).From); await Frames(20); Expect(All<Standard>(_map).Any(s => s.Number == 1 && s.IsVisibleInTree()), "a banner of light flies over it on the map"); await Picture("map");
+        var at = Now.Fleets.First(f => f.Id == id); if (at.From == at.To) { await Visit(at.From); await Frames(20); Expect(All<Standard>(_map).Any(s => s.IsVisibleInTree()), "and in its system"); await Picture("system"); _map.Leave(); }
+        await Push(_page, Texts.Get("select")); await Frames(3); Expect(_map.Chosen.Contains(id), "it can be chosen"); int own = Enumerable.Range(0, Now.Systems.Length).First(s => Now.Systems[s].Owner == 0 && s != Now.Fleets.First(f => f.Id == id).From); Send(own); await Until(() => First()!.Base == own, "and sent to a new post by hand");
+        _host.Delegate(Duties.Fleets, true); await Until(() => (Now.Duties & Duties.Fleets) != 0, "an advisor leads the rest"); await Frames(3); Expect(Reads(Texts.Get("banners.advisor")), "and the page explains who leads what"); _host.Delegate(Duties.Fleets, false); await Until(() => (Now.Duties & Duties.Fleets) == 0, "back");
+        string file = System.IO.Path.Combine(_folder, "banner.sav"); int size = First()!.With; _host.Save(file); await Until(() => System.IO.File.Exists(file), "saved"); Order(CommandKind.DropBanner, 1); await Until(() => First() is null, "gone"); _host.Load(file); await Until(() => First() is { Template: 1 } b && b.With == size && b.Base == own, "a save keeps it");
+        await Frames(4); if (_adjust != 1) await Push(_page, Texts.Get("banner.adjust")); await Frames(3); await Push(_page, Texts.Get("banner.drop")); await Frames(3); Expect(First() is not null, "one click does not retire it"); await Push(_page, Texts.Get("banner.drop.sure")); await Until(() => First() is null, "two do"); await Frames(6); Expect(Now.Fleets.Any(f => f.Id == id && f.Banner == 0) && !All<Standard>(_map).Any(s => s.IsVisibleInTree()), "its ships stay without a sign");
+        int largest = Now.Fleets.Where(f => f.Owner == 0 && f.Banner == 0).OrderByDescending(f => f.Size).ThenBy(f => f.Id).First().Id; await Push(_page, Texts.Get("banner.give")); await Until(() => First() is { } b && b.Fleet == largest, "and the largest fleet can get a new one");
+    }
+
     /// <summary>Every species can be met in the menu, and what only it does can be read and seen in a game.</summary>
     private async Task Kinds()
     {

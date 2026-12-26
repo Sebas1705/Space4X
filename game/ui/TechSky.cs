@@ -86,7 +86,7 @@ public partial class TechSky : Control
         }
         foreach (var s in _stars)
         {
-            var def = c.Techs[s.Tech]; var at = At(s); float r = s.R * (1 + .12f * s.Hover + .4f * s.Flash); bool open = c.TechRequires[s.Tech].All(x => e.TechLevels[x] > 0); string name = Texts.Get("tech." + def.Id); float wide = s.Parent < 0 ? 86 : 100; var spot = new Vector2(Mathf.Clamp(at.X - wide / 2, 0, Size.X - wide), at.Y + r + 21); var ink = s.Tech == _chosen ? Colors.White : new Color(.80f, .86f, .96f, open ? .95f : .5f);
+            var def = c.Techs[s.Tech]; var at = At(s); float r = s.R * (1 + .12f * s.Hover + .4f * s.Flash); bool open = c.TechRequires[s.Tech].All(x => e.TechLevels[x] > 0); string name = Texts.Get("tech." + def.Id); float wide = s.Parent < 0 ? 86 : 100; var spot = new Vector2(Mathf.Clamp(at.X - wide / 2, 0, Mathf.Max(0, Size.X - wide)), at.Y + r + 21); var ink = s.Tech == _chosen ? Colors.White : new Color(.80f, .86f, .96f, open ? .95f : .5f);
             DrawMultilineStringOutline(font, spot, name, HorizontalAlignment.Center, wide, 12, 2, 5, new Color(.02f, .04f, .09f, .85f)); DrawMultilineString(font, spot, name, HorizontalAlignment.Center, wide, 12, 2, ink);
         }
     }

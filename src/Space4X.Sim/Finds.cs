@@ -140,7 +140,7 @@ public sealed partial class World
     /// <summary>Puts new ships into the fleet that waits in a system, or into a new one.</summary>
     private void Launch(int owner, int system, int ship, int count)
     {
-        Fleet? f = null; foreach (var x in Fleets) if (x.Owner == owner && x.System == system && !x.Moving) { f = x; break; }
+        Fleet? f = null; foreach (var x in Fleets) if (x.Owner == owner && x.System == system && !x.Moving && x.Banner == 0) { f = x; break; }
         if (f is null) Fleets.Add(f = new Fleet { Id = NextFleet++, Owner = owner, System = system, Supply = R.SupplyDays, Ships = new int[Content.Ships.Length], Damage = new long[Content.Ships.Length] });
         f.Ships[ship] += count;
     }

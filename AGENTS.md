@@ -1,12 +1,12 @@
 # Working on Space4X
 
-- Everything in the repository is in English, except the Spanish texts in `src/Space4X.Host/Texts.cs`, `FindTexts.cs` and `RegionTexts.cs`. Every text needs both languages.
+- Everything in the repository is in English, except the Spanish texts in `src/Space4X.Host/Texts.cs`, `FindTexts.cs`, `RegionTexts.cs`, `SpeciesTexts.cs` and `BannerTexts.cs`. Every text needs both languages.
 - The game is original. Do not copy names, texts, numbers, art or interface from other games.
 - **The world, the interface and the models are 3D and alive.** Flat or still screens are a defect: see `docs/adr/0008-living-3d.md`.
 - **Work in rounds against `docs/gaps.md`:** compare with the reference of the genre, close the first open gap, measure it, update the page.
 - Rules live in `Space4X.Sim`, values in `content/core.json`. The simulation must stay deterministic: see `docs/adr/0002-deterministic-core.md`.
 - A new state field must be added to `Sync` of its class.
-- After changing rules or content: `dotnet test -c Release`, then the runner modes `run --games 100`, `delegation`, `fleets`, `finds`, `peace`, `research --games 60` , `schools --games 40` `regions --games 40` and `species --games 100`. Update the golden checksum only when the change was intended, and `docs/p0-results.md` when the numbers move.
+- After changing rules or content: `dotnet test -c Release`, then the runner modes `run --games 100`, `delegation`, `fleets`, `banners`, `finds`, `peace`, `research --games 60` , `schools --games 40` `regions --games 40` and `species --games 100`. Update the golden checksum only when the change was intended, and `docs/p0-results.md` when the numbers move.
 - The interface reads snapshots and sends orders through `SimHost`. It never touches the simulation, and `Snapshot.Can` decides which buttons are on.
 - After changing the interface: run its self-check, which must keep using its own temporary saves. On the owner's PC use `tools/run-hidden.py`, so that no window appears.
 - After changing looks: take pictures with `--tour` and look at them. Models come from `tools/models/build.py`; change the program, never the `.glb`.

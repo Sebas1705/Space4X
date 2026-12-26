@@ -22,6 +22,7 @@ public static class Program
             case "run": return Run();
             case "delegation": return Delegation();
             case "fleets": return FleetTest();
+            case "banners": return BannerTest();
             case "finds": return Finds();
             case "peace": return Peace();
             case "research": return Research();
@@ -29,7 +30,7 @@ public static class Program
             case "regions": return Regions();
             case "species": return Species();
             case "bench": return Bench();
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, finds, peace, research, schools, regions, species, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, finds, peace, research, schools, regions, species, bench. Options: --games --years --systems --empires --seed --threads"); return 2;
         }
 
         int Run()
@@ -107,6 +108,32 @@ public static class Program
             });
             int share = pile * 100 / Math.Max(1, pile + split);
             Console.WriteLine($"one war of five years: single pile won {pile}, several fleets won {split}, even {even}: the pile wins {share} % of the decided wars"); return share <= 60 ? 0 : 1;
+        }
+
+        // The same war as in `fleets`, between an empire that gives every order by hand and one that leads its navy with banners.
+        int BannerTest()
+        {
+            int banners = 0, hand = 0, even = 0; var dg = new long[6, 2, 9]; long[] orders = new long[2], calm = new long[2]; long fleetYears = 0, value = 0, other = 0;
+            Parallel.For(0, games * 2, many, g =>
+            {
+                int side = g % 2, start = 40 * Year; var ways = new[] { new Style(Peaceful: true, Pacts: false, Standing: side == 0), new Style(Peaceful: true, Pacts: false, Standing: side == 1) };
+                var w = new World(content, new Setup((ulong)(seed + g / 2), systems, 2)); Game.Play(w, [new Bot(0, ways[0]), new Bot(1, ways[1])], start);
+                int Lead() => w.Systems.Count(s => s.Owner == side) - w.Systems.Count(s => s.Owner == 1 - side);
+                bool Naval(CommandKind k) => k is CommandKind.BuildShip or CommandKind.Move or CommandKind.Merge or CommandKind.Split or CommandKind.RaiseBanner or CommandKind.PlanBanner or CommandKind.OrderBanner or CommandKind.DropBanner;
+                int before = Lead(); Interlocked.Add(ref value, Bot.Strength(w, side)); Interlocked.Add(ref other, Bot.Strength(w, 1 - side));
+                w.Submit(new Command(CommandKind.DeclareWar, side, 1 - side)); int end = start + 5 * Year;
+                Game.Play(w, [new Bot(0, ways[0] with { Peaceful = false }), new Bot(1, ways[1] with { Peaceful = false })], end, x => { if (x.Day % 30 != 0) return; int y = (x.Day - start - 1) / Year; for (int q = 0; q < 2; q++) { int who = q == 0 ? side : 1 - side; long nav = 0, front = 0, move = 0, big = 0, n = 0, hungry = 0; foreach (var f in x.Fleets) if (f.Owner == who) { long v = x.FleetValue(f); nav += v; if (x.Systems[f.System].Owner != who) front += v; if (f.Moving) move += v; if (f.Supply < 30) hungry += v; big = Math.Max(big, v); n++; }
+                    void A(int c, long v) => Interlocked.Add(ref dg[y, q, c], v); A(0, nav); A(1, front); A(2, move); A(3, big); A(4, n); A(5, hungry); A(6, x.Empires[who].Stock[1]); A(7, x.Systems.Count(s => s.SiegeBy == who)); A(8, x.Empires[who].Income[0]); } });
+                foreach (var (day, c) in w.Log) if (Naval(c.Kind)) Interlocked.Increment(ref (day > start ? orders : calm)[c.Empire == side ? 0 : 1]);
+                if (w.Problems() is { Count: > 0 } p) Console.WriteLine($"seed {seed + g / 2}: {p[0]}");
+                Interlocked.Add(ref fleetYears, 5); int gain = Lead() - before;
+                if (Math.Abs(gain) <= 2) Interlocked.Increment(ref even); else if (gain > 0) Interlocked.Increment(ref banners); else Interlocked.Increment(ref hand);
+            });
+            for (int y = 0; y < 5; y++) for (int q = 0; q < 2; q++) { long N(int c) => dg[y, q, c] / (games * 2 * 12); long v = Math.Max(1, N(0)); Console.WriteLine($"y{y + 1} {(q == 0 ? "ban" : "man")} navy {v / 1000,6} front {N(1) * 100 / v,3} % moving {N(2) * 100 / v,3} % biggest {N(3) * 100 / v,3} % fleets {dg[y, q, 4] / (games * 24.0):0.0} hungry {N(5) * 100 / v,3} % ore {N(6) / 1000,5} sieges {dg[y, q, 7] / (games * 24.0):0.00} power {N(8)}"); }
+            int share = banners * 100 / Math.Max(1, banners + hand); double per = orders[0] / (double)fleetYears, by = orders[1] / (double)fleetYears; int n = games * 2;
+            Console.WriteLine($"one war of five years: banners won {banners}, orders by hand won {hand}, even {even}: banners win {share} % of the decided wars");
+            Console.WriteLine($"orders to ships in a year of war: {per:0.0} with banners, {by:0.0} by hand; in a year of peace {calm[0] / 40.0 / n:0.0} and {calm[1] / 40.0 / n:0.0}");
+            Console.WriteLine($"navy when the war begins: {value * 100 / Math.Max(1, other)} % of the other one"); return share is >= 40 and <= 65 && per < 10 ? 0 : 1;
         }
 
         int Finds()

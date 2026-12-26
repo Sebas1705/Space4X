@@ -15,6 +15,7 @@ public sealed partial class World
             if ((Day + i) % R.DaysPerMonth == 0) Review(c);
         }
         for (int e = 0; e < Empires.Count; e++) if (Empires[e].Alive && (Day + e) % R.DaysPerMonth == 0) CloseMonth(e);
+        for (int e = 0; e < Empires.Count; e++) if (Empires[e] is { Alive: true, Banners.Count: > 0 }) { if ((Day + e) % MusterDays == 0) FillBanners(e); if ((Day + e) % MarchDays == 0) March(e); }
         if (Winner < 0 && Day % R.DaysPerMonth == 0) CheckVictory();
     }
 
@@ -195,7 +196,7 @@ public sealed partial class World
         int best = -1;
         for (int i = 0; i < Colonies.Count; i++) if (Colonies[i].Owner == empire && (best < 0 || Colonies[i].Population > Colonies[best].Population)) best = i;
         if (best >= 0) { e.Capital = best; _fromCapital[empire] = Jumps(SystemOf(best)); return; }
-        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Regions.Clear(); e.Research = -1; DropWork(empire);
+        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Regions.Clear(); e.Banners.Clear(); e.Research = -1; DropWork(empire);
         foreach (var s in Systems) if (s.Owner == empire) { s.Owner = -1; s.Siege = 0; s.SiegeBy = -1; }
         Fleets.RemoveAll(f => f.Owner == empire);
         for (int o = 0; o < Empires.Count; o++) { if (e.AtWar[o]) SetWar(empire, o, false); if (e.Pact[o] > 0) SetPact(empire, o, false); Empires[o].PactOffer[empire] = 0; }
@@ -253,7 +254,7 @@ public sealed partial class World
         if (c.Queue.Count == 0 || --c.Queue[0].DaysLeft > 0) return;
         var o = c.Queue[0]; c.Queue.RemoveAt(0);
         if (!o.Ship) { c.Facilities[o.Def]++; return; }
-        Launch(c.Owner, Planets[c.Planet].System, o.Def, 1);
+        Deliver(c.Owner, Planets[c.Planet].System, o.Def, o.Banner);
     }
 
     // ---- the monthly review of a colony --------------------------------------------------------------------------------------

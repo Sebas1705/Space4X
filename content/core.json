@@ -77,6 +77,12 @@
     { "id": "levy", "answers": [ { "id": "lighter", "relief": 25, "share": 25, "days": 3600, "calm": 4 }, { "id": "half", "relief": 14, "share": 12, "days": 3600 }, { "id": "refuse", "relief": -20, "calm": -4 } ] },
     { "id": "voice", "answers": [ { "id": "charter", "relief": 40, "share": 25, "calm": 25 }, { "id": "council", "relief": 25, "calm": 12, "council": 8 }, { "id": "refuse", "relief": -25, "calm": -6 } ] }
   ],
+  "templates": [
+    { "id": "answer", "mix": [0, 0, 0] },
+    { "id": "swarm", "mix": [70, 20, 10] },
+    { "id": "lances", "mix": [20, 70, 10] },
+    { "id": "wall", "mix": [20, 20, 60] }
+  ],
   "rules": {
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
     "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
@@ -88,6 +94,7 @@
     "workTechs": 34, "workStages": 5, "workInsight": 62000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35,
     "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30,
     "promiseKept": 20, "promiseBroken": 30,
-    "mourningDays": 720, "crewsPerSystem": 4
+    "mourningDays": 720, "crewsPerSystem": 4,
+    "musterReserve": 200000, "musterPower": 1500
   }
 }

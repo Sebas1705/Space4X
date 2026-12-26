@@ -135,20 +135,20 @@ public partial class Main : Control
 
     private void Choose(int system)
     {
-        if (system != _map.Selected && _tab == Tab.System) _page.Arrive(); _map.Selected = system; _host.Focus(system); if (system >= 0 && _map.Inside >= 0) _map.Enter(system); if (system < 0) _map.Chosen.Clear(); else SetTab(Tab.System);
+        if (system != _map.Selected && _tab == Tab.System) _page.Arrive(); _map.Selected = system; _host.Focus(system); if (system >= 0 && _map.Inside >= 0) _map.Enter(system); if (system < 0) _map.Chosen.Clear(); else if (_tab != Tab.Fleets || _adjust < 0) SetTab(Tab.System);
         if (_shown is not null) WriteTexts();
     }
 
     private void PickFleets(int[] fleets, bool add)
     {
-        if (Has(Duties.Fleets)) { Say(Texts.Get("locked")); return; }
+        if (Has(Duties.Fleets) && !_shown!.Fleets.Any(f => fleets.Contains(f.Id) && f.Banner > 0)) { Say(Texts.Get("locked")); return; }
         if (!add) _map.Chosen.Clear(); _map.Chosen.UnionWith(fleets); SetTab(Tab.Fleets); WriteTexts();
     }
 
     private void Send(int system)
     {
         if (_shown?.Me is not { Alive: true }) return;
-        if (Has(Duties.Fleets)) { Say(Texts.Get("locked")); return; }
+        if (Has(Duties.Fleets) && _shown.Fleets.Any(f => _map.Chosen.Contains(f.Id) && f.Banner == 0)) { Say(Texts.Get("locked")); return; }
         if (_map.Chosen.Count == 0) { Say(Texts.Get("fleethint")); return; }
         foreach (int f in _map.Chosen) Order(CommandKind.Move, f, system);
     }

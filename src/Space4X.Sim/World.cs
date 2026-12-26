@@ -204,6 +204,11 @@ public sealed partial class World
             if (c.Built > Planets[c.Planet].Size) p.Add($"colony on planet {c.Planet} is overbuilt");
         }
         foreach (var f in Fleets) if (f.Empty || f.Ships.Any(n => n < 0) || f.Damage.Any(d => d < 0)) p.Add($"fleet {f.Id} is damaged");
+        for (int i = 0; i < Empires.Count; i++)
+        {
+            var all = Empires[i].Banners; if (all.Count > MaxBanners || all.Select(b => b.Id).Distinct().Count() < all.Count || all.Any(b => b.Id < 1 || b.Size is < MinBanner or > MaxBanner)) p.Add($"empire {i} has impossible banners");
+            if (Fleets.Any(f => f.Owner == i && f.Banner != 0 && BannerOf(i, f.Banner) is null)) p.Add($"empire {i} has a fleet with an unknown banner");
+        }
         return p;
     }
 }

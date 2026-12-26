@@ -58,6 +58,10 @@ public partial class Page : VBoxContainer
     public void Being(string id, int empire, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Meet(id, empire); }
     /// <summary>All species side by side, alive; one of them is chosen.</summary>
     public void Beings((string Id, string Name)[] all, int chosen, Action<int> choose) => Next<BeingRow>().Set(all, chosen, choose);
+    /// <summary>A fleet in formation, large.</summary>
+    public void Wing(int[] have, int[] plan, int empire, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Fly(have, plan, empire); }
+    /// <summary>Formations to choose from.</summary>
+    public void Wings(int empire, (int[] Plan, string Name)[] all, int chosen, Action<int> choose) => Next<WingRow>().Set(empire, all, chosen, choose);
     public void Ships(int empire, params (string Model, string Name, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
 }
 
@@ -104,6 +108,24 @@ public partial class BeingRow : HBoxContainer
             c.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _choose?.Invoke(i); };
         }
         for (int i = 0; i < all.Length; i++) { int at = i; var c = GetChild(i); c.GetChild<Showcase>(0).Meet(all[i].Id, i == chosen ? 0 : -1, i == chosen); c.GetChild<ButtonRow>(1).Set(new Act(all[i].Name, () => _choose?.Invoke(at), On: i == chosen)); }
+    }
+}
+
+/// <summary>The plans a banner can follow, as they fly. A click on one or on its name chooses it.</summary>
+public partial class WingRow : HBoxContainer
+{
+    private Action<int>? _choose;
+    public WingRow() { SizeFlagsHorizontal = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 4); }
+
+    public void Set(int empire, (int[] Plan, string Name)[] all, int chosen, Action<int> choose)
+    {
+        _choose = choose;
+        while (GetChildCount() < all.Length)
+        {
+            int i = GetChildCount(); var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseDefaultCursorShape = CursorShape.PointingHand }; AddChild(c); c.AddChild(new Showcase { CustomMinimumSize = new Vector2(0, 96) }); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center });
+            c.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _choose?.Invoke(i); };
+        }
+        for (int i = 0; i < all.Length; i++) { int at = i; var c = GetChild(i); var s = c.GetChild<Showcase>(0); s.Fly(all[i].Plan, all[i].Plan, empire, narrow: true); s.Modulate = new Color(1, 1, 1, i == chosen ? 1 : .55f); c.GetChild<ButtonRow>(1).Set(new Act(all[i].Name, () => _choose?.Invoke(at), On: i == chosen)); }
     }
 }
 

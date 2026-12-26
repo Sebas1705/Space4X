@@ -38,13 +38,18 @@ public sealed record RegionView(int Seat, int Tension, int Goal, int Asks, int D
 /// <param name="Offers">Empires that this one has offered a pact.</param>
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
     int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer, FindView[] Finds, int FindScale, (Effect Effect, int Percent, int DaysLeft)[] Boons,
-    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life);
+    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners);
 
 /// <summary>What the species of an empire makes different.</summary>
 /// <param name="Working">Size of the ships that work at home, and <paramref name="Room"/> how much finds work there.</param>
 /// <param name="Least">The least habitable world that it settles.</param>
 public sealed record LifeView(int Working, int Room, long CrewOre, long EatsFood, long EatsOre, int Least);
-public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply, int[] Path);
+public sealed record FleetView(int Id, int Owner, int From, int To, int DaysLeft, int Days, int[] Ships, int Size, int Supply, int[] Path, int Banner);
+
+/// <summary>A standing plan for a fleet, as the player sees it.</summary>
+/// <param name="With">Size of the ships that are with it; <paramref name="Coming"/> on their way and <paramref name="Building"/> in the yards.</param>
+/// <param name="Mix">Percent of each kind of ship it is building towards.</param>
+public sealed record BannerView(int Id, int Template, int Size, Stance Stance, int Base, int Fleet, int Errand, int With, int Coming, int Building, Muster Muster, int[] Mix, int[] Have);
 
 /// <summary>What things cost the player today: the schools change it.</summary>
 /// <param name="Supply">Fleet size that a system next to the border feeds.</param>
@@ -71,7 +76,7 @@ public sealed class SimHost : IDisposable
     public enum Notice { Saved, SaveFailed, LoadFailed }
     public ConcurrentQueue<Notice> Notices { get; } = new();
     private const uint Magic = 0x50583453; // "S4XP": a game with a player, followed by the save of the simulation
-    private const int FormatVersion = 2;
+    private const int FormatVersion = 3;
     /// <summary>Days per second for each speed; the last one has no limit.</summary>
     public static readonly int[] Speeds = [0, 5, 15, 60, int.MaxValue];
 
@@ -295,7 +300,12 @@ public sealed class SimHost : IDisposable
             e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft, p.Days)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
             e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray(),
             Others(o => e.Pact[o] > 0).Select(o => new PactView(o, w.Trust(i, o), w.Trade(i, o), w.Day + 1 - e.Pact[o])).ToArray(), Others(o => e.PactOffer[o] == 1).ToArray(),
-            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i))).ToArray();
+            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray())).ToArray();
+        BannerView Banner(int i, Banner b)
+        {
+            var (with, coming, building) = w.Strength(i, b); var have = new int[Content.Ships.Length]; foreach (var f in w.Fleets) if (f.Owner == i && f.Banner == b.Id) for (int s = 0; s < have.Length; s++) have[s] += f.Ships[s];
+            return new(b.Id, b.Template, b.Size, (Stance)b.Stance, b.Base, b.Fleet, b.Errand, with, coming, building, (Muster)b.Muster, [.. w.Mix(i, b.Template)], have);
+        }
         LifeView Life(int i) { long food = 0, ore = 0; foreach (var c in w.Colonies) if (c.Owner == i) { var (f, o) = w.Meals(c); food += f; ore += o; } var (working, room) = w.Crews(i); return new(working, room, w.CrewOre(i), food, ore, w.MinHabitability(i)); }
         RegionView Region(int i, Empire e, Region r)
         {
@@ -310,7 +320,7 @@ public sealed class SimHost : IDisposable
         var fleets = w.Fleets.Select(f =>
         {
             int to = f.Moving && f.DaysToNext > 0 ? f.Path[0] : f.System;
-            return new FleetView(f.Id, f.Owner, f.System, to, f.DaysToNext, to == f.System ? 0 : w.TravelDays(f, f.System, to), [.. f.Ships], w.FleetSize(f), f.Supply, [.. f.Path]);
+            return new FleetView(f.Id, f.Owner, f.System, to, f.DaysToNext, to == f.System ? 0 : w.TravelDays(f, f.System, to), [.. f.Ships], w.FleetSize(f), f.Supply, [.. f.Path], f.Banner);
         }).ToArray();
         T[] Each<T>(int n, Func<int, T> of) => [.. Enumerable.Range(0, n).Select(of)]; int techs = Content.Techs.Length;
         var terms = _human < 0 ? null : new TermsView(Each(Content.Ships.Length, i => w.ShipCost(_human, i)), Each(Content.Facilities.Length, i => w.FacilityCost(_human, i)), w.SurveyDays(_human), w.StudyDays(_human), w.ColonizeDays(_human),

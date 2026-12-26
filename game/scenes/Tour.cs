@@ -65,6 +65,20 @@ public partial class Main
                 if (Now.Fleets.Where(f => f.Owner == 0 && f.From == f.To && Now.Systems[f.From].Owner == 0).OrderByDescending(f => f.Size).FirstOrDefault() is { } own) { _tab = Tab.Fleets; Choose(own.From); await Visit(own.From); _map.Approach(); await Settle(3); await Picture("species-fleet" + k); }
                 if (only == "species") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
             }
+            if (Want("banners"))
+            {
+                // Raised at the start, half full, resting in space, and in a war.
+                _host.Delegate(Duties.Fleets | Duties.Shipyards | Duties.Diplomacy, false); _map.Leave(); SetTab(Tab.Fleets); WriteTexts(); _map.Centre(Now.Me!.Capital); await Settle(2); await Picture("banners-none");
+                Order(CommandKind.RaiseBanner, -1, 0, 40); Order(CommandKind.RaiseBanner, -1, 1, 40); Order(CommandKind.OrderBanner, 1, (int)Stance.Campaign, -1); Order(CommandKind.OrderBanner, 2, (int)Stance.Campaign, -1); _host.Speed = 4;
+                await Until(() => { _alert.Visible = false; return Now.Me!.Banners.Length == 2 && Now.Me.Banners[0].With >= 14 || Now.Day > 60 * 360; }, "a first fleet", 40); _host.Speed = 1; _adjust = 1; _map.Closer(5); await Settle(2.5); await Picture("banners-half");
+                _host.Speed = 4; await Until(() => { _alert.Visible = false; return Now.Me!.Banners.Sum(b => b.With) >= 60 && Now.Empires.Any(e => e.Id != 0 && Now.Can(new(CommandKind.DeclareWar, 0, e.Id)) == Refusal.None) || Now.Day > 80 * 360; }, "both nearly full", 60); _host.Speed = 1; _adjust = -1;
+                int at = Now.Fleets.First(f => f.Id == Now.Me!.Banners[0].Fleet).From; await Visit(at); _map.Approach(); await Settle(3); await Picture("banners-home"); _map.Leave();
+                var near = Enumerable.Range(0, Now.Systems.Length).Where(i => Now.Systems[i].Owner == 0).SelectMany(i => Now.Lanes.Where(l => l.Item1 == i || l.Item2 == i).Select(l => Now.Systems[l.Item1 == i ? l.Item2 : l.Item1].Owner)).Where(o => o > 0).GroupBy(o => o).OrderBy(g => Now.Empires[g.Key].Navy).Select(g => g.Key).ToArray();
+                foreach (int o in near) Order(CommandKind.DeclareWar, o); _host.Speed = 2; bool Going() => Now.Me!.Banners.Any(b => Now.Fleets.Any(f => f.Id == b.Fleet && f.Path.Length > 1 && Now.Me.Enemies.Contains(Now.Systems[f.Path[^1]].Owner)));
+                await Until(() => { _alert.Visible = false; return Going(); }, "a march", 40); _host.Speed = 1; var march = Now.Fleets.First(f => f.Owner == 0 && f.Banner > 0 && f.Path.Length > 1 && Now.Me!.Enemies.Contains(Now.Systems[f.Path[^1]].Owner)); _map.Centre(march.From); _map.Closer(4); await Settle(1.5); await Picture("banners-march");
+                _host.Speed = 3; await Until(() => { _alert.Visible = false; return Now.Me!.Banners.Any(b => Now.Fleets.Any(f => f.Id == b.Fleet && f.Path.Length == 0 && Now.Systems[f.From].SiegeBy == 0)); }, "a siege", 60); _host.Speed = 1; int siege = Now.Fleets.First(f => Now.Me!.Banners.Any(b => b.Fleet == f.Id) && f.Path.Length == 0 && Now.Systems[f.From].SiegeBy == 0).From; await Visit(siege); _map.Approach(); await Settle(2.5); await Picture("banners-siege");
+                if (only == "banners") { _host.Dispose(); System.IO.Directory.Delete(_folder, true); GetTree().Quit(); return; }
+            }
             if (Want("regions"))
             {
                 // Everything is refused, so that all of it happens: the asking, the last warning and the leaving.
