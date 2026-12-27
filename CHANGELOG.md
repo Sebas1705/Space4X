@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.1 - 2026-12-27
+
+- The guide helps you win friends among the peoples without ships: it asks for teachers first, then gifts, and leaves alone those who have another friend.
+- The guide tells you when a people would join you and when a guardian can be heard, and asks you to pay raiders only when it is worth it.
+- The light of the guide leads to the inhabitants, and in their card the button it means is bright.
+- Fixed: some explanations of the guide showed `{0}` instead of a name.
+
 ## 0.22.0 - 2026-12-27
 
 - The galaxy has inhabitants: peoples without ships, raiders and guardians. Your explorers find them, and nobody can claim their stars.

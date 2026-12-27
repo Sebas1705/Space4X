@@ -67,11 +67,9 @@ public static class Guide
         {
             if (v.Swarm is not null && me.Light is { Glow: Glow.Steady, DaysLeft: 0 }) for (int g = 2; g > 0; g--) if (Can(Do(CommandKind.SetGlow, g))) { yield return new("glow", Ask.Order, Do(CommandKind.SetGlow, g), Free: true); break; }
             if (v.Moot is { Stage: MootStage.Voting } hall && hall.Votes[id] == 0 && !hall.Pledged[id]) yield return new("vote", Ask.Order, Do(CommandKind.Vote, hall.Leaning[id] < 0 ? World.No : World.Yes), Free: true, Args: DealTexts.Motion(v, hall.Motion, hall.Target));
-            for (int i = 0; i < v.Dwellers.Length; i++) if (v.Dwellers[i] is { Stage: Dwelling.Free, Known: true } d)
-            {
-                if (d.Raid is { Homeward: false } raid && v.Systems[raid.Goal].Owner == id && Can(Do(CommandKind.Approach, i, (int)Approach.Pay))) yield return new("raiders", Ask.Order, Do(CommandKind.Approach, i, (int)Approach.Pay), Free: true, Args: Place(raid.Goal));
-                if (c.Dwellers[d.Def].Kind == DwellerKind.Folk && d is { Trust: < 40, Foe: false } && ore >= d.Ore[(int)Approach.Gift] * 3 && Can(Do(CommandKind.Approach, i, (int)Approach.Gift))) yield return new("folk", Ask.Order, Do(CommandKind.Approach, i, (int)Approach.Gift), Free: true, Args: [Place(d.System), DwellerTexts.Name(d)]);
-            }
+            // Paying is worth it only when they would take more than they ask for and nobody can stop them
+            for (int i = 0; i < v.Dwellers.Length; i++) if (v.Dwellers[i] is { Raid: { Homeward: false, Robbing: false } raid } d && v.Systems[raid.Goal].Owner == id && me.Navy * 100 < raid.Worth * 13 && me.Stock[(int)c.Dwellers[d.Def].Takes] * rules.RaidTake / 50 >= d.Ore[(int)Approach.Pay] && Can(Do(CommandKind.Approach, i, (int)Approach.Pay)))
+                yield return new("raiders", Ask.Order, Do(CommandKind.Approach, i, (int)Approach.Pay), Free: true, Args: Place(raid.Goal));
             foreach (var e in v.Empires) if (e.Alive && e.OffersPeace && me.Enemies.Contains(e.Id)) yield return new("peace", Ask.Order, Do(CommandKind.OfferPeace, e.Id), Args: Name(e.Id));
             foreach (var w in me.Wars) if (w.Lost * 2 > w.Limit && !v.Empires[w.With].GotOffer) yield return new("peace.ask", Ask.Order, Do(CommandKind.OfferPeace, w.With), Args: Name(w.With));
             foreach (var e in v.Empires) if (e.Alive && e.Offers.Contains(id) && Can(Do(CommandKind.OfferPact, e.Id))) yield return new("pact.accept", Ask.Order, Do(CommandKind.OfferPact, e.Id), Args: Name(e.Id));
@@ -101,6 +99,19 @@ public static class Guide
             int system = Next(v, c, least); if (more && busy == 0 && powered && ore >= rules.ClaimCost && system >= 0) yield return new("claim", Ask.Order, Do(CommandKind.Claim, system), Args: Place(system));
             if ((me.Systems >= 3 || late && system < 0) && (me.Colonies >= 2 || settling || late && world < 0)) yield return new("expand", Ask.Hand, Hand: Duties.Expand);
         }
+        bool spare = me.Surveyed.Count(x => x) > 8 && me.Finds.All(f => f.Open); // an explorer who teaches or listens does not look for signals
+        if (!Has(Duties.Diplomacy) && Neighbour(v, c) is (>= 0 and var folk, var near))
+        {
+            // The others send teachers too, and whoever is late wins nobody: teachers first, because they cost no ore, and presents once there is enough of it
+            var d = v.Dwellers[folk]; object[] who = [Place(d.System), DwellerTexts.Name(d)]; bool woo = d.Friend != id || d.Trust < (near == 1 ? rules.FolkTrust : d.RivalTrust > d.Trust + 10 ? 90 : rules.FolkFriend);
+            if (Can(Do(CommandKind.Approach, folk, (int)Approach.Welcome))) yield return new("welcome", Ask.Order, Do(CommandKind.Approach, folk, (int)Approach.Welcome), Args: who);
+            else if (woo && spare && Can(Do(CommandKind.Approach, folk, (int)Approach.Teach))) yield return new("teach", Ask.Order, Do(CommandKind.Approach, folk, (int)Approach.Teach), Args: who);
+            else if (woo && (me.Colonies >= 2 || late) && ore >= d.Ore[(int)Approach.Gift] * 2 && Can(Do(CommandKind.Approach, folk, (int)Approach.Gift))) yield return new("folk", Ask.Order, Do(CommandKind.Approach, folk, (int)Approach.Gift), Args: who);
+        }
+        if (!Has(Duties.Diplomacy) && spare)
+        {
+            var far = Jumps(v); for (int i = 0; i < v.Dwellers.Length; i++) if (v.Dwellers[i] is { Stage: Dwelling.Free, Known: true, Foe: false } d && c.Dwellers[d.Def].Kind == DwellerKind.Guardian && d.Heard < rules.GuardLessons && far[d.System] <= FolkReach && v.Systems[d.System].Owner < 0 && Can(Do(CommandKind.Approach, i, (int)Approach.Listen))) { yield return new("listen", Ask.Order, Do(CommandKind.Approach, i, (int)Approach.Listen), Args: [Place(d.System), DwellerTexts.Name(d), d.Heard, rules.GuardLessons]); break; }
+        }
         if (!Has(Duties.Colonies) && me.Colonies >= 3) yield return new("colonies", Ask.Hand, Hand: Duties.Colonies);
         if (!Has(Duties.Research) && me.Techs >= 4) yield return new("science", Ask.Hand, Hand: Duties.Research);
         if (!Has(Duties.Diplomacy) && me.Pacts.Length == 0 && me.Offers.Length < 2 && v.Day >= rules.PactDay)
@@ -116,6 +127,24 @@ public static class Guide
 
     /// <summary>The cheapest technology that the empire is living through, or the cheapest of all.</summary>
     private static int Study(Snapshot v, Content c) => Enumerable.Range(0, c.Techs.Length).Where(t => v.Can(new(CommandKind.Research, v.Human, t)) == Refusal.None).OrderBy(t => v.Terms!.Practised[t] ? 0 : 1).ThenBy(t => v.Terms!.Techs[t]).ThenBy(t => t).FirstOrDefault(-1);
+
+    /// <summary>The one people worth befriending, and how many jumps away it lives: the one that trusts this empire most, then the nearest. Presents for several at once win nobody, and nobody leaves a friend for less than 25 points.</summary>
+    private static (int, int) Neighbour(Snapshot v, Content c)
+    {
+        var far = Jumps(v);
+        return Enumerable.Range(0, v.Dwellers.Length).Where(i => v.Dwellers[i] is { Stage: Dwelling.Free, Known: true, Foe: false } d && c.Dwellers[d.Def].Kind == DwellerKind.Folk && far[d.System] <= FolkReach && (d.Friend == v.Human || d.Friend < 0 && d.RivalTrust <= d.Trust + 25))
+            .OrderByDescending(i => v.Dwellers[i].Trust).ThenBy(i => far[v.Dwellers[i].System]).Select(i => (i, far[v.Dwellers[i].System])).DefaultIfEmpty((-1, 99)).First();
+    }
+
+    /// <summary>Jumps from the nearest system of the player, or 99 when it is more than <see cref="FolkReach"/>.</summary>
+    private static int[] Jumps(Snapshot v)
+    {
+        var far = new int[v.Systems.Length]; Array.Fill(far, 99); for (int s = 0; s < far.Length; s++) if (v.Systems[s].Owner == v.Human) far[s] = 0;
+        for (int step = 1; step <= FolkReach; step++) foreach (var (a, b) in v.Lanes) { if (far[a] == step - 1 && far[b] > step) far[b] = step; if (far[b] == step - 1 && far[a] > step) far[a] = step; }
+        return far;
+    }
+
+    private const int FolkReach = 4;
 
     /// <summary>The free neighbour with the best worlds.</summary>
     private static int Next(Snapshot v, Content c, int least)

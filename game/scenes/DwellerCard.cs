@@ -27,7 +27,7 @@ public partial class Main
     private Act Deal(int which, Approach a, int whom = 0)
     {
         var v = _shown!; var c = new Command(CommandKind.Approach, v.Human, which, (int)a, whom); var no = v.Can(c); bool away = Has(Duties.Diplomacy);
-        return new(a == Approach.Hire ? T("dw.Hire", Empire(v, whom)) : T("dw." + a), () => Give(c), no == Refusal.None && !away, Tip: away ? T("locked") : no == Refusal.None ? null : Why(c, no), Icon: a switch { Approach.Gift => "folk", Approach.Teach or Approach.Listen => "insight", Approach.Welcome => "claim", Approach.Pay => "ore", Approach.Hire or Approach.Defy => "war", _ => "peace" }, Order: c);
+        return new(a == Approach.Hire ? T("dw.Hire", Empire(v, whom)) : T("dw." + a), () => Give(c), no == Refusal.None && !away, On: Advised(which) == c, Tip: away ? T("locked") : no == Refusal.None ? null : Why(c, no), Icon: a switch { Approach.Gift => "folk", Approach.Teach or Approach.Listen => "insight", Approach.Welcome => "claim", Approach.Pay => "ore", Approach.Hire or Approach.Defy => "war", _ => "peace" }, Order: c);
     }
 
     private string WhyDweller(Command c, Refusal r) => ((Approach)c.B, r) switch
@@ -96,7 +96,7 @@ public partial class Main
             if (d.System != id || !d.Known || d.Stage == Dwelling.Joined || DwellerTexts.Kind(d) != DwellerKind.Guardian && d.Stage != Dwelling.Free) continue; var def = C.Dwellers[d.Def]; var ink = Ink(def.Kind); p.Line();
             if (d.Stage == Dwelling.Broken) { p.Note(T("dw.place.half", def.Percent / 2, T("effect." + def.Effect))); continue; }
             p.Model(LookOf(d), 110); p.Text(DwellerTexts.Name(d), ink, 19); p.Note(T("dw." + def.Kind) + ". " + T(def.Kind == DwellerKind.Guardian && d.Heard >= C.Rules.GuardLessons ? "dw.here.open" : "dw.here")); if (v.Me is not { Alive: true }) continue;
-            if (def.Kind == DwellerKind.Folk) p.Bar(T("dw.trust"), d.Trust + " %", d.Trust / 100.0, d.Trust >= C.Rules.FolkFriend ? Good : Warm); if (d.Foe) p.Text(T("dw.foe"), Bad); p.Buttons(new Act(T("dw.open"), () => OpenDweller(which), On: true, Icon: Badge(def.Kind)), new Act(T("dw.see"), () => SeeDweller(id), Icon: "enter"));
+            if (def.Kind == DwellerKind.Folk) p.Bar(T("dw.trust"), d.Trust + " %", d.Trust / 100.0, d.Trust >= C.Rules.FolkFriend ? Good : Warm); if (d.Foe) p.Text(T("dw.foe"), Bad); p.Buttons(new Act(T("dw.open"), () => OpenDweller(which), On: true, Icon: Badge(def.Kind), Order: Advised(which)), new Act(T("dw.see"), () => SeeDweller(id), Icon: "enter"));
         }
     }
 }

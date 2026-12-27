@@ -39,7 +39,7 @@ public partial class Main
         if (!same && !done && _hint is { Ask: not Ask.Wait } && next is not null && _sinceHint < 1.2 && _host.Speed > 0) next = _hint; else if (!same) { _sinceHint = 0; if (_above) { _above = false; PlaceGuide(); } if (done && _hint!.Ask != Ask.Clock) { _speaker.React(Good); _audio.Press("ui.step"); } if (done || next is null || next.Ask != Ask.Order) _given = null; }
         if (_hint is null && next is not null && !_spoke) { _spoke = true; _audio.Say("voice." + C.Species[v.Me!.Species].Id, .6); }
         _hint = next; _advice.Visible = room && next is not null; if (!_advice.Visible) { _beacon.Rest(); PlaceGuide(); return; }
-        _speaker.Meet(C.Species[v.Me!.Species].Id, v.Human); bool waits = next!.Ask == Ask.Wait; _saying.Text = T("guide." + next.Id, next.Args); _saying.AddThemeFontSizeOverride("font_size", waits ? 17 : 20); _why.Visible = !waits; if (!waits) _why.Text = T("guide." + next.Id + ".text");
+        _speaker.Meet(C.Species[v.Me!.Species].Id, v.Human); bool waits = next!.Ask == Ask.Wait; _saying.Text = T("guide." + next.Id, next.Args); _saying.AddThemeFontSizeOverride("font_size", waits ? 17 : 20); _why.Visible = !waits; if (!waits) _why.Text = T("guide." + next.Id + ".text", next.Args);
         _speaker.CustomMinimumSize = waits ? new Vector2(52, 58) : new Vector2(84, 96); _progress.Visible = next.Part >= 0; if (next.Part >= 0) _progress.Set("", "", (float)next.Part, Skin.Gold);
         var hide = new Act(T("guide.hide"), () => { SetGuide(false); Say(T("guide.hidden")); }, Icon: "close", Short: true); if (waits) _adviceButtons.Set(hide); else if (next.Ask == Ask.Clock) _adviceButtons.Set(new Act(T("guide.show"), () => { _host.Speed = 2; WriteSpeeds(); }, On: true), hide); else _adviceButtons.Set(new Act(T("guide.show"), () => Lead(next), On: true), new Act(T("guide.later"), () => { _later[next.Id] = _shown!.Day + Postponed; WriteTexts(); }), hide);
         var size = _advice.Size; Callable.From(() => { _advice.ResetSize(); if (_advice.Size != size) PlaceGuide(); }).CallDeferred();
@@ -50,8 +50,10 @@ public partial class Main
     private static bool Means(Hint h, Act a) => h.Ask == Ask.Hand ? a.Hand == h.Hand : a.Order is { } c && c.Kind == h.Order.Kind && (c.Kind == CommandKind.Vote || (c.Kind == CommandKind.Approach && c.A == h.Order.A && c.B == h.Order.B) || c.Kind != CommandKind.Approach && ( (c.Kind == CommandKind.RaiseBanner ? c.A == h.Order.A && c.C == h.Order.C : c.A == h.Order.A && (h.Free || c.Kind == CommandKind.RaiseWork || c.B == h.Order.B))));
 
     /// <summary>The system where a step takes place, or -1.</summary>
-    private int PlaceOf(Hint h) => h.Ask != Ask.Order ? -1 : h.Order.Kind switch { CommandKind.Claim => h.Order.A, CommandKind.Colonize => _shown!.Planets[h.Order.A].System, CommandKind.SetGovernor => _shown!.Colonies[h.Order.A].System, _ => -1 };
+    private int PlaceOf(Hint h) => h.Ask != Ask.Order ? -1 : h.Order.Kind switch { CommandKind.Claim => h.Order.A, CommandKind.Colonize => _shown!.Planets[h.Order.A].System, CommandKind.SetGovernor => _shown!.Colonies[h.Order.A].System, CommandKind.Approach => _shown!.Dwellers[h.Order.A].System, _ => -1 };
     private static Tab PageOf(Hint h) => h.Ask == Ask.Hand ? Tab.Advisors : h.Order.Kind switch { CommandKind.Research or CommandKind.BeginWork or CommandKind.RaiseWork => Tab.Research, CommandKind.RaiseBanner or CommandKind.OrderBanner => Tab.Fleets, CommandKind.OfferPact or CommandKind.OfferPeace => Tab.Empires, _ => Tab.System };
+    /// <summary>What the guide would do with one of the inhabitants now, or null. Its button in their card is the bright one, and the way to that card is where the light goes.</summary>
+    private Command? Advised(int dweller) => _guide && _hint is { Ask: Ask.Order, Order: { Kind: CommandKind.Approach } o } && o.A == dweller ? o : null;
     private int SkyOf(int tech) => C.SchoolOf[tech] >= 0 ? C.SchoolOf[tech] : tech;
 
     /// <summary>Opens the place where the step is done; the player still does it.</summary>

@@ -19,7 +19,7 @@ public class GuideTests
         }
 
         string[] steps = ["find", "region", "peace", "peace.ask", "pact.accept", "campaign", "work", "work.raise", "work.on",
-            "research", "govern", "govern.more", "colonize", "claim", "expand", "banner", "colonies", "science", "pact", "diplomacy", "banner.more", "clock"];
+            "research", "govern", "govern.more", "colonize", "claim", "expand", "banner", "colonies", "science", "pact", "diplomacy", "banner.more", "folk", "teach", "welcome", "listen", "raiders", "clock"];
         foreach (var id in steps) { Check("guide." + id); Check("guide." + id + ".text"); }
         foreach (var id in new[] { "work", "war", "Claim", "Colonize", "ore", "claim", "goal" }) Check("guide.wait." + id);
         foreach (var id in Guide.Lessons) Check("lesson." + id);
@@ -127,6 +127,29 @@ public class GuideTests
             }
         }
         Assert.True(heard > 0 && cheaper > 0, $"{heard} petitions, {cheaper} dearer answers left aside");
+    }
+
+    [Fact] public void Whoever_follows_the_guide_makes_friends_among_the_inhabitants()
+    {
+        int friends = 0, paid = 0, heard = 0, taught = 0; const int games = 8;
+        for (int seed = 1; seed <= games; seed++)
+        {
+            using var h = SimHost.ByHand(new Setup((ulong)seed, 100, 4, seed % 4), 0, Duties.Survey); var rules = h.Content.Rules; bool friend = false;
+            while (h.Current is { Winner: < 0, Day: < 25 * 360 } && h.Current.Me!.Alive)
+            {
+                while (Next(h) is { Ask: Ask.Order or Ask.Hand } hint)
+                {
+                    var v = h.Current; var me = v.Me!;
+                    if (hint.Id is "teach" or "folk") { var d = v.Dwellers[hint.Order.A]; taught += hint.Id == "teach" ? 1 : 0; Assert.True(d.Friend is 0 or -1, "nobody woos the friends of another"); Assert.True(d.Friend != 0 || d.Trust < 90, "nor somebody who is won already"); }
+                    if (hint.Id == "raiders") { var d = v.Dwellers[hint.Order.A]; paid++; Assert.True(me.Navy * 100 < d.Raid!.Worth * 13, "a navy that can stop them costs less"); Assert.True(me.Stock[(int)h.Content.Dwellers[d.Def].Takes] * rules.RaidTake / 50 >= d.Ore[(int)Approach.Pay], "they ask for more than they would take"); }
+                    if (hint.Id == "listen") { heard++; Assert.True(v.Dwellers[hint.Order.A].Heard < rules.GuardLessons); }
+                    Do(h, hint);
+                }
+                friend |= h.Current.Dwellers.Any(d => d.Friend == 0); h.Advance(30); h.Alerts.Clear(); h.Heard.Clear();
+            }
+            if (friend) friends++;
+        }
+        Assert.True(friends >= games - 1 && taught > 0 && heard > 0 && paid > 0, $"a friend in {friends} of {games} games, {taught} teachers, {heard} lessons, {paid} payments");
     }
 
     [Fact] public void With_everything_delegated_only_the_Threshold_needs_the_player() => Follow(1, 60, Duties.All);

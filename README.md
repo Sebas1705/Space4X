@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.22.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
+**State: 0.22.1, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
 
 ## Run it
 
@@ -61,7 +61,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `banners` | Are banners as good in a war as orders by hand, with fewer than 10 orders a year? |
 | `ships` | Is every type of ship worth building, and who beats whom? |
 | `species` | Does each species win 15 to 35 % of the games when all start from the same places? Does its rule show? |
-| `guide` | Is following the guide enough to play? It compares that player with a bot and with somebody who does nothing |
+| `guide` | Is following the guide enough to play? It compares that player with a bot and with somebody who does nothing. `--without folk,teach` leaves out some of its advice |
 | `leaders` | How often does the leader of years 50, 75, 100 and 125 win, and what do the duskwings do? |
 | `glow` | Which light pays for an empire: its own choice, steady, veiled or a beacon? |
 | `people` | Does whom you appoint change the output of year 100 by 10 % or more? |
