@@ -14,7 +14,7 @@ public sealed partial class World
 
     private long WorkScale(int empire, long cost)
     {
-        return cost * (100 + R.TechCostPerColonyPercent * Burden(empire)) / 100;
+        return cost * (100 + R.TechCostPerColonyPercent * Burden(empire)) / 100 * (100 + Law(Motion.SlowGate)) / 100;
     }
 
     /// <summary>Insight for one stage.</summary>

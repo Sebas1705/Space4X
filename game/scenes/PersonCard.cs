@@ -14,7 +14,7 @@ public partial class Main
     private int _seat = -1; private bool _quarrel; private static readonly Color[] CreedInk = [new("ff9a7a"), new("ffd27a"), new("8fd0ff"), new("8fe39a")]; private static readonly string[] CreedIcons = ["war", "peace", "enter", "food"];
     private static readonly Duties[][] Work = [[Duties.Colonies], [Duties.Survey, Duties.Expand], [Duties.Research, Duties.Finds], [Duties.Diplomacy, Duties.Regions], [Duties.Shipyards, Duties.Fleets]];
 
-    private void ClearCard() { _swarm = false; _swarmDone = null; _findAt = _regionAt = -1; _findDone = _regionDone = null; _seat = -1; _quarrel = false; }
+    private void ClearCard() { _swarm = false; _swarmDone = null; _findAt = _regionAt = -1; _findDone = _regionDone = null; _seat = -1; _quarrel = false; if (_deal >= 0) _host.Lay(-1, default, default); _deal = -1; _dealDone = null; _table = null; _give = _ask = default; _hall = false; _hallDone = null; _motion = _aimAt = -1; }
     private PersonView? Sitting(int seat) => _shown?.Me?.Council.People.FirstOrDefault(p => p.Seat == seat);
 
     private void OpenSeat(int seat) { if (_shown?.Me?.Council.Hopefuls.Any(p => p.Seat == seat) != true) { _host.Resume(); return; } ClearCard(); _seat = seat; _findPage.Arrive(); _find.Visible = true; WriteFind(); }

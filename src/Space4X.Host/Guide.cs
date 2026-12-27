@@ -54,6 +54,7 @@ public static class Guide
         if (!Has(Duties.Diplomacy))
         {
             if (v.Swarm is not null && me.Light is { Glow: Glow.Steady, DaysLeft: 0 }) for (int g = 2; g > 0; g--) if (Can(Do(CommandKind.SetGlow, g))) { yield return new("glow", Ask.Order, Do(CommandKind.SetGlow, g), Free: true); break; }
+            if (v.Moot is { Stage: MootStage.Voting } hall && hall.Votes[id] == 0 && !hall.Pledged[id]) yield return new("vote", Ask.Order, Do(CommandKind.Vote, hall.Leaning[id] < 0 ? World.No : World.Yes), Free: true, Args: DealTexts.Motion(v, hall.Motion, hall.Target));
             foreach (var e in v.Empires) if (e.Alive && e.OffersPeace && me.Enemies.Contains(e.Id)) yield return new("peace", Ask.Order, Do(CommandKind.OfferPeace, e.Id), Args: Name(e.Id));
             foreach (var w in me.Wars) if (w.Lost * 2 > w.Limit && !v.Empires[w.With].GotOffer) yield return new("peace.ask", Ask.Order, Do(CommandKind.OfferPeace, w.With), Args: Name(w.With));
             foreach (var e in v.Empires) if (e.Alive && e.Offers.Contains(id) && Can(Do(CommandKind.OfferPact, e.Id))) yield return new("pact.accept", Ask.Order, Do(CommandKind.OfferPact, e.Id), Args: Name(e.Id));

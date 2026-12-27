@@ -4,8 +4,9 @@ public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, Pea
     RegionAsked, RegionWarned, RegionAnswered, PromiseKept, PromiseBroken, Seceded,
     SwarmStirred, SwarmWoke, StarDark, FlockSlain, SwarmEnded, GlowChanged,
     SeatOpen, PersonGrew, PersonLeft, Quarrelled,
-    Reformed }
-/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Events are not part of the state: they never influence the simulation.</summary>
+    Reformed,
+    BargainOffered, BargainStruck, BargainRefused, SystemCeded, MootOpened, ChairTaken, MotionMoved, MotionPassed, MotionFailed, LawEnded, MootClosed }
+/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Bargain…: who offers, A to whom; BargainRefused: who refuses, A whose offer. SystemCeded: who gives it, A the system, B to whom. Motion… and LawEnded: the chair, A the motion, B its target. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
 /// <summary>
@@ -48,7 +49,7 @@ public sealed partial class World
     private void Sync(Archive a)
     {
         a.Sync(ref Seed); a.Sync(ref Day); a.Sync(ref NextFleet); a.Sync(ref Winner); a.Sync(ref WonBy);
-        a.Sync(Systems); a.Sync(Planets); a.Sync(Colonies); a.Sync(Empires); a.Sync(Fleets); Swarm.Sync(a);
+        a.Sync(Systems); a.Sync(Planets); a.Sync(Colonies); a.Sync(Empires); a.Sync(Fleets); Swarm.Sync(a); Moot.Sync(a);
     }
 
     public byte[] StateBytes()
@@ -101,7 +102,7 @@ public sealed partial class World
         var e = new Empire
         {
             Species = species, State = state, Capital = Colonies.Count - 1, Techs = new int[Content.Techs.Length], Surveyed = new bool[Systems.Count],
-            Seen = new bool[Content.Finds.Length], AtWar = new bool[count], PeaceOffer = new int[count], Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(),
+            Seen = new bool[Content.Finds.Length], AtWar = new bool[count], PeaceOffer = new int[count], Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(), Regard = new int[count],
         };
         e.Stock[(int)Res.Power] = R.StartPower; e.Stock[(int)Res.Ore] = R.StartOre; if (EatsOre(species)) e.Stock[(int)Res.Ore] += R.StartFood / 2; else e.Stock[(int)Res.Food] = R.StartFood;
         e.Surveyed[system] = true;
@@ -121,7 +122,7 @@ public sealed partial class World
         for (int i = 0; i < levels.Length; i++) if (levels[i] > 0 && Content.Techs[i].Effect == effect) sum += levels[i] * Content.Techs[i].Percent;
         foreach (var b in Empires[empire].Boons) if (b.Effect == (int)effect && (b.Until == 0 || b.Until > Day)) sum += b.Percent;
         if (effect == Effect.Insight) foreach (var r in Empires[empire].Regions) sum -= r.Council;
-        return sum + PeopleBonus(empire, effect) + StateBonus(empire, effect);
+        return sum + PeopleBonus(empire, effect) + StateBonus(empire, effect) + LawBonus(empire, effect);
     }
 
     /// <summary>Insight for the next level of a technology, or for the one after <paramref name="level"/>.</summary>
@@ -154,7 +155,7 @@ public sealed partial class World
     }
 
     /// <summary>Borders are closed in peace: a fleet may enter free space, its own systems and those of a partner or an enemy.</summary>
-    public bool MayEnter(int empire, int system) { int o = Systems[system].Owner; return o < 0 || o == empire || AtWar(empire, o) || Allied(empire, o) || Carries(empire); }
+    public bool MayEnter(int empire, int system) { int o = Systems[system].Owner; return o < 0 || o == empire || AtWar(empire, o) || Allied(empire, o) || Carries(empire) || InForce(Motion.OpenRoads); }
 
     /// <summary>Shortest way by distance, without the start; null when there is none.</summary>
     public List<int>? Route(int empire, int from, int to)
@@ -197,13 +198,15 @@ public sealed partial class World
             if (e.Research == WorkResearch && !e.Work.Paid) p.Add($"empire {i} works on nothing");
             for (int j = 0; j < Empires.Count; j++) if (e.AtWar[j] != Empires[j].AtWar[i]) p.Add($"war between {i} and {j} is one-sided");
             for (int j = 0; j < Empires.Count; j++) if (e.Pact[j] != Empires[j].Pact[i] || (e.Pact[j] > 0 && (e.AtWar[j] || !e.Alive))) p.Add($"the pact between {i} and {j} is broken");
-            if (new[] { e.AtWar.Length, e.PeaceOffer.Length, e.Pact.Length, e.PactOffer.Length, e.Stake.Length, e.Lost.Length, e.Helping.Length, e.Since.Length }.Any(n => n != Empires.Count)) p.Add($"empire {i} does not know everybody");
+            if (new[] { e.AtWar.Length, e.PeaceOffer.Length, e.Pact.Length, e.PactOffer.Length, e.Stake.Length, e.Lost.Length, e.Helping.Length, e.Since.Length, e.Regard.Length }.Any(n => n != Empires.Count)) p.Add($"empire {i} does not know everybody");
             if (e.Regions.Any(r => r.Tension is < 0 or > 1000 || r.Asks >= Content.Demands.Length) || e.Regions.Select(r => r.Seat).Distinct().Count() < e.Regions.Count || (!e.Alive && e.Regions.Count > 0)) p.Add($"empire {i} has impossible regions");
             if (e.Glow is < 0 or > 2 || (e.Glow != 0 && !SwarmUp)) p.Add($"empire {i} has an impossible light");
             if (e.People.Select(p => p.Seat).Distinct().Count() < e.People.Count || e.People.Any(p => p.Trust is < 0 or > 100 || p.Skill is < 1 or > MaxSkill) || e.Hopefuls.Any(h => Seated(i, h.Seat) is not null) || (e.Quarrel.A >= 0 && (Seated(i, e.Quarrel.A) is null || Seated(i, e.Quarrel.B) is null)) || (!e.Alive && e.People.Count + e.Hopefuls.Count > 0)) p.Add($"empire {i} has an impossible table");
+            if (e.Regard.Any(r => r is < -100 or > 100) || e.Vote is < 0 or > No || (!Voting && (e.Vote != 0 || e.Pledged)) || e.Bargains.Select(b => b.To).Distinct().Count() < e.Bargains.Count || (!e.Alive && e.Bargains.Count > 0)) p.Add($"empire {i} has impossible bargains or votes");
             if (Pacts(i) > MaxPacts + 1) p.Add($"empire {i} has too many pacts");
         }
         if (Swarm.Flocks.Exists(f => f.Life <= 0) || Systems.Exists(s => s.Dim is < 0 or > 1000) || (SwarmAwake && (Swarm.Brood <= 0 || Systems[Swarm.Nest].Owner >= 0))) p.Add("the duskwings are impossible");
+        if (Moot.Laws.Count > R.LawRoom || Moot.Laws.Select(l => (l.Motion, l.Target)).Distinct().Count() < Moot.Laws.Count || (Voting && Moot.Motion < 0) || (Meeting && Moot.Chair < 0)) p.Add("the Moot is impossible");
         foreach (var c in Colonies)
         {
             if (c.Owner != Systems[Planets[c.Planet].System].Owner) p.Add($"colony on planet {c.Planet} and its system have different owners");

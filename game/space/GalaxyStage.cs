@@ -32,7 +32,7 @@ public partial class GalaxyStage : Node3D
         _areaPaint = Art.Shade("territory"); _area = this.Put(new PlaneMesh { Size = Vector2.One * Half * 2 }, _areaPaint, new Vector3(0, -2.2f, 0));
         _lanes = this.Put(new ArrayMesh(), Art.Shade("lane"));
         _routes = this.Put(new ArrayMesh(), Art.Shade("route"));
-        _bonds = this.Put(new ArrayMesh(), Art.Shade("bond")); _trails = this.Put(new ArrayMesh(), Art.Shade("trail"));
+        _bonds = this.Put(new ArrayMesh(), Art.Shade("bond")); _trails = this.Put(new ArrayMesh(), Art.Shade("trail")); _spokes = this.Put(new ArrayMesh(), Art.Shade("bond"));
         _stars = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("sun_sprite"), 0);
         _marks = this.Many(new PlaneMesh { Size = Vector2.One * 2 }, Art.Shade("mark"), 160);
         _flashes = this.Many(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("flash"), 64);
@@ -63,6 +63,8 @@ public partial class GalaxyStage : Node3D
 
         var ties = new HashCode(); ties.Add(v.Game); foreach (var (e, x) in Voices(v)) { ties.Add(e.Id); ties.Add(x.Seat); ties.Add(x.Tension / 4); foreach (int s in x.Systems) ties.Add(s); } foreach (var (e, a, b, grief) in Minds(v)) { ties.Add(e); ties.Add(a); ties.Add(b); ties.Add(grief); } int bonds = ties.ToHashCode(); if (bonds != _tied) { _tied = bonds; Bonds(v); }
 
+        var m0 = v.Moot; var talk = new HashCode(); talk.Add(v.Game); talk.Add(m0.Stage); talk.Add(m0.Seat); foreach (var e in v.Empires) { talk.Add(e.Alive); talk.Add(e.Capital); talk.Add(m0.Votes[e.Id]); } int said = talk.ToHashCode(); if (said != _said) { _said = said; Spokes(v); }
+
         var going = new HashCode(); going.Add(v.Game); foreach (var f in v.Fleets) if (f.Owner == v.Human && f.Path.Length > 0) { going.Add(f.From); foreach (int s in f.Path) { going.Add(s); going.Add(v.Me!.Enemies.Contains(v.Systems[s].Owner)); } } int gone = going.ToHashCode(); if (gone != _gone) { _gone = gone; Trails(v); }
 
         foreach (var f in _fleets.Values) f.Seen = false;
@@ -87,6 +89,28 @@ public partial class GalaxyStage : Node3D
         }
         st.Commit(mesh); _lanes.Mesh = mesh;
     }
+
+    private int _said; private MeshInstance3D _spokes = null!; private Craft? _assembly;
+    /// <summary>The hall of the Moot over its star, and light from every capital to it in the colour of how it votes.</summary>
+    private void Spokes(Snapshot v)
+    {
+        var m = v.Moot; bool open = m.Seat >= 0 && m.Stage != Space4X.Sim.MootStage.Closed; var mesh = new ArrayMesh(); if (!open) { _assembly?.QueueFree(); _assembly = null; _spokes.Mesh = mesh; return; }
+        if (_assembly is null) AddChild(_assembly = Art.Model("assembly", -1)); _assembly.Position = _at[m.Seat] + Vector3.Up * Unit * .50f; _assembly.Scale = Vector3.One * Unit * .16f; bool votes = m.Stage == Space4X.Sim.MootStage.Voting; _assembly.Work = votes ? 3 : 1;
+        var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles); bool any = false; const int steps = 18;
+        foreach (var e in v.Empires.Where(e => e.Alive && e.Capital != m.Seat))
+        {
+            any = true; var tint = !votes ? Looks.Of(e.Id).Darkened(.35f) : m.Votes[e.Id] switch { 1 => new Color(.30f, 1, .50f), 2 => new Color(1, .36f, .22f), _ => new Color(.62f, .70f, .95f) }; var c = new Color(tint, votes ? .28f : .05f);
+            Vector3 a = _assembly.Position, b = _at[e.Capital] + Vector3.Up * Unit * .05f, side = (b - a).Normalized().Cross(Vector3.Up).Normalized(); float l = a.DistanceTo(b); Vector3 Along(float t) => a.Lerp(b, t) + Vector3.Up * l * .16f * 4 * t * (1 - t);
+            for (int k = 0; k < steps; k++)
+            {
+                float t = k / (float)steps, u = (k + 1) / (float)steps; Vector3 p = Along(t), q = Along(u), w = side * Unit * (votes ? .10f : .045f);
+                foreach (var (at, uv) in new[] { (p - w, new Vector2(0, t * l)), (p + w, new Vector2(1, t * l)), (q + w, new Vector2(1, u * l)), (p - w, new Vector2(0, t * l)), (q + w, new Vector2(1, u * l)), (q - w, new Vector2(0, u * l)) }) { st.SetColor(c); st.SetUV(uv); st.AddVertex(at); }
+            }
+        }
+        if (any) st.Commit(mesh); _spokes.Mesh = mesh;
+    }
+    /// <summary>Whether the hall of the Moot stands on the map.</summary>
+    public bool HasAssembly => _assembly is not null;
 
     private int _tied, _gone; private MeshInstance3D _trails = null!; private readonly Dictionary<int, Standard> _standards = [];
     /// <summary>Where the fleets of the player are going: arrows that run along the lanes, and turn to fire when there is an enemy at the end.</summary>

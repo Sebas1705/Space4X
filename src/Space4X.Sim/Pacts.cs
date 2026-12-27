@@ -14,9 +14,9 @@ public sealed partial class World
     /// <summary>What each partner earns every month of power, ore and insight. The smaller partner sets the size, so both earn the same. Nothing while the way is cut.</summary>
     public long Trade(int a, int b)
     {
-        if (!Allied(a, b) || TradeRoute(a, b) is null) return 0;
+        if (!Allied(a, b) || InForce(Motion.Sanction, a) || InForce(Motion.Sanction, b) || TradeRoute(a, b) is null) return 0;
         int x = 0, y = 0; foreach (var c in Colonies) { if (c.Owner == a) x++; else if (c.Owner == b) y++; }
-        return (long)R.TradePerColony * Math.Min(x, y) * Trust(a, b) / 100;
+        return (long)R.TradePerColony * Math.Min(x, y) * Trust(a, b) / 100 * (100 + Law(Motion.OpenRoads)) / 100;
     }
 
     /// <summary>The way of the freighters between two capitals, both included: the fewest jumps that avoid the enemies of either and every siege. Null when there is none.</summary>
@@ -46,7 +46,7 @@ public sealed partial class World
 
     private void EndPact(int a, int b)
     {
-        SetPact(a, b, false);
+        SetPact(a, b, false); Think(b, a, -R.PactRegard);
         Empires[a].Since[b] = Empires[b].Since[a] = Day; // the truce runs from here: nobody is attacked by a partner of yesterday
         Events.Add(new(Day, EventKind.PactEnded, a, b)); GoHome(a, b);
     }
@@ -58,7 +58,7 @@ public sealed partial class World
         {
             if (p == attacker || !Allied(p, victim) || AtWar(p, attacker)) continue;
             if (Allied(p, attacker)) SetPact(p, attacker, false);
-            SetWar(p, attacker, true); Empires[p].Helping[attacker] = victim + 1;
+            SetWar(p, attacker, true); Empires[p].Helping[attacker] = victim + 1; Think(victim, p, R.HelpRegard); Think(attacker, p, -R.HelpRegard);
             Events.Add(new(Day, EventKind.Joined, p, attacker, victim));
         }
     }

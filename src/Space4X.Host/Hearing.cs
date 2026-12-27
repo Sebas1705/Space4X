@@ -17,7 +17,9 @@ public static class Hearing
             EventKind.Decided => !mine ? null : e.B % 2 == 0 ? name : "event.DecidedBadly",
             EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.PactSigned or EventKind.PactEnded => me || watch ? name : null,
             EventKind.Joined => me || watch || e.B == human ? name : null,
-            EventKind.PactOffered => human >= 0 && e.A == human ? name : null,
+            EventKind.PactOffered or EventKind.BargainOffered or EventKind.BargainRefused => human >= 0 && e.A == human ? name : null, EventKind.BargainStruck => human >= 0 && (mine || e.A == human) ? name : null,
+            EventKind.SystemCeded => watch || mine || e.B == human ? name : null, EventKind.ChairTaken => mine ? name : null,
+            EventKind.MootOpened or EventKind.MotionMoved or EventKind.MotionPassed or EventKind.MotionFailed or EventKind.LawEnded or EventKind.MootClosed => name, // it binds everybody
             EventKind.Battle => here ? name : null,
             EventKind.SystemTaken => mine || watch ? name : e.B == human ? "event.SystemLost" : null,
             EventKind.WorkLost => mine || e.B == human || watch ? name : null,
@@ -37,8 +39,8 @@ public static class Hearing
     public static int Weight(string cue) => cue switch
     {
         "event.Victory" or "event.Defeat" => 9, "event.SwarmWoke" or "event.SwarmStirred" or "event.SwarmEnded" or "event.SwarmLeft" => 8, "event.StarDark" => 7, "event.FlockSlain" or "event.GlowChanged" => 5, "event.WarDeclared" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
-        "event.SystemTaken" or "event.PeaceSigned" or "event.PactOffered" or "event.PactSigned" or "event.PactEnded" or "event.WorkStage" or "event.WorkBegun" => 6,
-        "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.Reformed" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
+        "event.MootOpened" or "event.MotionPassed" or "event.MotionFailed" or "event.BargainStruck" or "event.SystemTaken" or "event.PeaceSigned" or "event.PactOffered" or "event.PactSigned" or "event.PactEnded" or "event.WorkStage" or "event.WorkBegun" => 6,
+        "event.BargainOffered" or "event.BargainRefused" or "event.MotionMoved" or "event.ChairTaken" or "event.MootClosed" or "event.SystemCeded" or "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.Reformed" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
         "event.TechDone" or "event.Colonized" or "event.Signal" => 4, "event.Claimed" or "event.Battle" => 3, "event.Surveyed" => 2, _ => 1,
     };
 }

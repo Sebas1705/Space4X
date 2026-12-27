@@ -36,7 +36,9 @@ public sealed record RulesDef(
     int SwarmYear, int SwarmRoll, int SwarmEarly, int SwarmHold, int SwarmStage, int SwarmWarn, int SwarmRing, int SwarmLife, int SwarmGrow, int SwarmYears, int SwarmBrood, int SwarmLoss, int SwarmBite, int SwarmSpeed, int SwarmBreed, int SwarmFlocks, int SwarmFeed, int SwarmFed, int SwarmHeal,
     int SwarmDark, int SwarmRally, int SwarmShare, int SwarmPrize, int SwarmGlass, int SwarmGlassDays, int VeilCost, int VeilLight, int BeaconLight, int BeaconAttack, int GlowDays,
     int SeatDays, int PersonDays, int PersonGrudge, int PersonMerit, int PersonYoung, int PersonOld, int PersonLeast, int PersonMost, int TrustFade, int QuarrelDays, int QuarrelPause, int QuarrelBoon, int QuarrelWon, int QuarrelLost, int QuarrelNeither,
-    int StateDays, int StateChange, int StateUnrest, int StatePeace, int StateGrief);
+    int StateDays, int StateChange, int StateUnrest, int StatePeace, int StateGrief,
+    int BargainDays, int LessonDays, int BargainRegard, int PactRegard, int WarRegard, int HelpRegard, int LossRegard, int VoteRegard, int RegardFade,
+    int MootDay, int MootRest, int MootCall, int MootVote, int LawRoom, int MotionPause);
 
 /// <summary>The rules as data. Amounts are thousandths; durations are days; everything else is whole numbers or percentages.</summary>
 public sealed class Content
@@ -52,6 +54,7 @@ public sealed class Content
     public required TalentDef[] Faults { get; init; }
     public required CreedDef[] Creeds { get; init; }
     public required StateDef[] States { get; init; }
+    public required MotionDef[] Motions { get; init; }
     public required RulesDef Rules { get; init; }
     public ulong Hash { get; private set; }
 
@@ -89,7 +92,7 @@ public sealed class Content
         catch (JsonException e) { throw new InvalidDataException("Invalid content: " + e.Message, e); }
         c.Validate();
         // Hash the parsed rules, not the text: line endings and spacing do not matter.
-        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Templates, c.Seats, c.Faults, c.Creeds, c.States, c.Rules }));
+        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Templates, c.Seats, c.Faults, c.Creeds, c.States, c.Motions, c.Rules }));
         return c;
     }
 
@@ -129,6 +132,7 @@ public sealed class Content
         Need(Faults.Length > 1 && Faults.Select(f => f.Effect).Distinct().Count() == Faults.Length && Faults.All(f => f.Percent > 0), "faults must be different");
         Need(Creeds.Length == Enum.GetValues<Creed>().Length && Creeds.Select((c, i) => (int)c.Id == i && c.Rival != c.Id && Creeds[(int)c.Rival].Rival == c.Id && c.Likes.Length == Enum.GetValues<Deed>().Length && c.Boon.Percent > 0).All(x => x), "every creed must be there, in order, with a rival that answers");
         Need(States.Length == Enum.GetValues<State>().Length && States.Select((s, i) => (int)s.Id == i && s.Amount > 0 && s.Price >= 0 && s.Gifts.All(g => g.Percent is not 0 and > -100)).All(x => x), "every state must be there, in order");
+        Need(Motions.Length == Enum.GetValues<Motion>().Length && Motions.Select((m, i) => (int)m.Id == i && m.Amount is > 0 and < 100 && m.Days > 0).All(x => x), "every motion must be there, in order");
         Need(Rules.PersonOld < Rules.PersonLeast && Rules.PersonYoung <= Rules.PersonOld && Rules.PersonLeast <= Rules.PersonMost, "people must sit before they are old");
         Need(Rules.RegionAsk < Rules.RegionLast && Rules.RegionLast < 100 && Rules.RegionJumps > 1, "a region asks before it warns, and warns before it leaves");
         Need(typeof(RulesDef).GetProperties().All(p => p.PropertyType != typeof(int) || (int)p.GetValue(Rules)! > 0), "rules must be positive");

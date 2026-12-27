@@ -27,7 +27,7 @@ public class SoundTests
         {
             WorldEvent e = kind switch
             {
-                EventKind.PactOffered => new(1, kind, 1, 0, 2),
+                EventKind.PactOffered or EventKind.BargainOffered or EventKind.BargainRefused => new(1, kind, 1, 0, 2),
                 EventKind.Seceded => new(1, kind, 1, 2, 0),
                 EventKind.GlowChanged => new(1, kind, 1, (int)Glow.Beacon),
                 _ => new(1, kind, 0, 2, 2),

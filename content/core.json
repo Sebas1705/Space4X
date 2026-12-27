@@ -103,6 +103,16 @@
     { "id": "ledger", "creed": "horizon", "amount": 10, "price": 0, "gifts": [ { "effect": "power", "percent": 6 }, { "effect": "shipCost", "percent": -20 } ] },
     { "id": "watch", "creed": "blade", "amount": 100, "price": 10, "gifts": [ { "effect": "shipCost", "percent": 10 }, { "effect": "insight", "percent": -5 } ] }
   ],
+  "motions": [
+    { "id": "openRoads", "amount": 40, "days": 7200 },
+    { "id": "sharedArchives", "amount": 12, "days": 7200 },
+    { "id": "commonChest", "amount": 15, "days": 5400 },
+    { "id": "dearShips", "amount": 30, "days": 5400 },
+    { "id": "longTruce", "amount": 1, "days": 2520 },
+    { "id": "sanction", "amount": 15, "days": 3600 },
+    { "id": "slowGate", "amount": 25, "days": 5400 },
+    { "id": "commonShield", "amount": 25, "days": 5400 }
+  ],
   "rules": {
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
     "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
@@ -122,6 +132,8 @@
     "veilCost": 20, "veilLight": 30, "beaconLight": 150, "beaconAttack": 25, "glowDays": 360,
     "seatDays": 360, "personDays": 720, "personGrudge": 8, "personMerit": 8000, "personYoung": 28, "personOld": 50, "personLeast": 62, "personMost": 82, "trustFade": 4,
     "quarrelDays": 360, "quarrelPause": 2880, "quarrelBoon": 1800, "quarrelWon": 20, "quarrelLost": 15, "quarrelNeither": 8,
-    "stateDays": 3600, "stateChange": 720, "stateUnrest": 15, "statePeace": 3600, "stateGrief": 720
+    "stateDays": 3600, "stateChange": 720, "stateUnrest": 15, "statePeace": 3600, "stateGrief": 720,
+    "bargainDays": 360, "lessonDays": 7200, "bargainRegard": 6, "pactRegard": 15, "warRegard": 40, "helpRegard": 25, "lossRegard": 5, "voteRegard": 6, "regardFade": 4,
+    "mootDay": 9000, "mootRest": 900, "mootCall": 120, "mootVote": 360, "lawRoom": 3, "motionPause": 3600
   }
 }

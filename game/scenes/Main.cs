@@ -196,6 +196,7 @@ public partial class Main : Control
         if (_map.Chosen.Count > 0) _map.Chosen.IntersectWith(now.Fleets.Where(f => f.Owner == now.Human).Select(f => f.Id));
         if (told && _find.Visible && _host.Alerts.TryPeek(out var answer) && answer.Kind == EventKind.Decided && answer.A == _findAt && _host.Alerts.TryDequeue(out _)) ShowDecided(answer);
         else if (told && _find.Visible && _host.Alerts.TryPeek(out answer) && answer.Kind == EventKind.RegionAnswered && answer.A == _regionAt && _host.Alerts.TryDequeue(out _)) ShowAnswered(answer);
+        else if (told && _find.Visible && _deal >= 0 && _host.Alerts.TryPeek(out answer) && (answer.Kind == EventKind.BargainStruck && answer.A == _deal || answer.Kind == EventKind.BargainRefused && answer.Empire == _deal) && _host.Alerts.TryDequeue(out _)) ShowBargained(answer);
         else if (told && !_alert.Visible && !_find.Visible && !_shade.Visible && _host.Alerts.TryDequeue(out var alert)) ShowAlert(alert);
         if (_fit > 0) { _fit--; _alert.ResetSize(); PlaceAlert(); }
         if (_findFit > 0) { _findFit--; _find.ResetSize(); PlaceFind(); } // text in columns knows its height only once it knows its width
@@ -210,6 +211,8 @@ public partial class Main : Control
     private void ShowAlert(WorldEvent e)
     {
         if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; } if (e.Kind is EventKind.RegionAsked or EventKind.RegionWarned) { OpenRegion(e.A); return; } if (e.Kind == EventKind.RegionAnswered) { ShowAnswered(e); return; } if (e.Kind == EventKind.SeatOpen) { OpenSeat(e.A); return; } if (e.Kind == EventKind.Quarrelled) { OpenQuarrel(); return; } if (e.Kind is EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.SwarmEnded) { OpenSwarm(e.Kind == EventKind.SwarmEnded ? e : null); return; }
+        if (e.Kind == EventKind.BargainOffered) { if (_shown!.Offers.Any(o => o.With == e.Empire && !o.Mine)) OpenDeal(e.Empire); else _host.Resume(); return; } if (e.Kind is EventKind.BargainStruck or EventKind.BargainRefused) { Say(e.Kind == EventKind.BargainStruck ? Texts.Get("deal.done") : Texts.Get("deal.refused", Texts.Empire(_shown!, e.Empire))); _host.Resume(); return; }
+        if (e.Kind is EventKind.MotionPassed or EventKind.MotionFailed or EventKind.MootOpened) { OpenMoot(e); return; } if (e.Kind is EventKind.ChairTaken or EventKind.MotionMoved) { if (Waits(_shown!)) OpenMoot(); else _host.Resume(); return; }
         var v = _shown!; int place = e.Kind switch { EventKind.SystemTaken or EventKind.StarDark or EventKind.WorkStage or EventKind.WorkLost or EventKind.Seceded or EventKind.PromiseBroken => e.A, EventKind.Victory when e.B == 1 => v.Empires[e.Empire].Work.At, EventKind.WarDeclared or EventKind.PactOffered => v.Empires[e.Empire].Capital, EventKind.Joined => v.Empires[e.Empire == v.Human ? e.A : e.Empire].Capital, _ => -1 };
         _alertText.Text = e.Kind == EventKind.Joined ? e.Empire == v.Human ? Texts.Get("al.Joined.me", Texts.Empire(v, e.A), Texts.Empire(v, e.B)) : Texts.Get("al.Joined.them", Texts.Empire(v, e.Empire), Texts.Empire(v, e.B))
             : e.Kind == EventKind.StarDark ? Texts.Get("al.StarDark", Texts.SystemName(v.Seed, e.A), C.Rules.SwarmDark * v.Systems[e.A].Dim / 100) : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), v.Me!.Rule.Truce / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get(e.B == 1 ? "al.win.1" : "al.win") : Texts.Get(e.B == 1 ? "al.lose.1" : "al.lose", Texts.Empire(v, e.Empire)) : e.Kind is EventKind.WorkStage or EventKind.WorkLost ? Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), Texts.SystemName(v.Seed, e.A), e.B, C.Rules.WorkStages) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind is EventKind.SystemTaken or EventKind.Seceded or EventKind.PromiseBroken ? Texts.SystemName(v.Seed, e.A) : "");
@@ -279,6 +282,11 @@ public partial class Main : Control
             for (int s = 0; s < C.Seats.Length; s++) if (me.Council.Waits[s] >= 0) { int seat = s; yield return new(Texts.Get("warn.seat", PersonTexts.Office(s)), () => OpenSeat(seat), Icon: "Advisors", Order: new(CommandKind.Appoint, v.Human, seat)); }
             if (me.Council.A >= 0) yield return new(Texts.Get("warn.quarrel"), () => OpenQuarrel(), Icon: "warn", Order: new(CommandKind.TakeSide, v.Human));
             foreach (var p in me.Council.People) if (p.Trust < 15) yield return new(Texts.Get("warn.person", PersonTexts.Name(p)), () => { SetTab(Tab.Advisors); WriteTexts(); }, Icon: "warn");
+        }
+        if (!Has(Duties.Diplomacy))
+        {
+            foreach (var o in v.Offers) if (!o.Mine && o.No == Refusal.None) { int from = o.With; yield return new(Texts.Get("warn.deal", Texts.Empire(v, from)), () => OpenDeal(from), Icon: "deal", Order: new(CommandKind.AnswerBargain, v.Human, from)); }
+            if (Waits(v)) yield return new(v.Moot.Stage == MootStage.Calling ? Texts.Get("warn.chair") : Texts.Get("warn.vote", DealTexts.Motion(v, v.Moot.Motion, v.Moot.Target)), () => OpenMoot(), Icon: "moot", Order: new(CommandKind.Vote, v.Human));
         }
         Act Open(string text, Tab t) => new(text, () => { SetTab(t); WriteTexts(); }, Icon: "warn");
         if (me.Research < 0 && Enumerable.Range(0, C.Techs.Length).Any(t => v.Can(new(CommandKind.Research, v.Human, t)) == Refusal.None)) yield return Open(Texts.Get("warn.research"), Tab.Research);

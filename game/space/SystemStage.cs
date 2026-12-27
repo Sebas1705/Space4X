@@ -56,7 +56,7 @@ public partial class SystemStage : Node3D
 
     public void Open(Snapshot v, int system)
     {
-        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _reign = ""; _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = _moot = _call = null; _torch = null; _look = null; _found = null; _beside = null; _beam = null;
+        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _reign = ""; _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = _moot = _call = _assembly = null; _lawRings.Clear(); _torch = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
         _tint = tint; _sunSize = size; _dim = s.Dim / 100f; Forget(); _all.Put(Unit, _sun = Art.Shade("star", ("tint", tint), ("dim", _dim))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, _corona = Art.Shade("corona", ("tint", tint), ("core", .19f), ("dim", _dim))).Scale = Vector3.One * size / .19f;
@@ -144,7 +144,7 @@ public partial class SystemStage : Node3D
         }
         foreach (var gate in _gates) ((StandardMaterial3D)gate.Ring.MaterialOverride).AlbedoColor = Looks.Of(v.Systems[gate.System].Owner) * 1.5f;
         Work(v, s, size: 5.2f * Looks.StarSize(v.Seed, _system)); Keep(ref _post, _halo is null && s.Owner >= 0 && _globes.All(g => g.Port is null), s.Owner < 0 ? "" : "port_" + _content.Species[v.Empires[s.Owner].Species].Id, s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
-        Roost(v); Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s);
+        Roost(v); Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s); Assembly(v);
     }
 
     /// <summary>What an empire believes in can be seen: every school has its machine at the capital, forts guard every system and drills work where nobody lives.</summary>
@@ -177,6 +177,22 @@ public partial class SystemStage : Node3D
         _heat = r.Tension / 100f; _asking = r.Asks >= 0; if (!IsInstanceValid(_torch) || _torch!.GetParent() != _moot) { _torch = new OmniLight3D { Position = new Vector3(0, 1.1f, 0), OmniRange = 5, OmniAttenuation = .8f }; _moot.AddChild(_torch); _call = Art.Model("signal", -1); _call.Position = new Vector3(0, 1.8f, 0); _moot.AddChild(_call); }
         _call!.Visible = _asking && s.Owner == v.Human; _moot.Work = .6f + 4 * _heat * _heat;
     }
+
+    private Craft? _assembly; private readonly List<MeshInstance3D> _lawRings = [];
+    /// <summary>The hall of the Moot, with a ring of light over it for every law in force. While it votes, the ship of every empire waits at its gates.</summary>
+    private void Assembly(Snapshot v)
+    {
+        var m = v.Moot; Keep(ref _assembly, m.Seat == _system && m.Stage != MootStage.Closed, "assembly", -1, 1.5f, _all); if (_assembly is null) { _lawRings.Clear(); return; }
+        while (_lawRings.Count > m.Laws.Length) { _lawRings[^1].QueueFree(); _lawRings.RemoveAt(_lawRings.Count - 1); }
+        while (_lawRings.Count < m.Laws.Length) { float r = 1.15f - .22f * _lawRings.Count; _lawRings.Add(_assembly.Put(new TorusMesh { InnerRadius = r - .03f, OuterRadius = r, Rings = 80, RingSegments = 8 }, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1.9f, 1.5f, .8f) }, new Vector3(0, 1.75f + .34f * _lawRings.Count, 0))); }
+        _assembly.Work = m.Stage == MootStage.Voting ? 3 : 1; string want = string.Join(",", v.Empires.Where(e => e.Alive).Select(e => e.Id)); if (_guests == want && _assembly.GetNodeOrNull("guests") is not null) return; _guests = want; _assembly.GetNodeOrNull("guests")?.Free(); var all = new Node3D { Name = "guests" }; _assembly.AddChild(all);
+        int i = 0; foreach (var e in v.Empires.Where(e => e.Alive).Take(8)) { float a = Mathf.Tau * i++ / 8; var c = Art.Model("explorer", e.Id); c.Scale = Vector3.One * .22f; c.Position = new Vector3(Mathf.Cos(a) * 2.75f, -.12f, Mathf.Sin(a) * 2.75f); c.Rotation = new Vector3(0, -a + Mathf.Pi / 2, 0); c.Thrust = .05f; all.AddChild(c); }
+    }
+    private string _guests = "";
+    public Vector3? AssemblyAt => _assembly is null ? null : _assembly.Position;
+    /// <summary>How many laws and guests are to be seen at the hall of the Moot.</summary>
+    public (int Laws, int Guests) AtAssembly => (_lawRings.Count, _assembly?.GetNodeOrNull("guests")?.GetChildCount() ?? 0);
+    private void TurnAssembly() { if (_assembly is null) return; float a = (float)_clock * .02f + 2.2f, r = Mathf.Max(13, Edge * .30f); _assembly.Position = new Vector3(Mathf.Cos(a) * r, 5.2f + .15f * Mathf.Sin((float)_time * .3f), Mathf.Sin(a) * r); _assembly.Rotation = new Vector3(.08f, (float)_time * .05f, .04f); for (int i = 0; i < _lawRings.Count; i++) _lawRings[i].Rotation = new Vector3(.12f * Mathf.Sin((float)_time * .5f + i), 0, .12f * Mathf.Cos((float)_time * .4f + i)); }
 
     /// <summary>Where the hall of the region is, if its seat is here.</summary>
     public Vector3? HallAt => _moot is null ? null : _moot.Position;
@@ -342,7 +358,7 @@ public partial class SystemStage : Node3D
             float s = snap || b.Fresh ? 1 : 1 - Mathf.Exp(-1.6f * delta); var sway = new Vector3(Mathf.Sin((float)_time * .5f + b.Goal.X), Mathf.Sin((float)_time * .37f + b.Goal.Z), Mathf.Cos((float)_time * .43f + b.Goal.Y)) * (fight ? .35f : .07f); if (fight) sway = b.Type switch { 0 => Weave(b), 2 => sway * .3f, _ => sway }; var before = b.Craft.Position;
             b.Craft.Position = b.Craft.Position.Lerp(b.Goal + sway, s); float moved = b.Craft.Position.DistanceTo(before) / Mathf.Max(delta, .001f); if (b.Fresh) { b.Craft.Basis = Basis.LookingAt(b.Way, Vector3.Up).Scaled(b.Craft.Scale); b.Fresh = false; } else Face(b.Craft, b.Way, delta * 1.5f); b.Craft.Thrust = Mathf.Clamp(.25f + moved * .3f, 0, 1.2f);
         }
-        Shells(v, boats, fight, delta); Fight(v, boats, war, delta); Flutter(v, boats, delta, snap); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); Draw();
+        Shells(v, boats, fight, delta); Fight(v, boats, war, delta); Flutter(v, boats, delta, snap); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); TurnAssembly(); Draw();
     }
 
     private MeshInstance3D? _lode; private float _cut;

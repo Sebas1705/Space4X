@@ -13,8 +13,10 @@ namespace Space4X.Ai;
 /// <param name="Avoid">A school it never takes (for measuring whether its rival is as good).</param>
 /// <param name="Glow">What it always is to the duskwings (for measuring whether the choice matters); null to choose by itself.</param>
 /// <param name="People">How it chooses who sits at its table (for measuring whether that matters).</param>
+/// <param name="Deals">Bargains with others.</param>
+/// <param name="Votes">Puts motions to the Moot and votes there.</param>
 /// <param name="Standing">Leads its navy with banners and hardly any other order (for measuring whether they are as good as orders by hand).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1, Glow? Glow = null, Picks People = Picks.Best);
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1, Glow? Glow = null, Picks People = Picks.Best, bool Deals = true, bool Votes = true);
 /// <summary>How a bot fills its table: by what the people are worth to it, by chance, or badly on purpose.</summary>
 public enum Picks { Best, Random, Worst }
 public enum Answers { Best, Random, Last }
@@ -44,7 +46,8 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         int turn = w.Day + me; // empires think on different days
         if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.People)) Appoint(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Regions)) Hear(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
         if (turn % (3 * Economy) == 0 && w.SwarmUp && On(Duties.Diplomacy)) Shine(w);
-        if (turn % Strategy == 0 && On(Duties.Diplomacy)) Diplomacy(w);
+        if (turn % Economy == 0 && On(Duties.Diplomacy)) { Answer(w); Meet(w); }
+        if (turn % Strategy == 0 && On(Duties.Diplomacy)) { Diplomacy(w); Propose(w); }
         if (style.Standing) { if (turn % (3 * Economy) == 0 && On(Duties.Fleets)) Banners(w); }
         else if (turn % 5 == 0 && On(Duties.Fleets)) Command(w);
     }
@@ -271,7 +274,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         // A clear advantage is worth a war; after decades of peace an even chance is enough.
         int target = -1; long weakest = mine * 10 / Math.Max(9, (w.Ruled(me, State.Watch) ? 12 : 13) - quiet / 1800);
         for (int o = 0; o < w.Empires.Count; o++)
-            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Truce(me) && Touches(w, o) && !w.Allied(me, o) && (Close(w, o) ? Defence(w, o) * 6 / 10 : Defence(w, o)) is var s && s < weakest) { target = o; weakest = s; }
+            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Truce(me) && Touches(w, o) && !w.Allied(me, o) && (Close(w, o) ? Defence(w, o) * 6 / 10 : Defence(w, o)) * (100 + w.Regard(me, o) / 3) / 100 is var s && s < weakest) { target = o; weakest = s; }
         if (target >= 0) Do(w, CommandKind.DeclareWar, target);
     }
 
@@ -284,22 +287,66 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     private const long Threat = 500_000; // a navy that can start a war
     private const int Loyal = 3600; // a signature is worth ten years, unless the partner is about to take the galaxy
 
+    /// <summary>Says yes or no to everything that has been proposed to it.</summary>
+    public void Answer(World w)
+    {
+        Haggle? table = null;
+        for (int o = 0; o < w.Empires.Count; o++)
+        {
+            if (o == me || w.Offered(o, me) is not { } b) continue; Side give = Side.Of(b.Give), ask = Side.Of(b.Ask);
+            bool yes = style.Deals && w.CanBargain(o, me, give, ask) == Refusal.None && (table ??= new Haggle(w)).Weigh(me, o, give, ask) >= 100; Do(w, CommandKind.AnswerBargain, o, yes ? 1 : 0); if (yes) table = null;
+        }
+    }
+
+    /// <summary>One proposal at a time, to whoever it brings the most with.</summary>
+    private void Propose(World w)
+    {
+        if (!style.Deals || w.Day < 1800) return; var table = new Haggle(w); int to = -1; (Side Give, Side Ask, long Gain) best = default;
+        for (int o = 0; o < w.Empires.Count; o++) if (o != me && w.Empires[o].Alive && !w.Spoke(me, o) && w.Offered(o, me) is null && w.Regard(me, o) > -60 && table.Best(me, o) is { } x && x.Gain > best.Gain) { best = x; to = o; }
+        if (to >= 0) Do(w, CommandKind.OfferBargain, to, best.Give.Packed, best.Ask.Packed);
+    }
+
+    /// <summary>In the chair it moves what brings it the most and can win; else it votes by what it gains.</summary>
+    private void Meet(World w)
+    {
+        if (!style.Votes) return; var m = w.Moot;
+        if (m.Stage == (int)MootStage.Calling && m.Chair == me)
+        {
+            var table = new Haggle(w); int motion = -1, target = -1; long most = Haggle.Mild;
+            for (int k = 0; k < w.Content.Motions.Length; k++) for (int t = -1; t < (k == (int)Motion.Sanction ? w.Empires.Count : 0); t++)
+            {
+                if (w.CanMove(me, k, t) != Refusal.None) continue; long s = table.Stand(me, k, t); if (s <= 0) continue; var (yes, no) = table.Forecast(k, t, me); if (yes <= no) s /= 4;
+                if (s > most) { most = s; motion = k; target = t; }
+            }
+            if (motion >= 0) Do(w, CommandKind.Propose, motion, target);
+        }
+        else if (w.Voting && !w.Empires[me].Pledged)
+        {
+            long s = new Haggle(w).Stand(me, m.Motion, m.Target); int vote = s > Haggle.Mild ? World.Yes : s < -Haggle.Mild ? World.No : 0; if (vote != w.Empires[me].Vote) Do(w, CommandKind.Vote, vote);
+        }
+    }
+
+    /// <summary>Whether an empire would sign a pact with another: never with whoever is about to win.</summary>
+    internal static bool Welcome(World w, int me, int o, Style style) => !(w.Holds(o) * 100 > w.Systems.Count * 40 || (!style.Peaceful && Close(w, o))) && w.Regard(me, o) > -30;
+
     /// <summary>Peaceful empires always want partners. The others want them while somebody is far stronger than they are, and never that one.</summary>
     private void Partners(World w, long mine)
     {
-        var e = w.Empires[me]; int first = me; long most = mine;
-        for (int o = 0; o < w.Empires.Count; o++) if (w.Empires[o].Alive && Strength(w, o) is var s && s > most) { first = o; most = s; }
-        bool afraid = first != me && most >= Threat && most * 10 > mine * 16;
+        var e = w.Empires[me]; int feared = Feared(me, [.. Enumerable.Range(0, w.Empires.Count).Select(o => o == me ? mine : Strength(w, o))]);
         for (int o = 0; o < w.Empires.Count; o++)
         {
             if (o == me || !w.Empires[o].Alive || w.AtWar(me, o)) continue;
             bool big = w.Holds(o) * 100 > w.Systems.Count * 40 || (!style.Peaceful && Close(w, o)); // whoever is about to win has no friends
-            bool want = !big && (style.Peaceful || w.Ruled(me, State.Round) || (afraid && o != first));
+            bool want = !big && Seeks(w, me, o, feared, style);
             if (w.Allied(me, o)) { if (!want && (big || w.Day - e.Pact[o] >= Loyal)) Do(w, CommandKind.LeavePact, o); }
             else if (want && e.PactOffer[o] == 0) Do(w, CommandKind.OfferPact, o);
             else if (!want && e.PactOffer[o] == 1) Do(w, CommandKind.LeavePact, o);
         }
     }
+
+    /// <summary>The strongest empire when it is far stronger than this one, or -1.</summary>
+    internal static int Feared(int me, long[] navy) { int first = me; for (int o = 0; o < navy.Length; o++) if (navy[o] > navy[first]) first = o; return first != me && navy[first] >= Threat && navy[first] * 10 > navy[me] * 16 ? first : -1; }
+    internal static bool Seeks(World w, int me, int o, int feared, Style style) => style.Peaceful || w.Ruled(me, State.Round) || (feared >= 0 && o != feared);
 
     private bool Touches(World w, int other)
     {

@@ -37,7 +37,8 @@ public partial class Main
 
     private string Why(Command c, Refusal r) => (c.Kind, r) switch
     {
-        (CommandKind.DeclareWar, Refusal.NotAllowed) => T(_shown?.Me?.Rule is { State: State.Round, Change: 0 } ? "no.round" : "no.truce"), (CommandKind.Reform, Refusal.Busy) => T("no.reform.busy"), (CommandKind.Reform, Refusal.NotAllowed) => T("no.reform.war"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", _shown?.Me?.Rule.PactRoom ?? World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"), (CommandKind.BeginWork, Refusal.NotAllowed) => T("no.work", Rules.WorkTechs), (CommandKind.BeginWork, Refusal.BadTarget) => T("no.work.place"),
+        (CommandKind.DeclareWar, Refusal.NotAllowed) => _shown?.Moot.Laws.Any(l => l.Motion == (int)Motion.LongTruce) == true ? T("no.war.long") : T(_shown?.Me?.Rule is { State: State.Round, Change: 0 } ? "no.round" : "no.truce"), (CommandKind.Reform, Refusal.Busy) => T("no.reform.busy"), (CommandKind.Reform, Refusal.NotAllowed) => T("no.reform.war"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", _shown?.Me?.Rule.PactRoom ?? World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"), (CommandKind.BeginWork, Refusal.NotAllowed) => T("no.work", Rules.WorkTechs), (CommandKind.BeginWork, Refusal.BadTarget) => T("no.work.place"),
+        (CommandKind.OfferBargain or CommandKind.AnswerBargain, _) => T("no.OfferBargain." + r), (CommandKind.Vote, _) => T("no.Vote"), (CommandKind.Propose, Refusal.Full) => T("no.Propose.Full", C.Rules.LawRoom), (CommandKind.Propose, Refusal.Busy or Refusal.NotAllowed) => T("no.Propose." + r),
         (CommandKind.Survey or CommandKind.Claim or CommandKind.Move, Refusal.OutOfReach) => T("no.reach." + c.Kind), _ => T("no." + r),
     };
 
@@ -336,6 +337,7 @@ public partial class Main
     private void EmpiresPage(Page p, Snapshot v)
     {
         p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Text(T("ways"), Colors.White, 17); p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); p.Bar(T("work"), me0.Work.At < 0 ? T("m.of", me0.Techs, C.Rules.WorkTechs) : T("m.of", me0.Work.Stage, C.Rules.WorkStages), me0.Work.At < 0 ? 0 : (me0.Work.Stage + me0.Work.Percent / 100.0) / C.Rules.WorkStages, new Color("ffd27a")); p.Note(me0.Work.At < 0 ? T("work.need", C.Rules.WorkTechs, me0.Techs) : T("work.text")); }
+        MootPart(p, v);
         foreach (var e in v.Empires)
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
@@ -346,6 +348,7 @@ public partial class Main
             var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));
             if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : new Color("ffd27a")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
             if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (v.Me is null && e.Pacts.Length > 0) p.Note(T("pacts", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With))))); if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }
+            Regarded(p, e); { int to = e.Id; bool asks0 = v.Offers.Any(o => o.With == to && !o.Mine); if (asks0) p.Text(T("warn.deal", Empire(v, to)), Good); p.Buttons(new Act(T("deal"), () => OpenDeal(to), !Has(Duties.Diplomacy), asks0, Has(Duties.Diplomacy) ? T("locked") : T("deal.tip"), "deal")); }
             var others = e.Pacts.Where(x => x.With != v.Human).Select(x => Empire(v, x.With)).ToArray(); if (others.Length > 0) p.Note(T(others.Length < e.Pacts.Length ? "pacts.also" : "pacts", string.Join(", ", others)));
             bool war = me.Enemies.Contains(e.Id); int since = v.Day - me.Since[e.Id], truce = me.Rule.Truce - since;
             if (me.Pacts.FirstOrDefault(x => x.With == e.Id) is { } pact)

@@ -224,7 +224,7 @@ public sealed partial class World
             long dealt = 0;
             for (int a = 0; a < n; a++)
             {
-                if (size[a] == 0) continue; long fire = 0, factor = Force(a, place, size[a], hungry[a]) * (Carries(a) ? 100 + R.BeaconAttack : 100) / 100;
+                if (size[a] == 0) continue; long fire = 0, factor = Force(a, place, size[a], hungry[a]) * (Carries(a) ? 100 + R.BeaconAttack : 100) / 100 * (100 + Law(Motion.CommonShield)) / 100;
                 for (int t = 0; t < types; t++) fire += (long)ships[a, t] * Content.Ships[t].Attack * factor * Math.Min(size[a], R.CommandWidth) / size[a] * R.FirePercent / 100;
                 fire = Math.Min(fire, life - dealt); dealt += fire; Empires[a].Deed += fire;
             }

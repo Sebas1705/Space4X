@@ -199,13 +199,13 @@ public sealed partial class World
         foreach (var e in Empires)
         {
             Array.Resize(ref e.AtWar, born + 1); Array.Resize(ref e.PeaceOffer, born + 1); Array.Resize(ref e.Pact, born + 1); Array.Resize(ref e.PactOffer, born + 1);
-            Array.Resize(ref e.Stake, born + 1); Array.Resize(ref e.Lost, born + 1); Array.Resize(ref e.Helping, born + 1); Array.Resize(ref e.Since, born + 1); e.Since[born] = Day;
+            Array.Resize(ref e.Stake, born + 1); Array.Resize(ref e.Lost, born + 1); Array.Resize(ref e.Helping, born + 1); Array.Resize(ref e.Since, born + 1); Array.Resize(ref e.Regard, born + 1); e.Since[born] = Day;
         }
         int count = born + 1;
         var free = new Empire
         {
             Species = main.Species, Capital = capital, State = OtherState(id), Settled = Day, Parent = id, Seat = r.Seat, Techs = [.. old.Techs], Surveyed = [.. old.Surveyed], Seen = [.. old.Seen], AtWar = new bool[count], PeaceOffer = new int[count],
-            Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(Day, count).ToArray(),
+            Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(Day, count).ToArray(), Regard = new int[count], Taught = old.Taught,
         };
         for (int s = 0; s < 4; s++) { long part = old.Stock[s] * people / Math.Max(1, all); old.Stock[s] -= part; free.Stock[s] = part; }
         Empires.Add(free); old.Regions.Remove(r);
@@ -222,7 +222,7 @@ public sealed partial class World
         Array.Resize(ref _fromCapital, count); _fromCapital[born] = Jumps(SystemOf(capital));
         for (int t = 0; t < Content.Ships.Length; t++) Launch(born, SystemOf(capital), t, Math.Max(1, R.RegionMilitia * colonies.Count / Content.Ships.Length));
         foreach (var other in old.Regions) Ease(other, -R.RegionExample); // the others have seen that it can be done
-        SetWar(id, born, true); free.PeaceOffer[id] = 1; GoHome(id, born); // they only want to be left alone
+        SetWar(id, born, true); Think(id, born, -R.WarRegard); Think(born, id, -R.WarRegard); free.PeaceOffer[id] = 1; GoHome(id, born); // they only want to be left alone
         Events.Add(new(Day, EventKind.Seceded, born, r.Seat, id));
     }
 }

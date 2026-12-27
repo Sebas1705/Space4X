@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0 - 2026-12-27
+
+- Bargain with any empire: one thing for one thing. Power, ore, food, a lesson, an empty system, a truce, a pact, peace, a war or a vote.
+- A pair of scales stands between you and the other people and leans as you change the offer. "What is fair?" finds the least that they accept.
+- Other empires make you offers too, and your people say whether they are good.
+- Every empire has an opinion of you. Friends give better prices.
+- From year 25 the Moot meets. The chair goes round, and whoever has it puts a motion to the vote. What the Moot decides binds everybody for some years: eight laws, from open borders to a sanction.
+- Vote, or buy the votes of others.
+- The Moot has a hall in space, with a ring of light for each law. On the map, light in the colour of each vote runs from every capital to it.
+- 16 new sounds. The guide tells you when it is worth voting.
+- Saves of earlier versions cannot be opened.
+
 ## 0.17.0 - 2026-12-27
 
 - Choose how your empire is ruled, in the menu, beside its species. There are four ways, and each one changes a rule and asks for something in return.

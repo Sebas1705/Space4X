@@ -25,6 +25,8 @@ public static class Icons
         ["speed3"] = "<path d='M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6l6 6-6 6z' fill='#dfe9ff'/>", ["speed4"] = "<path d='M2 6l6 6-6 6zM9 6l6 6-6 6zM16 6v12M20 6v12' fill='#dfe9ff'/>",
         ["find"] = "<path d='M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='#ffd27a' fill-opacity='.35' stroke='#ffd27a'/><circle cx='12' cy='12' r='1.8' fill='#fff'/>",
         ["pact"] = "<circle cx='8.500' cy='12' r='6' stroke='#ffd27a'/><circle cx='15.500' cy='12' r='6'/><path d='M12 7.200a6 6 0 0 1 0 9.600 6 6 0 0 1 0-9.600z' fill='#ffd27a' fill-opacity='.5' stroke='none'/>",
+        ["deal"] = "<path d='M12 3v18M7 21h10M4 7l16-2' stroke='#ffd27a'/><path d='M1.500 14 4 7l2.500 7c-1 2-4 2-5 0zM17.500 12 20 5l2.500 7c-1 2-4 2-5 0z' fill='#ffd27a' fill-opacity='.35'/>",
+        ["moot"] = "<path d='M2.500 14c1 5 5 7.500 9.500 7.500s8.500-2.500 9.500-7.500z' fill='#ffd27a' fill-opacity='.35' stroke='#ffd27a'/><path d='M5 14c0-7 2-10 4-11M19 14c0-7-2-10-4-11M12 14V8'/><circle cx='12' cy='6' r='1.600' fill='#ffd27a' stroke='#ffd27a'/>",
         ["region"] = "<path d='M4 20h16M6 20v-7M10 20v-7M14 20v-7M18 20v-7M4 13h16l-8-4z'/><path d='M12 9V3l5 1.800-5 1.800' stroke='#ffd27a' fill='#ffd27a' fill-opacity='.6'/>",
         ["swarm"] = "<path d='M12 8c-2-5-7-6-10-5 0 5 3 9 8 9-3 1-5 4-4 8 3 0 5-3 6-6 1 3 3 6 6 6 1-4-1-7-4-8 5 0 8-4 8-9-3-1-8 0-10 5z' fill='#c9b6ff' fill-opacity='.35' stroke='#c9b6ff'/><circle cx='6.500' cy='7' r='1.300' fill='#ffb45e' stroke='none'/><circle cx='17.500' cy='7' r='1.300' fill='#ffb45e' stroke='none'/><path d='M12 7v9'/>",
         ["star"] = "<circle cx='12' cy='12' r='4.500' fill='#dfe9ff' fill-opacity='.4'/><path d='M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'/>",

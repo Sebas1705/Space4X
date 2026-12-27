@@ -113,6 +113,11 @@ public static class Art
     public static Craft Model(string name, int empire)
     {
         if (name.StartsWith("threshold")) { var ring = new Halo(empire, 4.6f); ring.Set(float.Parse(name.Split('/')[1], System.Globalization.CultureInfo.InvariantCulture), false, false); ring.Put(Ball(1), Shade("star", ("tint", new Color(1, .82f, .55f)))).Scale = Vector3.One * 4.4f; return new Craft("threshold", ring); }
+        if (name == "ware_system")
+        {
+            var sun = new Node3D(); sun.Put(Ball(.42f), Shade("star", ("tint", new Color(1, .82f, .55f)))); for (int i = 0; i < 3; i++) { var way = new Node3D { Name = "turn_wheel" + i, Rotation = new Vector3(.2f * i - .2f, 0, .15f) }; sun.AddChild(way); float r = .72f + .26f * i; way.Put(new TorusMesh { InnerRadius = r - .008f, OuterRadius = r + .008f, Rings = 64, RingSegments = 6 }, Light(new Color(.5f, .8f, 1.3f))); way.Put(Ball(.09f + .02f * i, 24), new StandardMaterial3D { AlbedoColor = Looks.Plain[i * 2] * 1.6f, Roughness = .8f }, new Vector3(r, 0, 0)); }
+            return new Craft(name, sun);
+        }
         if (name is "rift" or "signal") { var here = new Node3D(); here.Put(new QuadMesh { Size = Vector2.One * 2 }, Shade(name)); return new Craft(name, here); }
         if (!Scenes.TryGetValue(name, out var scene)) Scenes[name] = scene = GD.Load<PackedScene>($"res://models/{name}.glb");
         var body = scene.Instantiate<Node3D>(); foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire);
@@ -179,7 +184,8 @@ public partial class Craft : Node3D
 {
     private readonly List<(Node3D Node, string Kind, Transform3D Still, float Phase)> _turning = []; private readonly List<MeshInstance3D> _flames = [];
     private static readonly CylinderMesh Cone = new() { TopRadius = .12f, BottomRadius = .82f, Height = 4, CapTop = false, CapBottom = false, RadialSegments = 20, Rings = 1 };
-    public float Thrust = 1, Work = 1; private float _time = GD.Randf() * 100;
+    public float Thrust = 1, Work = 1; /// <summary>How far the beam of the scales leans to the left, in radians.</summary>
+    public float Tilt; private float _time = GD.Randf() * 100;
     public Vector3? Aim; // where its guns point, in the space of the world
 
     public Craft(string name, Node3D body)
@@ -201,7 +207,7 @@ public partial class Craft : Node3D
         foreach (var (n, kind, still, phase) in _turning)
         {
             var rest = still.Basis;
-            if (Breathe(n, kind, still, phase)) continue;
+            if (Breathe(n, kind, still, phase)) continue; if (kind == "beam") { n.Basis = new Basis(Vector3.Back, Tilt) * rest; continue; } if (kind == "pan") { n.Basis = new Basis(Vector3.Back, -Tilt) * rest; continue; }
             if (kind == "wheel") n.Basis = new Basis(Vector3.Up, (_time * .3f + phase) * Work * ((n.Name.ToString()[^1] & 1) == 0 ? 1 : -1)) * rest;
             else if (kind == "ring") n.Basis = rest * new Basis(Name == "station" ? Vector3.Up : Vector3.Back, _time * .22f * Work);
             else if (kind == "crane") n.Position = new Vector3(0, n.Position.Y, 2.6f * Mathf.Sin(_time * .5f * Work + phase));

@@ -45,9 +45,9 @@ public partial class Main
         var size = _advice.Size; Callable.From(() => { _advice.ResetSize(); if (_advice.Size != size) PlaceGuide(); }).CallDeferred();
     }
 
-    private bool Fits(Hint h, Command c) => c.Kind == h.Order.Kind && c.Kind switch { CommandKind.RaiseBanner or CommandKind.RaiseWork or CommandKind.SetGlow or CommandKind.TakeSide => true, CommandKind.Decide or CommandKind.AnswerRegion or CommandKind.SetGovernor => c.A == h.Order.A, CommandKind.Research when h.Order.A < C.Techs.Length => c.A < C.Techs.Length, _ => c.A == h.Order.A };
+    private bool Fits(Hint h, Command c) => c.Kind == h.Order.Kind && c.Kind switch { CommandKind.RaiseBanner or CommandKind.RaiseWork or CommandKind.SetGlow or CommandKind.TakeSide or CommandKind.Vote => true, CommandKind.Decide or CommandKind.AnswerRegion or CommandKind.SetGovernor => c.A == h.Order.A, CommandKind.Research when h.Order.A < C.Techs.Length => c.A < C.Techs.Length, _ => c.A == h.Order.A };
     /// <summary>Whether a button is the one that the guide means, and not only one that would do.</summary>
-    private static bool Means(Hint h, Act a) => h.Ask == Ask.Hand ? a.Hand == h.Hand : a.Order is { } c && c.Kind == h.Order.Kind && (c.Kind == CommandKind.RaiseBanner ? c.A == h.Order.A && c.C == h.Order.C : c.A == h.Order.A && (h.Free || c.Kind == CommandKind.RaiseWork || c.B == h.Order.B));
+    private static bool Means(Hint h, Act a) => h.Ask == Ask.Hand ? a.Hand == h.Hand : a.Order is { } c && c.Kind == h.Order.Kind && (c.Kind == CommandKind.Vote || (c.Kind == CommandKind.RaiseBanner ? c.A == h.Order.A && c.C == h.Order.C : c.A == h.Order.A && (h.Free || c.Kind == CommandKind.RaiseWork || c.B == h.Order.B)));
 
     /// <summary>The system where a step takes place, or -1.</summary>
     private int PlaceOf(Hint h) => h.Ask != Ask.Order ? -1 : h.Order.Kind switch { CommandKind.Claim => h.Order.A, CommandKind.Colonize => _shown!.Planets[h.Order.A].System, CommandKind.SetGovernor => _shown!.Colonies[h.Order.A].System, _ => -1 };
@@ -57,7 +57,7 @@ public partial class Main
     /// <summary>Opens the place where the step is done; the player still does it.</summary>
     private void Lead(Hint h)
     {
-        if (h.Order.Kind == CommandKind.Decide && h.Free) { OpenFind(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.AnswerRegion && h.Free) { OpenRegion(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.Appoint) { OpenSeat(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.TakeSide) { OpenQuarrel(); WriteTexts(); return; } if (h.Order.Kind == CommandKind.SetGlow) { OpenSwarm(); WriteTexts(); return; }
+        if (h.Order.Kind == CommandKind.Decide && h.Free) { OpenFind(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.AnswerRegion && h.Free) { OpenRegion(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.Appoint) { OpenSeat(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.TakeSide) { OpenQuarrel(); WriteTexts(); return; } if (h.Order.Kind == CommandKind.Vote) { OpenMoot(); WriteTexts(); return; } if (h.Order.Kind == CommandKind.SetGlow) { OpenSwarm(); WriteTexts(); return; }
         int place = PlaceOf(h); if (place >= 0) { if (_map.Inside >= 0 && _map.Inside != place) _map.Leave(); if (_map.Inside < 0) _map.Centre(place); Choose(place); SetTab(Tab.System); } else SetTab(PageOf(h));
         if (h.Order.Kind == CommandKind.Research && h.Ask == Ask.Order && h.Order.A < C.Techs.Length) _tech = SkyOf(h.Order.A); _aimed = ""; WriteTexts();
     }
