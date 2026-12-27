@@ -24,7 +24,7 @@ public static class Program
             case "fleets": return FleetTest();
             case "banners": return BannerTest();
             case "ships": return ShipTest();
-            case "finds": return Finds(); case "stories": return Telling.Run(content, games, seed, systems, empires, many);
+            case "finds": return Finds(); case "stories": return Telling.Run(content, games, seed, systems, empires, many); case "dwellers": return Neighbouring.Run(content, games, seed, systems, empires, many);
             case "peace": return Peace(); case "seat": return Peace(false);
             case "research": return Research();
             case "schools": return Schools();

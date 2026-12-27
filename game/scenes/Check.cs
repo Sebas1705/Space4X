@@ -37,6 +37,9 @@ public partial class Main
     private static System.Collections.Generic.IEnumerable<T> All<T>(Node at) where T : Node => at.GetChildren().SelectMany(c => All<T>(c).Concat(c is T t ? [t] : []));
 
     /// <summary>Finds a visible, enabled button by its text, scrolls to it and clicks it with the mouse.</summary>
+    /// <summary>Closes a card about the inhabitants that a scene about something else does not wait for, and goes on at this speed.</summary>
+    private void GoOn(int speed) { if (_find.Visible && _dweller >= 0) CloseFind(false); if (_host.Speed == 0 && !_find.Visible && !_alert.Visible) _host.Speed = speed; }
+
     private async Task Push(Node where, string text, int which = 0)
     {
         await Frames(3); var b = All<Button>(where).Where(x => x.IsVisibleInTree() && (x.Text == text || (x.Text == "" && x.TooltipText == text))).Skip(which).FirstOrDefault();
@@ -63,7 +66,7 @@ public partial class Main
         try
         {
             await Frames(2); GD.Print(FormattableString.Invariant($"START {Time.GetTicksMsec() / 1000.0:F1} s until the menu")); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "sound,picture,opinion,tempers,guide,guide-sizes,roles,banners,species,play,finds,research,stories,pacts,deals,moot,regions,work,swarm,people,states,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("guide", Guided), ("guide-sizes", GuidedElsewhere), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("tempers", Tempered), ("stories", Tales), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("deals", Dealt), ("moot", Met), ("regions", Regions), ("work", Threshold), ("swarm", Swarmed), ("people", Peopled), ("states", Ruled), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed), ("cost", Cost), ("picture", Pictures), ("opinion", Opinions) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
+            string only = Arg("--only", "sound,picture,opinion,tempers,guide,guide-sizes,roles,banners,species,play,finds,research,stories,pacts,deals,moot,regions,work,swarm,dwellers,people,states,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("guide", Guided), ("guide-sizes", GuidedElsewhere), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("tempers", Tempered), ("stories", Tales), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("deals", Dealt), ("moot", Met), ("regions", Regions), ("work", Threshold), ("swarm", Swarmed), ("dwellers", Inhabited), ("people", Peopled), ("states", Ruled), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed), ("cost", Cost), ("picture", Pictures), ("opinion", Opinions) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
             foreach (var (name, part) in parts) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
@@ -99,8 +102,8 @@ public partial class Main
 
         // Run the clock until there is a navy, then command it by hand.
         await Push(_tabs, Texts.Get("tab.Fleets")); _host.Speed = 3;
-        ulong end = Time.GetTicksMsec() + 20_000; while (Now.Fleets.Where(f => f.Owner == 0).Sum(f => f.Size) < 3 && Time.GetTicksMsec() < end) { if (Now.Colonies[0].Queue.Count(q => q.Ship) < 2 && Now.Me!.Stock[1] > 60_000) _host.OrderShips(0, 1); await Frames(5); _alert.Visible = false; _host.Speed = 3; }
-        _host.Speed = 0; await Frames(10); var fleet = Now.Fleets.First(f => f.Owner == 0); await Push(_page, Texts.Get("select")); Expect(_map.Chosen.Count == 1, "a fleet can be chosen from the list");
+        ulong end = Time.GetTicksMsec() + 20_000; while (Now.Fleets.Where(f => f.Owner == 0).Sum(f => f.Size) < 3 && Time.GetTicksMsec() < end) { if (Now.Colonies[0].Queue.Count(q => q.Ship) < 2 && Now.Me!.Stock[1] > 60_000) _host.OrderShips(0, 1); await Frames(5); _alert.Visible = false; GoOn(3); _host.Speed = 3; }
+        _host.Speed = 0; _host.Alerts.Clear(); await Frames(10); CloseFind(false); var fleet = Now.Fleets.First(f => f.Owner == 0); await Push(_page, Texts.Get("select")); Expect(_map.Chosen.Count == 1, "a fleet can be chosen from the list");
         _map.Chosen.Clear(); _map.Centre(fleet.From); await Frames(2); await Click(_map.GlobalPosition + _map.PositionOf(Now.Fleets.First(f => f.Id == fleet.Id))); Expect(_map.Chosen.Contains(fleet.Id), "and with a click on the map");
         int to = Now.Systems.Select((s, i) => (s, i)).First(x => x.s.Owner == 0 && x.i != fleet.From).i; await ClickSystem(to, MouseButton.Right); await Until(() => Now.Fleets.First(f => f.Id == fleet.Id).Path.LastOrDefault(-1) == to, "a right click sends it"); await Picture("fleets");
         int far = Now.Empires[1].Capital; await ClickSystem(far, MouseButton.Right); await Until(() => _status.Text == Texts.Get("no.reach.Move"), "a closed border is explained");

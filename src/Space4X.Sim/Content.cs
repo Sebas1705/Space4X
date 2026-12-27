@@ -38,7 +38,9 @@ public sealed record RulesDef(
     int SeatDays, int PersonDays, int PersonGrudge, int PersonMerit, int PersonYoung, int PersonOld, int PersonLeast, int PersonMost, int TrustFade, int QuarrelDays, int QuarrelPause, int QuarrelBoon, int QuarrelWon, int QuarrelLost, int QuarrelNeither,
     int StateDays, int StateChange, int StateUnrest, int StatePeace, int StateGrief,
     int BargainDays, int LessonDays, int BargainRegard, int PactRegard, int WarRegard, int HelpRegard, int LossRegard, int VoteRegard, int RegardFade,
-    int MootDay, int MootRest, int MootCall, int MootVote, int LawRoom, int MotionPause);
+    int MootDay, int MootRest, int MootCall, int MootVote, int LawRoom, int MotionPause,
+    int FolkLife, int FolkGift, int FolkGain, int FolkRest, int FolkFriend, int FolkTrust, int FolkWelcome, int FolkPeople, int FolkFear, int FolkShame,
+    int RaidYear, int RaidDays, int RaidLife, int RaidReach, int RaidStay, int RaidTake, int RaidPrice, int RaidPeace, int RaidHire, int RaidTalk, int RaidPrize, int GuardLife, int GuardLessons, int GuardGear, int GuardPrize);
 
 /// <summary>The rules as data. Amounts are thousandths; durations are days; everything else is whole numbers or percentages.</summary>
 public sealed class Content
@@ -57,6 +59,7 @@ public sealed class Content
     public required CreedDef[] Creeds { get; init; }
     public required StateDef[] States { get; init; }
     public required MotionDef[] Motions { get; init; }
+    public required DwellerDef[] Dwellers { get; init; }
     public required RulesDef Rules { get; init; }
     public ulong Hash { get; private set; }
 
@@ -95,7 +98,7 @@ public sealed class Content
         catch (JsonException e) { throw new InvalidDataException("Invalid content: " + e.Message, e); }
         c.AddChapters(); c.Validate();
         // Hash the parsed rules, not the text: line endings and spacing do not matter.
-        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Templates, c.Seats, c.Faults, c.Creeds, c.States, c.Motions, c.Rules, Waits = c.Finds.Select(f => new { f.Story, f.From, f.To, f.Other, f.At }) }));
+        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Templates, c.Seats, c.Faults, c.Creeds, c.States, c.Motions, c.Dwellers, c.Rules, Waits = c.Finds.Select(f => new { f.Story, f.From, f.To, f.Other, f.At }) }));
         return c;
     }
 
@@ -163,6 +166,7 @@ public sealed class Content
         Need(Creeds.Length == Enum.GetValues<Creed>().Length && Creeds.Select((c, i) => (int)c.Id == i && c.Rival != c.Id && Creeds[(int)c.Rival].Rival == c.Id && c.Likes.Length == Enum.GetValues<Deed>().Length && c.Boon.Percent > 0).All(x => x), "every creed must be there, in order, with a rival that answers");
         Need(States.Length == Enum.GetValues<State>().Length && States.Select((s, i) => (int)s.Id == i && s.Amount > 0 && s.Price >= 0 && s.Gifts.All(g => g.Percent is not 0 and > -100)).All(x => x), "every state must be there, in order");
         Need(Motions.Length == Enum.GetValues<Motion>().Length && Motions.Select((m, i) => (int)m.Id == i && m.Amount is > 0 and < 100 && m.Days > 0).All(x => x), "every motion must be there, in order");
+        Unique(Dwellers.Select(d => d.Id), "inhabitant"); Need(Enum.GetValues<DwellerKind>().All(k => Dwellers.Any(d => d.Kind == k)) && Dwellers.All(d => d.Kind == DwellerKind.Raiders ? d.Percent == 0 : d.Percent > 0) && Dwellers.All(d => (d.Kind == DwellerKind.Folk) == (d.Likes != Fondness.None) && (d.Kind == DwellerKind.Folk) == Species.Any(s => s.Id == d.Species)), "a people needs relatives and something it likes, and only raiders give nothing");
         Need(Rules.PersonOld < Rules.PersonLeast && Rules.PersonYoung <= Rules.PersonOld && Rules.PersonLeast <= Rules.PersonMost, "people must sit before they are old");
         Need(Rules.PrecedentWeight <= 100 && Rules.PrecedentLevy <= 40, "a precedent weighs up to 100 points and frees nobody from more than 40 percent");
         Need(Rules.RegionAsk < Rules.RegionLast && Rules.RegionLast < 100 && Rules.RegionJumps > 1, "a region asks before it warns, and warns before it leaves");

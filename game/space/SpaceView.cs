@@ -96,7 +96,7 @@ public partial class SpaceView : Control
         int to = _next; _next = -2; _follow = _escort = -1; if (to == Inside || View is null) return; Inside = to; _stars.Visible = to < 0; _near.Visible = to >= 0; _hover = -1;
         if (to >= 0) { _near.Open(View, to); _want = new Rig { Pitch = .46f, Yaw = _now.Yaw + .35f, Distance = Mathf.Clamp(_near.Edge * 1.9f, 80, 230) }; _now = _want.Copy(); _now.Distance *= 1.45f; _now.Pitch += .25f; }
         else { _want = _galaxy.Copy(); _now = _want.Copy(); _now.Distance *= .6f; }
-        if (_admire && to >= 0 && _near.Main(View) is { } main) { Follow(main.Planet); _want.Distance = main.Radius * 6.2f; _want.Pitch = .16f; } _admire = false; if (_then >= 0) { Follow(_then); _then = -1; } if (_wings) { _wings = false; if (to >= 0) FollowSwarm(); } if (_visit) { _visit = false; if (to >= 0) FollowFind(); } if (_call) { _call = false; if (to >= 0) FollowHall(); } if (_meet) { _meet = false; if (to >= 0) FollowMoot(); } if (Instant) Snap(); Entered?.Invoke(to);
+        if (_admire && to >= 0 && _near.Main(View) is { } main) { Follow(main.Planet); _want.Distance = main.Radius * 6.2f; _want.Pitch = .16f; } _admire = false; if (_then >= 0) { Follow(_then); _then = -1; } if (_wings) { _wings = false; if (to >= 0) FollowSwarm(); } if (_lodge) { _lodge = false; if (to >= 0) FollowDweller(); } if (_visit) { _visit = false; if (to >= 0) FollowFind(); } if (_call) { _call = false; if (to >= 0) FollowHall(); } if (_meet) { _meet = false; if (to >= 0) FollowMoot(); } if (Instant) Snap(); Entered?.Invoke(to);
     }
 
     /// <summary>The camera follows a world.</summary>
@@ -111,6 +111,9 @@ public partial class SpaceView : Control
     /// <summary>The camera goes to the hall of the Moot.</summary>
     public void VisitMoot(int system) { if (Inside == system) FollowMoot(); else { _meet = true; Enter(system); } }
     private void FollowMoot() { if (_near.AssemblyAt is not { } at) return; _follow = Assembly; _escort = -1; _want.Distance = 13; _want.Pitch = .34f; Sunny(at); } private bool _meet; private const int Assembly = -5;
+    /// <summary>The camera goes to whoever lives in a system.</summary>
+    public void VisitDweller(int system) { if (Inside == system) FollowDweller(); else { _lodge = true; Enter(system); } }
+    private void FollowDweller() { if (_near.DwellerAt is not { } at) return; _follow = Lodge; _escort = -1; _want.Distance = 10; _want.Pitch = .24f; Sunny(at); } private bool _lodge; private const int Lodge = -6;
     private const int Found = -3, Hall = -4; private bool _visit, _call;
     /// <summary>The camera goes to the hall of a region.</summary>
     public void VisitHall(int system) { if (Inside == system) FollowHall(); else { _call = true; Enter(system); } }
@@ -213,7 +216,7 @@ public partial class SpaceView : Control
         if (_next != -2) { _fade = Mathf.Min(1, _fade + real * 3.4f); if (_fade >= 1) Switch(); } else _fade = Mathf.Max(0, _fade - real * 1.8f);
         var view = GetViewportRect().Size; _veil.Size = view; _veil.Position = Vector2.Zero; _veil.Color = new Color(0, 0, 0, _fade); _veil.Visible = _fade > 0;
         _still += dt; if (_still > 5 && !Instant && Inside >= 0) _want.Yaw += dt * .012f; // space drifts by when nobody touches it
-        if (Inside >= 0 && _next == -2) _want.Target = _follow == Assembly ? _near.AssemblyAt ?? Vector3.Zero : _follow == Hall ? _near.HallAt ?? Vector3.Zero : _follow == Found ? _near.Thing ?? Vector3.Zero : _near.Globes.FirstOrDefault(g => g.Planet == _follow) is { } g ? _near.At(g) : _escort >= 0 && _near.Navies.Any() ? _near.Navies.Aggregate(Vector3.Zero, (a, n) => a + n.At) / _near.Navies.Count() : Vector3.Zero;
+        if (Inside >= 0 && _next == -2) _want.Target = _follow == Lodge ? _near.DwellerAt ?? Vector3.Zero : _follow == Assembly ? _near.AssemblyAt ?? Vector3.Zero : _follow == Hall ? _near.HallAt ?? Vector3.Zero : _follow == Found ? _near.Thing ?? Vector3.Zero : _near.Globes.FirstOrDefault(g => g.Planet == _follow) is { } g ? _near.At(g) : _escort >= 0 && _near.Navies.Any() ? _near.Navies.Aggregate(Vector3.Zero, (a, n) => a + n.At) / _near.Navies.Count() : Vector3.Zero;
         float s = Instant ? 1 : 1 - Mathf.Exp(-6 * dt); _now.Target = _now.Target.Lerp(_want.Target, s); _now.Yaw = Mathf.Lerp(_now.Yaw, _want.Yaw, s); _now.Pitch = Mathf.Lerp(_now.Pitch, _want.Pitch, s); _now.Distance = Mathf.Exp(Mathf.Lerp(Mathf.Log(_now.Distance), Mathf.Log(_want.Distance), s));
         var way = new Vector3(Mathf.Sin(_now.Yaw) * Mathf.Cos(_now.Pitch), Mathf.Sin(_now.Pitch), Mathf.Cos(_now.Yaw) * Mathf.Cos(_now.Pitch)); _camera.LookAtFromPosition(_now.Target + way * _now.Distance, _now.Target, Mathf.Abs(_now.Pitch) > 1.55f ? Vector3.Forward : Vector3.Up);
         float near = Inside >= 0 ? .15f : .5f, tall = 2 * near * Tan; var middle = Names ? GlobalPosition + Size / 2 : view * new Vector2(view.X < 1250 ? .5f : .70f, .5f); var off = (middle - view / 2) / view.Y * tall; _camera.SetFrustum(tall, new Vector2(-off.X, off.Y), near, 1500);
@@ -228,6 +231,8 @@ public partial class SpaceView : Control
         foreach (var f in chosen.Take(40)) { var from = PositionOf(f); foreach (int next in f.Path) { var to = PositionOf(next); DrawDashedLine(from, to, new Color(1, 1, 1, .7f), 1.8f, 7); from = to; } }
         foreach (var f in _stars.Fleets) if (f.Size >= 12) Label(Screen(f.At) + new Vector2(12, -6), f.Size.ToString(System.Globalization.CultureInfo.InvariantCulture), 12, Looks.Of(f.Owner).Lightened(.35f));
         bool all = _now.Distance < _stars.Unit * 7; if (v.Swarm is { Stage: not Space4X.Sim.SwarmStage.Over } swarm) Label(PositionOf(swarm.Nest) + new Vector2(0, -30), Texts.Get("swarm.nest"), 13, new Color("c9b6ff"), true);
+        foreach (var d in v.Dwellers) if (d is { Known: true, Stage: Space4X.Sim.Dwelling.Free }) Label(PositionOf(d.System) + new Vector2(0, -26), DwellerTexts.Name(d), 12, Main.Ink(DwellerTexts.Kind(d)), true);
+        foreach (var (id, at) in _stars.Raids) if (v.Dwellers[id].Raid is { Homeward: false }) Label(Screen(at) + new Vector2(0, -16), Texts.Get("dw.raid.label"), 13, Main.Ink(Space4X.Sim.DwellerKind.Raiders), true);
         if (v.Moot is { Seat: >= 0, Stage: not Space4X.Sim.MootStage.Closed } moot) Label(PositionOf(moot.Seat) + new Vector2(0, -58), Texts.Get("moot"), 14, Skin.Gold, true);
         for (int i = 0; i < v.Systems.Length; i++)
         {
@@ -248,6 +253,8 @@ public partial class SpaceView : Control
             Label(p + new Vector2(0, r + 18), WorldName(v, g.Planet), 14, w.Colony >= 0 ? Looks.Of(o).Lightened(.4f) : new Color("aab4ca"), true); if (w.Colony >= 0) Label(p + new Vector2(0, r + 34), Texts.Short(v.Colonies[w.Colony].Population), 12, new Color("98a2ba"), true);
         }
         if (_near.Thing is { } thing) Label(Screen(thing) + new Vector2(0, 40), _near.ThingName is { } id ? Texts.Get("find." + id) : Texts.Get("signal"), 14, Skin.Gold, true);
+        if (_near.DwellerAt is { } home && _near.DwellerHere < v.Dwellers.Length) Label(Screen(home) + new Vector2(0, 16 + 2.4f / Tan / _camera.GlobalPosition.DistanceTo(home) * GetViewportRect().Size.Y / 2), DwellerTexts.Name(v.Dwellers[_near.DwellerHere]), 15, Main.Ink(DwellerTexts.Kind(v.Dwellers[_near.DwellerHere])), true);
+        if (_near.RogueMiddle is { } band && v.Dwellers.Any(d => d.Raid is { } r && (r.At == Inside || r.To == Inside))) Label(Screen(band) + new Vector2(0, -28), Texts.Get("dw.raid.label"), 14, Main.Ink(Space4X.Sim.DwellerKind.Raiders), true);
         if (_near.HallAt is { } hall) Label(Screen(hall) + new Vector2(0, 14 + .5f * 2 / Tan / _camera.GlobalPosition.DistanceTo(hall) * GetViewportRect().Size.Y / 2), Texts.Get("region", Texts.SystemName(v.Seed, Inside)), 13, Skin.Gold, true);
         if (_near.AssemblyAt is { } moot) Label(Screen(moot) + new Vector2(0, 16 + 2.6f / Tan / _camera.GlobalPosition.DistanceTo(moot) * GetViewportRect().Size.Y / 2), Texts.Get("moot"), 15, Skin.Gold, true);
         if (_near.HasRing && v.Empires.FirstOrDefault(e => e.Work.At == Inside) is { } maker) Label(Screen(new Vector3(Mathf.Sin(_now.Yaw), 0, Mathf.Cos(_now.Yaw)) * Halo.Radius) + new Vector2(0, 14 + 1.9f / Tan / _now.Distance * GetViewportRect().Size.Y / 2), Texts.Get("work.label", maker.Work.Stage, _content.Rules.WorkStages), 15, Looks.Of(maker.Id).Lightened(.45f), true);

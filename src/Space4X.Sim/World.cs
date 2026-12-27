@@ -5,8 +5,9 @@ public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, Pea
     SwarmStirred, SwarmWoke, StarDark, FlockSlain, SwarmEnded, GlowChanged,
     SeatOpen, PersonGrew, PersonLeft, Quarrelled,
     Reformed,
-    BargainOffered, BargainStruck, BargainRefused, SystemCeded, MootOpened, ChairTaken, MotionMoved, MotionPassed, MotionFailed, LawEnded, MootClosed, Met }
-/// <summary>Something worth telling the player. Met: A the other empire, B the system where they meet. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Bargain…: who offers, A to whom; BargainRefused: who refuses, A whose offer. SystemCeded: who gives it, A the system, B to whom. Motion… and LawEnded: the chair, A the motion, B its target. Events are not part of the state: they never influence the simulation.</summary>
+    BargainOffered, BargainStruck, BargainRefused, SystemCeded, MootOpened, ChairTaken, MotionMoved, MotionPassed, MotionFailed, LawEnded, MootClosed, Met,
+    DwellerMet, FolkFriend, FolkJoined, FolkTaken, Defied, RaidSent, Raided, RaidBeaten, RaidSold, LairBroken, GuardianHeard, GuardianBroken }
+/// <summary>Something worth telling the player. Of the inhabitants, A is always which of them. FolkFriend: B the friend before. RaidSent: Empire is who will be robbed and B where. Raided: B thousands taken. RaidBeaten: B where. RaidSold: Empire has hired them and B was the prey. GuardianHeard: B lessons so far. Met: A the other empire, B the system where they meet. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Bargain…: who offers, A to whom; BargainRefused: who refuses, A whose offer. SystemCeded: who gives it, A the system, B to whom. Motion… and LawEnded: the chair, A the motion, B its target. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
 /// <summary>
@@ -49,7 +50,7 @@ public sealed partial class World
     private void Sync(Archive a)
     {
         a.Sync(ref Seed); a.Sync(ref Day); a.Sync(ref NextFleet); a.Sync(ref Winner); a.Sync(ref WonBy);
-        a.Sync(Systems); a.Sync(Planets); a.Sync(Colonies); a.Sync(Empires); a.Sync(Fleets); Swarm.Sync(a); Moot.Sync(a);
+        a.Sync(Systems); a.Sync(Planets); a.Sync(Colonies); a.Sync(Empires); a.Sync(Fleets); Swarm.Sync(a); Moot.Sync(a); a.Sync(Dwellers);
     }
 
     public byte[] StateBytes()
@@ -122,7 +123,7 @@ public sealed partial class World
         for (int i = 0; i < levels.Length; i++) if (levels[i] > 0 && Content.Techs[i].Effect == effect) sum += levels[i] * Content.Techs[i].Percent;
         foreach (var b in Empires[empire].Boons) if (b.Effect == (int)effect && (b.Until == 0 || b.Until > Day)) sum += b.Percent;
         if (effect == Effect.Insight) foreach (var r in Empires[empire].Regions) sum -= r.Council;
-        return sum + PeopleBonus(empire, effect) + StateBonus(empire, effect) + LawBonus(empire, effect);
+        return sum + PeopleBonus(empire, effect) + StateBonus(empire, effect) + LawBonus(empire, effect) + DwellerBonus(empire, effect);
     }
 
     /// <summary>Insight for the next level of a technology, or for the one after <paramref name="level"/>.</summary>
@@ -206,6 +207,12 @@ public sealed partial class World
             if (Pacts(i) > MaxPacts + 1) p.Add($"empire {i} has too many pacts");
         }
         if (Swarm.Flocks.Exists(f => f.Life <= 0) || Systems.Exists(s => s.Dim is < 0 or > 1000) || (SwarmAwake && (Swarm.Brood <= 0 || Systems[Swarm.Nest].Owner >= 0))) p.Add("the duskwings are impossible");
+        foreach (var d in Dwellers)
+        {
+            if (new[] { d.Trust.Length, d.Heard.Length, d.Safe.Length, d.Spoke.Length, d.Foe.Length }.Any(n => n != Empires.Count) || d.Trust.Any(t => t is < 0 or > 100) || d.Life < 0 || d.Party < 0 || d.Loot < 0) p.Add($"the inhabitants of {d.System} are impossible");
+            if (d.Stage == (int)Dwelling.Free && Systems[d.System].Owner >= 0 && Of(d).Kind != DwellerKind.Guardian) p.Add($"somebody claimed the star of the inhabitants of {d.System}");
+            if (d.Friend >= 0 && !Empires[d.Friend].Alive && Day % R.DaysPerMonth == 0) p.Add($"the inhabitants of {d.System} have a dead friend");
+        }
         if (Moot.Laws.Count > R.LawRoom || Moot.Laws.Select(l => (l.Motion, l.Target)).Distinct().Count() < Moot.Laws.Count || (Voting && Moot.Motion < 0) || (Meeting && Moot.Chair < 0)) p.Add("the Moot is impossible");
         foreach (var c in Colonies)
         {

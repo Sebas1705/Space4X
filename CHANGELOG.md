@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.22.0 - 2026-12-27
+
+- The galaxy has inhabitants: peoples without ships, raiders and guardians. Your explorers find them, and nobody can claim their stars.
+- Win the trust of a people with gifts, teachers, a fleet that guards them or silence: each one values something else. Their best friend gets a bonus, and can welcome them with their star and their world.
+- Raiders rob the colonies that are rich and unguarded. Meet them with a fleet, pay them, hire them against a rival, or put out their lair.
+- Guardians keep two places that are worth having. Listen to them three times and they let you in, or kill them and get half.
+- Every people can also be taken by force. Everybody hears about it.
+- Nine new sights, all in 3D: four towns in space, a lair, raiders and three guardians. On the map their homes stand beside their stars and raids fly from star to star.
+- Hunters use force, schemers hire raiders, and each rival treats the inhabitants in its own way.
+- The guide warns of a raid and tells you when a people would like a gift.
+- Saves of earlier versions cannot be opened.
+
 ## 0.21.0 - 2026-12-27
 
 - Stories that last the whole game: 16 of them, with 99 chapters in English and Spanish. A chapter opens years after the one before, sometimes decades.

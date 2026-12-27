@@ -6,7 +6,7 @@ public sealed partial class World
     public void Step()
     {
         Day++;
-        MoveFleets(); Supply(); Battles(); Swarming(); Sieges(); Projects();
+        MoveFleets(); Supply(); Battles(); Swarming(); Dwell(); Sieges(); Projects();
         for (int i = 0; i < Colonies.Count; i++)
         {
             var c = Colonies[i];
@@ -207,6 +207,7 @@ public sealed partial class World
         int best = -1;
         for (int i = 0; i < Colonies.Count; i++) if (Colonies[i].Owner == empire && (best < 0 || Colonies[i].Population > Colonies[best].Population)) best = i;
         if (best >= 0) { e.Capital = best; _fromCapital[empire] = Jumps(SystemOf(best)); return; }
+        foreach (var d in Dwellers) if (d.Friend == empire) d.Friend = -1;
         e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Tales.Clear(); e.Regions.Clear(); e.Banners.Clear(); e.People.Clear(); e.Hopefuls.Clear(); e.Quarrel = new(); e.Bargains.Clear(); e.Vote = 0; e.Pledged = false; e.Research = -1; DropWork(empire);
         foreach (var s in Systems) if (s.Owner == empire) { s.Owner = -1; s.Siege = 0; s.SiegeBy = -1; }
         Fleets.RemoveAll(f => f.Owner == empire);
@@ -230,13 +231,15 @@ public sealed partial class World
                 {
                     case ProjectKind.Survey:
                         e.Surveyed[p.Target] = true;
-                        Events.Add(new(Day, EventKind.Surveyed, id, p.Target)); LookAround(id, p.Target);
+                        Events.Add(new(Day, EventKind.Surveyed, id, p.Target)); if (DwellerAt(p.Target) is >= 0 and var who && Dwellers[who].Stage == (int)Dwelling.Free) Events.Add(new(Day, EventKind.DwellerMet, id, who)); LookAround(id, p.Target);
                         break;
                     case ProjectKind.Study:
                         if (FindAt(id, p.Target) is { } find) { find.Open = true; find.Until = Day + R.FindDays; Events.Add(new(Day, EventKind.Found, id, p.Target, find.Def)); }
                         break;
+                    case ProjectKind.Teach: Taught(id, p.Target); break;
+                    case ProjectKind.Listen: Listened(id, p.Target); break;
                     case ProjectKind.Claim:
-                        if (Systems[p.Target].Owner >= 0 || (SwarmUp && p.Target == Swarm.Nest)) { e.Stock[(int)Res.Ore] += R.ClaimCost; break; } // someone was faster
+                        if (Systems[p.Target].Owner >= 0 || Inhabited(id, p.Target) || (SwarmUp && p.Target == Swarm.Nest)) { e.Stock[(int)Res.Ore] += R.ClaimCost; break; } // someone was faster
                         Systems[p.Target].Owner = id; Events.Add(new(Day, EventKind.Claimed, id, p.Target)); Stir(id, Deed.Claim);
                         break;
                     case ProjectKind.Colonize:

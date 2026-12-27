@@ -67,6 +67,11 @@ public static class Guide
         {
             if (v.Swarm is not null && me.Light is { Glow: Glow.Steady, DaysLeft: 0 }) for (int g = 2; g > 0; g--) if (Can(Do(CommandKind.SetGlow, g))) { yield return new("glow", Ask.Order, Do(CommandKind.SetGlow, g), Free: true); break; }
             if (v.Moot is { Stage: MootStage.Voting } hall && hall.Votes[id] == 0 && !hall.Pledged[id]) yield return new("vote", Ask.Order, Do(CommandKind.Vote, hall.Leaning[id] < 0 ? World.No : World.Yes), Free: true, Args: DealTexts.Motion(v, hall.Motion, hall.Target));
+            for (int i = 0; i < v.Dwellers.Length; i++) if (v.Dwellers[i] is { Stage: Dwelling.Free, Known: true } d)
+            {
+                if (d.Raid is { Homeward: false } raid && v.Systems[raid.Goal].Owner == id && Can(Do(CommandKind.Approach, i, (int)Approach.Pay))) yield return new("raiders", Ask.Order, Do(CommandKind.Approach, i, (int)Approach.Pay), Free: true, Args: Place(raid.Goal));
+                if (c.Dwellers[d.Def].Kind == DwellerKind.Folk && d is { Trust: < 40, Foe: false } && ore >= d.Ore[(int)Approach.Gift] * 3 && Can(Do(CommandKind.Approach, i, (int)Approach.Gift))) yield return new("folk", Ask.Order, Do(CommandKind.Approach, i, (int)Approach.Gift), Free: true, Args: [Place(d.System), DwellerTexts.Name(d)]);
+            }
             foreach (var e in v.Empires) if (e.Alive && e.OffersPeace && me.Enemies.Contains(e.Id)) yield return new("peace", Ask.Order, Do(CommandKind.OfferPeace, e.Id), Args: Name(e.Id));
             foreach (var w in me.Wars) if (w.Lost * 2 > w.Limit && !v.Empires[w.With].GotOffer) yield return new("peace.ask", Ask.Order, Do(CommandKind.OfferPeace, w.With), Args: Name(w.With));
             foreach (var e in v.Empires) if (e.Alive && e.Offers.Contains(id) && Can(Do(CommandKind.OfferPact, e.Id))) yield return new("pact.accept", Ask.Order, Do(CommandKind.OfferPact, e.Id), Args: Name(e.Id));
@@ -93,7 +98,7 @@ public static class Guide
             int world = Enumerable.Range(0, v.Planets.Length).Where(p => v.Planets[p].Colony < 0 && v.Planets[p].Habitability >= least && v.Systems[v.Planets[p].System] is { SiegeBy: < 0 } s && s.Owner == id).OrderByDescending(p => v.Planets[p].Habitability * v.Planets[p].Size).FirstOrDefault(-1);
             if (me.Colonies < 2 && !settling && world >= 0 && ore >= rules.ColonizeCost) yield return new("colonize", Ask.Order, Do(CommandKind.Colonize, world), Args: Place(v.Planets[world].System));
             bool more = me.Systems + busy < 3 || (me.Colonies < 2 && !settling && world < 0 && me.Systems < 8);
-            int system = Next(v, least); if (more && busy == 0 && powered && ore >= rules.ClaimCost && system >= 0) yield return new("claim", Ask.Order, Do(CommandKind.Claim, system), Args: Place(system));
+            int system = Next(v, c, least); if (more && busy == 0 && powered && ore >= rules.ClaimCost && system >= 0) yield return new("claim", Ask.Order, Do(CommandKind.Claim, system), Args: Place(system));
             if ((me.Systems >= 3 || late && system < 0) && (me.Colonies >= 2 || settling || late && world < 0)) yield return new("expand", Ask.Hand, Hand: Duties.Expand);
         }
         if (!Has(Duties.Colonies) && me.Colonies >= 3) yield return new("colonies", Ask.Hand, Hand: Duties.Colonies);
@@ -113,12 +118,12 @@ public static class Guide
     private static int Study(Snapshot v, Content c) => Enumerable.Range(0, c.Techs.Length).Where(t => v.Can(new(CommandKind.Research, v.Human, t)) == Refusal.None).OrderBy(t => v.Terms!.Practised[t] ? 0 : 1).ThenBy(t => v.Terms!.Techs[t]).ThenBy(t => t).FirstOrDefault(-1);
 
     /// <summary>The free neighbour with the best worlds.</summary>
-    private static int Next(Snapshot v, int least)
+    private static int Next(Snapshot v, Content c, int least)
     {
         var me = v.Me!; int best = -1; long most = -1;
         foreach (var (a, b) in v.Lanes) foreach (var (from, to) in new[] { (a, b), (b, a) })
         {
-            if (v.Systems[from].Owner != me.Id || v.Systems[to].Owner >= 0 || !me.Surveyed[to]) continue; long worth = v.Systems[to].Planets.Sum(p => v.Planets[p].Habitability >= least ? 1000L + v.Planets[p].Habitability * v.Planets[p].Size : 1); if (worth > most || (worth == most && to < best)) { best = to; most = worth; }
+            if (v.Systems[from].Owner != me.Id || v.Systems[to].Owner >= 0 || !me.Surveyed[to] || v.Dwellers.Any(d => d.System == to && d.Stage == Dwelling.Free && !(DwellerTexts.Kind(d) == DwellerKind.Guardian && d.Heard >= c.Rules.GuardLessons))) continue; long worth = v.Systems[to].Planets.Sum(p => v.Planets[p].Habitability >= least ? 1000L + v.Planets[p].Habitability * v.Planets[p].Size : 1); if (worth > most || (worth == most && to < best)) { best = to; most = worth; }
         }
         return best;
     }

@@ -20,6 +20,8 @@ public partial class Page : VBoxContainer
 
     public Page() { AddThemeConstantOverride("separation", 6); SizeFlagsHorizontal = SizeFlags.ExpandFill; }
 
+    /// <summary>Whether everything on it has come in.</summary>
+    public bool Settled => _in >= 1;
     public void Begin() => _at = 0;
     public void End() { while (GetChildCount() > _at) { var c = GetChild(_at); RemoveChild(c); c.QueueFree(); } }
 

@@ -121,7 +121,7 @@ public sealed partial class World
         int best = -1, most = -1;
         for (int s = 0; s < Systems.Count; s++)
         {
-            if (Systems[s].Planets.Exists(p => Planets[p].Colony >= 0) || Empires.Exists(e => e.Work.At == s)) continue;
+            if (Systems[s].Planets.Exists(p => Planets[p].Colony >= 0) || Empires.Exists(e => e.Work.At == s) || DwellerAt(s) is >= 0 and var i && Dwellers[i].Stage == (int)Dwelling.Free) continue;
             int near = 99; for (int e = 0; e < Empires.Count; e++) if (Empires[e].Alive) near = Math.Min(near, JumpsFromCapital(e, s)); if (near == 99) continue;
             int score = near * 1000 + (Systems[s].Owner < 0 ? 1500 : 0) + Rng.Range(Seed, Rng.Flow.Swarm, 100 + s, 0, 0, 900);
             if (score > most) { best = s; most = score; }

@@ -75,7 +75,7 @@ public partial class GalaxyStage : Node3D
         }
         foreach (int id in _fleets.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) _fleets.Remove(id);
 
-        _battles.Clear(); foreach (var g in v.Fleets.Where(f => f.From == f.To).GroupBy(f => f.From)) { var who = g.Select(f => f.Owner).Distinct().ToArray(); if (who.Length > 1 && who.Any(a => v.Empires[a].Enemies.Intersect(who).Any())) _battles.Add((g.Key, who[0], who[1])); } foreach (int s in Hunts(v)) _battles.Add((s, -1, -1));
+        _battles.Clear(); foreach (var g in v.Fleets.Where(f => f.From == f.To).GroupBy(f => f.From)) { var who = g.Select(f => f.Owner).Distinct().ToArray(); if (who.Length > 1 && who.Any(a => v.Empires[a].Enemies.Intersect(who).Any())) _battles.Add((g.Key, who[0], who[1])); } foreach (int s in Hunts(v).Concat(Scuffles(v))) _battles.Add((s, -1, -1));
     }
 
     private void Lanes(Snapshot v)
@@ -281,7 +281,7 @@ public partial class GalaxyStage : Node3D
         }
         Fly(v); foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
         Convoys(v, delta);
-        Works(v, delta); Swarm(v, delta, snap);
+        Works(v, delta); Swarm(v, delta, snap); Dwell(v, _content, delta, snap);
         foreach (var k in _fleets.Values)
         {
             if (!_ships.TryGetValue((k.Type, k.Owner), out var m)) _ships[(k.Type, k.Owner)] = m = this.Many(Art.FarMesh(Art.Ships[k.Type], k.Owner), null, 512, custom: false);
@@ -307,6 +307,8 @@ public partial class GalaxyStage : Node3D
         for (int i = 0; i < v.Systems.Length; i++) if (v.Systems[i] is { SiegePercent: > 0, SiegeBy: >= 0 } s) Ring(_at[i], .48f, Looks.Of(s.SiegeBy), 4, Mathf.Min(1, s.SiegePercent / 100f));
         foreach (var k in _fleets.Values) if (k.Fleets.Any(chosen.Contains)) Ring(k.At, .26f, new Color(1, 1, 1), 1);
         if (v.Swarm is { } w) { if (w.Stage != SwarmStage.Over) Ring(_at[w.Nest], .95f, Dusk, 9, 1); foreach (int s in w.Flocks.Where(f => f.Target >= 0).Select(f => f.Target).Distinct()) Ring(_at[s], .70f, new Color(1, .55f, .25f).Lerp(Dusk, .45f), 9, v.Systems[s].Dim / 100f); }
+        foreach (var d in v.Dwellers) { if (d is { Known: true, Stage: Dwelling.Free }) Ring(_at[d.System], .58f, Main.Ink(DwellerTexts.Kind(d)).Darkened(.25f), 2); if (d.Raid is { Homeward: false } r) Ring(_at[r.Goal], .66f, Main.Ink(DwellerKind.Raiders), 9, .5f); }
+        foreach (var b in _bands.Values) Ring(b.At, .34f, Main.Ink(DwellerKind.Raiders), 1);
         marks.VisibleInstanceCount = n;
 
         if (_battles.Count > 0 && GD.Randf() < delta * 10) { var b = _battles[(int)(GD.Randi() % (uint)_battles.Count)]; _sparks.Add((_at[b.System] + new Vector3(GD.Randf() - .5f, GD.Randf() * .3f, GD.Randf() - .5f) * Unit * .9f, (float)_time, Unit * (.05f + .12f * GD.Randf()), GD.Randf())); }

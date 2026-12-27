@@ -15,8 +15,9 @@ namespace Space4X.Ai;
 /// <param name="People">How it chooses who sits at its table (for measuring whether that matters).</param>
 /// <param name="Deals">Bargains with others.</param>
 /// <param name="Votes">Puts motions to the Moot and votes there.</param>
+/// <param name="Dwellers">How it treats the inhabitants.</param>
 /// <param name="Standing">Leads its navy with banners and hardly any other order (for measuring whether they are as good as orders by hand).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1, Glow? Glow = null, Picks People = Picks.Best, bool Deals = true, bool Votes = true);
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1, Glow? Glow = null, Picks People = Picks.Best, bool Deals = true, bool Votes = true, Manners Dwellers = Manners.Best);
 /// <summary>How a bot fills its table: by what the people are worth to it, by chance, or badly on purpose.</summary>
 public enum Picks { Best, Random, Worst }
 public enum Answers { Best, Random, Last }
@@ -32,7 +33,7 @@ public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 
 /// Plays one empire through the same commands as a person, with no hidden information or bonus. It keeps no memory of its own: every decision
 /// comes from the state of the world, so a loaded game goes on exactly like the original.
 /// </summary>
-public sealed class Bot(int me, Style style, Duties duties = Duties.All)
+public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
 {
     public Style Style => style;
     private Nature Its(World w) => Nature.Of(w, me);
@@ -48,6 +49,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.People)) Appoint(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Regions)) Hear(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
         if (turn % (3 * Economy) == 0 && w.SwarmUp && On(Duties.Diplomacy)) Shine(w);
         if (turn % Economy == 0 && On(Duties.Diplomacy)) { Answer(w); Meet(w); }
+        if (turn % (3 * Economy) == 0 && On(Duties.Diplomacy)) Mingle(w);
         if (turn % Strategy == 0 && On(Duties.Diplomacy)) Diplomacy(w);
         if (turn % (Lacks(w, me) ? Math.Min(90, Its(w).Talk) : Its(w).Talk) == 0 && On(Duties.Diplomacy)) Propose(w);
         if (style.Standing) { if (turn % (3 * Economy) == 0 && On(Duties.Fleets)) Banners(w); }
@@ -208,9 +210,10 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             int best = -1; long bestScore = long.MinValue;
             for (int s = 0; s < w.Systems.Count; s++)
             {
-                if (w.Systems[s].Owner >= 0 || !e.Surveyed[s] || !w.Systems[s].Lanes.Exists(v => w.Systems[v].Owner == me) || e.Projects.Exists(p => p.Kind == (int)ProjectKind.Claim && p.Target == s)) continue;
+                if (w.Systems[s].Owner >= 0 || !e.Surveyed[s] || w.Inhabited(me, s) || !w.Systems[s].Lanes.Exists(v => w.Systems[v].Owner == me) || e.Projects.Exists(p => p.Kind == (int)ProjectKind.Claim && p.Target == s)) continue;
                 long score = -20L * w.JumpsFromCapital(me, s);
                 foreach (int p in w.Systems[s].Planets) if (w.Planets[p].Habitability >= least) score += Value(w, p) / 10;
+                if (w.DwellerAt(s) >= 0) score += 200; // a guarded place is worth more than it looks
                 if (score > bestScore) { best = s; bestScore = score; }
             }
             if (best >= 0) Do(w, CommandKind.Claim, best);

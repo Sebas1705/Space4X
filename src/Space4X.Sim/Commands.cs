@@ -12,7 +12,7 @@ public sealed partial class World
     /// BeginWork: A system with a colony. RaiseWork: pays the next stage. Research with <see cref="WorkResearch"/>: work on it. Study: A system with a signal. Decide: A system with an open find, B answer.
     /// RaiseBanner: A fleet or -1 for a new one, B template, C size. PlanBanner: A banner, B template, C size. OrderBanner: A banner, B stance, C system to rest in or -1. DropBanner: A banner. SetGlow: A how it shows itself to the duskwings.
     /// Appoint: A seat, B which of its candidates. Dismiss: A seat. TakeSide: A 0 or 1 for one of the two who quarrel, 2 for neither. Reform: A the state it changes to.
-    /// OfferBargain: A empire, B what I give, C what I ask, each a packed <see cref="Side"/>. AnswerBargain: A who offered, B 1 to accept or 0. TakeBack: A empire. Propose: A motion, B its target or -1. Vote: A 1 yes, 2 no, 0 neither.
+    /// OfferBargain: A empire, B what I give, C what I ask, each a packed <see cref="Side"/>. AnswerBargain: A who offered, B 1 to accept or 0. TakeBack: A empire. Propose: A motion, B its target or -1. Vote: A 1 yes, 2 no, 0 neither. Approach: A which of the inhabitants, B an <see cref="Approach"/>, C the empire to rob when it hires raiders.
     /// </summary>
     public Refusal Submit(Command c)
     {
@@ -70,6 +70,7 @@ public sealed partial class World
                 return dry ? Refusal.None : Start(e, ProjectKind.Survey, c.A, SurveyDays(me));
             case CommandKind.Claim:
                 if (c.A < 0 || c.A >= Systems.Count || Systems[c.A].Owner >= 0 || !e.Surveyed[c.A] || (SwarmUp && c.A == Swarm.Nest)) return Refusal.BadTarget;
+                if (Inhabited(me, c.A)) return Refusal.NotAllowed;
                 if (Has(e, ProjectKind.Claim, c.A) || Count(e, ProjectKind.Claim) >= MaxClaims) return Refusal.Busy;
                 if (!Systems[c.A].Lanes.Exists(v => Systems[v].Owner == me)) return Refusal.OutOfReach;
                 if (!Pay(e, R.ClaimCost, dry)) return Refusal.NoFunds;
@@ -146,6 +147,7 @@ public sealed partial class World
             case CommandKind.TakeBack: return TakeBack(me, c.A, dry);
             case CommandKind.Propose: return Move(me, c.A, c.B, dry);
             case CommandKind.Vote: return CastVote(me, c.A, dry);
+            case CommandKind.Approach: return Approached(me, c.A, c.B, c.C, dry);
             case CommandKind.RaiseWork: return RaiseWork(me, dry);
             case CommandKind.OfferPact:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || Allied(me, c.A)) return Refusal.BadTarget;
@@ -184,8 +186,8 @@ public sealed partial class World
     private Refusal OwnFleet(int id, int me, out Fleet f) { f = FindFleet(id)!; return f is null ? Refusal.BadTarget : f.Owner == me ? Refusal.None : Refusal.NotYours; }
     private static bool Has(Empire e, ProjectKind k, int target) => e.Projects.Exists(p => p.Kind == (int)k && p.Target == target);
     public static int Count(Empire e, ProjectKind k) { int n = 0; foreach (var p in e.Projects) if (p.Kind == (int)k) n++; return n; }
-    /// <summary>Explorers at work: they survey and study.</summary>
-    public static int Explorers(Empire e) => Count(e, ProjectKind.Survey) + Count(e, ProjectKind.Study);
+    /// <summary>Explorers at work: they survey, study, teach and listen.</summary>
+    public static int Explorers(Empire e) => Count(e, ProjectKind.Survey) + Count(e, ProjectKind.Study) + Count(e, ProjectKind.Teach) + Count(e, ProjectKind.Listen);
     private static Refusal Start(Empire e, ProjectKind k, int target, int days) { e.Projects.Add(new Project { Kind = (int)k, Target = target, DaysLeft = days, Days = days }); return Refusal.None; }
     private static bool Pay(Empire e, long ore, bool dry) { if (e.Stock[(int)Res.Ore] < ore) return false; if (!dry) e.Stock[(int)Res.Ore] -= ore; return true; }
 

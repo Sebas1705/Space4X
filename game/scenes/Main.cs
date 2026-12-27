@@ -212,6 +212,7 @@ public partial class Main : Control
     private void ShowAlert(WorldEvent e)
     {
         if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; } if (e.Kind is EventKind.RegionAsked or EventKind.RegionWarned) { OpenRegion(e.A); return; } if (e.Kind == EventKind.RegionAnswered) { ShowAnswered(e); return; } if (e.Kind == EventKind.SeatOpen) { OpenSeat(e.A); return; } if (e.Kind == EventKind.Quarrelled) { OpenQuarrel(); return; } if (e.Kind is EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.SwarmEnded) { OpenSwarm(e.Kind == EventKind.SwarmEnded ? e : null); return; }
+        if (DwellerTexts.About(e.Kind)) { OpenDweller(e.A, e); return; }
         if (e.Kind == EventKind.Met) { OpenMeeting(e.Empire == _shown!.Human ? e.A : e.Empire, e.B); return; }
         if (e.Kind == EventKind.BargainOffered) { if (_shown!.Offers.Any(o => o.With == e.Empire && !o.Mine)) OpenDeal(e.Empire); else _host.Resume(); return; } if (e.Kind is EventKind.BargainStruck or EventKind.BargainRefused) { Say(e.Kind == EventKind.BargainStruck ? Texts.Get("deal.done") : Texts.Get("deal.refused", Texts.Empire(_shown!, e.Empire))); _host.Resume(); return; }
         if (e.Kind is EventKind.MotionPassed or EventKind.MotionFailed or EventKind.MootOpened) { OpenMoot(e); return; } if (e.Kind is EventKind.ChairTaken or EventKind.MotionMoved) { if (Waits(_shown!)) OpenMoot(); else _host.Resume(); return; }
@@ -270,6 +271,10 @@ public partial class Main : Control
         {
             yield return new(Texts.Get("warn.swarm." + (int)swarm.Stage), () => OpenSwarm(), Icon: "swarm", Order: new(CommandKind.SetGlow, v.Human, 2)); var prey = swarm.Flocks.Where(f => f.Target >= 0 && v.Systems[f.Target].Owner == v.Human).OrderBy(f => f.From == f.Target ? 0 : 1).DistinctBy(f => f.Target).Take(3);
             foreach (var f in prey) yield return new(Texts.Get(f.From == f.Target && f.To == f.Target ? "warn.fed" : "warn.prey", Texts.SystemName(v.Seed, f.Target)), () => { Choose(f.Target); if (_map.Inside < 0) _map.Centre(f.Target); }, Icon: "warn");
+        }
+        for (int i = 0; i < v.Dwellers.Length; i++) if (v.Dwellers[i].Raid is { Homeward: false } raid && v.Systems[raid.Goal].Owner == v.Human)
+        {
+            int which = i; var order = new Command(CommandKind.Approach, v.Human, i, (int)Approach.Pay); if (v.Dwellers[i].Known) yield return new(Texts.Get(raid.Robbing ? "warn.robbed" : "warn.raid", Texts.SystemName(v.Seed, raid.Goal)), () => OpenDweller(which), Icon: "raid", Order: order); else yield return new(Texts.Get(raid.Robbing ? "warn.robbed" : "warn.raid", Texts.SystemName(v.Seed, raid.Goal)), () => { Choose(raid.Goal); if (_map.Inside < 0) _map.Centre(raid.Goal); }, Icon: "raid");
         }
         foreach (var f in me.Finds)
         {

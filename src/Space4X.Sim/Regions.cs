@@ -224,7 +224,7 @@ public sealed partial class World
             foreach (var g in c.Pops.ToArray()) if (g.Leaning == (int)Leaning.Autonomist) Shift(c, g, Leaning.Loyal, g.Amount); // at last among their own
             c.Pops.RemoveAll(g => g.Amount == 0);
         }
-        Array.Resize(ref _fromCapital, count); _fromCapital[born] = Jumps(SystemOf(capital));
+        Inherit(id); Array.Resize(ref _fromCapital, count); _fromCapital[born] = Jumps(SystemOf(capital));
         for (int t = 0; t < Content.Ships.Length; t++) Launch(born, SystemOf(capital), t, Math.Max(1, R.RegionMilitia * colonies.Count / Content.Ships.Length));
         foreach (var other in old.Regions) Ease(other, -R.RegionExample); // the others have seen that it can be done
         old.Met[born] = free.Met[id] = true; SetWar(id, born, true); Think(id, born, -R.WarRegard); Think(born, id, -R.WarRegard); free.PeaceOffer[id] = 1; GoHome(id, born); // they only want to be left alone

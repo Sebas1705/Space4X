@@ -93,7 +93,7 @@
   "faults": [ { "effect": "ore", "percent": 6 }, { "effect": "power", "percent": 6 }, { "effect": "insight", "percent": 6 }, { "effect": "stability", "percent": 4 }, { "effect": "growth", "percent": 10 }, { "effect": "attack", "percent": 8 } ],
   "creeds": [
     { "id": "blade", "rival": "hand", "likes": [15, -8, -6, 5, -6, 0, 0, -4, 4], "boon": { "effect": "attack", "percent": 10 } },
-    { "id": "hand", "rival": "blade", "likes": [-20, 12, 12, -3, -3, 0, 0, 4, -4], "boon": { "effect": "stability", "percent": 5 } },
+    { "id": "hand", "rival": "blade", "likes": [-20, 12, 12, -3, -3, 0, 0, 4, -4], "boon": { "effect": "stability", "percent": 6 } },
     { "id": "horizon", "rival": "roots", "likes": [0, 0, 0, 2, -4, 3, 6, -2, 0], "boon": { "effect": "settle", "percent": 30 } },
     { "id": "roots", "rival": "horizon", "likes": [-6, 4, 0, -2, -8, 0, -3, 12, -15], "boon": { "effect": "growth", "percent": 10 } }
   ],
@@ -112,6 +112,17 @@
     { "id": "sanction", "amount": 15, "days": 3600 },
     { "id": "slowGate", "amount": 25, "days": 5400 },
     { "id": "commonShield", "amount": 25, "days": 5400 }
+  ],
+  "dwellers": [
+    { "id": "kiln", "kind": "folk", "likes": "lessons", "species": "okhul", "effect": "ore", "percent": 10 },
+    { "id": "tideglass", "kind": "folk", "likes": "quiet", "species": "sedari", "effect": "stability", "percent": 6 },
+    { "id": "loom", "kind": "folk", "likes": "gifts", "species": "velim", "effect": "build", "percent": 12 },
+    { "id": "choir", "kind": "folk", "likes": "guard", "species": "tarrow", "effect": "speed", "percent": 12 },
+    { "id": "rust", "kind": "raiders", "takes": "ore" },
+    { "id": "tally", "kind": "raiders", "takes": "power" },
+    { "id": "well", "kind": "guardian", "effect": "power", "percent": 14 },
+    { "id": "bell", "kind": "guardian", "effect": "insight", "percent": 10 },
+    { "id": "gardener", "kind": "guardian", "effect": "food", "percent": 16 }
   ],
   "rules": {
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
@@ -134,6 +145,9 @@
     "quarrelDays": 360, "quarrelPause": 2880, "quarrelBoon": 1800, "quarrelWon": 20, "quarrelLost": 15, "quarrelNeither": 8,
     "stateDays": 3600, "stateChange": 720, "stateUnrest": 15, "statePeace": 3600, "stateGrief": 720,
     "bargainDays": 360, "lessonDays": 7200, "bargainRegard": 6, "pactRegard": 15, "warRegard": 40, "helpRegard": 25, "lossRegard": 5, "voteRegard": 6, "regardFade": 4,
-    "mootDay": 9000, "mootRest": 900, "mootCall": 120, "mootVote": 360, "lawRoom": 3, "motionPause": 3600
+    "mootDay": 9000, "mootRest": 900, "mootCall": 120, "mootVote": 360, "lawRoom": 3, "motionPause": 3600,
+    "folkLife": 30000, "folkGift": 60000, "folkGain": 14, "folkRest": 360, "folkFriend": 50, "folkTrust": 75, "folkWelcome": 150000, "folkPeople": 7000, "folkFear": 20, "folkShame": 12,
+    "raidYear": 8, "raidDays": 900, "raidLife": 34000, "raidReach": 6, "raidStay": 20, "raidTake": 15, "raidPrice": 60000, "raidPeace": 1800, "raidHire": 100000, "raidTalk": 35, "raidPrize": 200000,
+    "guardLife": 65000, "guardLessons": 3, "guardGear": 25000, "guardPrize": 250000
   }
 }

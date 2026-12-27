@@ -51,6 +51,8 @@ public sealed partial class World
                 if (RegionOf(f.System) != word) order(CommandKind.Move, f.Id, word.Seat); // a promise is a promise
                 continue;
             }
+            if (!war && attack && MenaceAt(me, f.System) > 0 && f.Supply >= 30) { taken.Add(f.System); continue; } // finish what was begun
+            if (!war && f.Supply >= 90 && Prowl(me, f, taken, attack) is >= 0 and var lair) { taken.Add(lair); if (lair != f.System) order(CommandKind.Move, f.Id, lair); continue; }
             if (f.Supply < 30 || !war)
             {
                 if (own ? Room(me, f.System, f) < size : f.Supply < 30 || SupplyLimit(me, f.System) < size)
@@ -71,7 +73,7 @@ public sealed partial class World
 
     private int Groups(List<Fleet> fleets) { int n = 0; foreach (var f in fleets) if (FleetSize(f) >= SmallGroup) n++; return n; }
 
-    public bool Fighting(Fleet f) { foreach (var o in Fleets) if (!o.Moving && o.System == f.System && AtWar(f.Owner, o.Owner)) return true; return SwarmAt(f.System) > 0; }
+    public bool Fighting(Fleet f) { foreach (var o in Fleets) if (!o.Moving && o.System == f.System && AtWar(f.Owner, o.Owner)) return true; return SwarmAt(f.System) > 0 || MenaceAt(f.Owner, f.System) > 0 && f.Supply >= 30; }
 
     /// <summary>How much more a system can feed next to the other fleets. Each one counts at its destination as soon as it gets orders.</summary>
     public int Room(int empire, int system, Fleet f)
@@ -90,6 +92,19 @@ public sealed partial class World
             if (Systems[s].Owner != empire) continue;
             long score = Math.Min(0, Room(empire, s, f) - size) * 100L - (gather ? JumpsFromCapital(empire, s) : d[s]);
             if (score > bestScore) { best = s; bestScore = score; }
+        }
+        return best;
+    }
+
+    /// <summary>In peace: raiders at home or on their way, and then whoever lives near the border and has been defied. Only what this fleet can beat.</summary>
+    private int Prowl(int empire, Fleet f, HashSet<int> taken, bool attack)
+    {
+        int[]? far = null; int best = -1, least = 99; long mine = FleetValue(f);
+        foreach (var d in Dwellers)
+        {
+            if (d.Out && !d.Homeward && Systems[d.Goal].Owner == empire && Robs(d, empire) && !taken.Contains(d.Goal) && mine * 10 > SwarmValue(d.Party) * 11) { far ??= Jumps(f.System); if (far[d.Goal] < least) { best = d.Goal; least = far[d.Goal]; } }
+            if (best >= 0 || !attack || !Fights(d, empire) || taken.Contains(d.System) || mine * 10 < SwarmValue(d.Life) * 16) continue; far ??= Jumps(f.System);
+            if (Systems[d.System].Lanes.Exists(v => Systems[v].Owner == empire || Systems[v].Lanes.Exists(x => Systems[x].Owner == empire)) && far[d.System] < 99 && Route(empire, f.System, d.System) is not null) return d.System;
         }
         return best;
     }

@@ -27,6 +27,8 @@ public static class Hearing
             EventKind.Victory => mine || watch ? name : "event.Defeat",
             EventKind.SwarmStirred or EventKind.SwarmWoke => name, EventKind.SwarmEnded => e.Empire < 0 ? "event.SwarmLeft" : name, EventKind.StarDark or EventKind.FlockSlain => mine || watch ? name : null,
             EventKind.GlowChanged => human >= 0 && !mine && e.A == (int)Glow.Beacon ? name : null, // a light in the dark: somebody else will fight
+            EventKind.DwellerMet or EventKind.GuardianHeard or EventKind.RaidSent or EventKind.Raided or EventKind.RaidBeaten => mine ? name : null, EventKind.FolkFriend => mine || human >= 0 && e.B == human ? name : null, EventKind.RaidSold => human >= 0 && (mine || e.B == human) ? name : null, EventKind.Defied => mine ? name : null,
+            EventKind.FolkJoined or EventKind.FolkTaken or EventKind.LairBroken or EventKind.GuardianBroken => mine || watch ? name : null,
             EventKind.Seceded => e.B == human || watch ? name : null,
             _ => null,
         };
@@ -41,6 +43,6 @@ public static class Hearing
         "event.Victory" or "event.Defeat" => 9, "event.SwarmWoke" or "event.SwarmStirred" or "event.SwarmEnded" or "event.SwarmLeft" => 8, "event.StarDark" => 7, "event.FlockSlain" or "event.GlowChanged" => 5, "event.WarDeclared" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
         "event.MootOpened" or "event.MotionPassed" or "event.MotionFailed" or "event.BargainStruck" or "event.SystemTaken" or "event.PeaceSigned" or "event.PactOffered" or "event.PactSigned" or "event.PactEnded" or "event.WorkStage" or "event.WorkBegun" => 6,
         "event.BargainOffered" or "event.BargainRefused" or "event.MotionMoved" or "event.ChairTaken" or "event.MootClosed" or "event.SystemCeded" or "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.Reformed" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
-        "event.Met" => 7, "event.TechDone" or "event.Colonized" or "event.Signal" => 4, "event.Claimed" or "event.Battle" => 3, "event.Surveyed" => 2, _ => 1,
+        "event.Met" or "event.DwellerMet" or "event.RaidSent" or "event.Raided" or "event.GuardianHeard" or "event.FolkJoined" or "event.FolkTaken" or "event.LairBroken" or "event.GuardianBroken" => 7, "event.RaidBeaten" or "event.RaidSold" or "event.Defied" or "event.FolkFriend" => 6, "event.TechDone" or "event.Colonized" or "event.Signal" => 4, "event.Claimed" or "event.Battle" => 3, "event.Surveyed" => 2, _ => 1,
     };
 }
