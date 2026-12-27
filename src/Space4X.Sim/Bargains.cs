@@ -78,7 +78,7 @@ public sealed partial class World
                 return !CanResearch(to, s.N) ? Refusal.NotAllowed : Day < NextLesson(to) ? Refusal.Busy : Refusal.None;
             case Ware.System:
                 if (s.N >= Systems.Count || Systems[s.N].Owner != from) return Refusal.BadTarget;
-                if (Systems[s.N].SiegeBy >= 0 || s.N == e.Work.At || Systems[s.N].Planets.Exists(p => Planets[p].Colony >= 0)) return Refusal.NotAllowed;
+                if (Systems[s.N].SiegeBy >= 0 || s.N == e.Work.At || e.Work.Anchors.Contains(s.N) || Systems[s.N].Planets.Exists(p => Planets[p].Colony >= 0)) return Refusal.NotAllowed;
                 return Systems[s.N].Lanes.Exists(v => Systems[v].Owner == to) ? Refusal.None : Refusal.OutOfReach;
             case Ware.Truce: return AtWar(from, to) || Allied(from, to) || Day - e.Since[to] < R.TruceDays / 2 ? Refusal.NotAllowed : Refusal.None;
             case Ware.Pact: return Allied(from, to) ? Refusal.BadTarget : AtWar(from, to) || Day < R.PactDay ? Refusal.NotAllowed : Pacts(from) >= PactRoom(from) || Pacts(to) >= PactRoom(to) ? Refusal.Full : Refusal.None;
@@ -153,7 +153,7 @@ public sealed partial class World
     private void Sign(int a, int b) { SetPact(a, b, true); Events.Add(new(Day, EventKind.PactSigned, a, b)); Stir(a, Deed.Pact); Stir(b, Deed.Pact); Think(a, b, R.PactRegard); Think(b, a, R.PactRegard); }
 
     /// <summary>Whether an empire may begin a war with another today.</summary>
-    public Refusal MayAttack(int me, int other) => Ruled(me, State.Round) || Allied(me, other) || InForce(Motion.LongTruce) || Day - Empires[me].Since[other] < Truce(me) ? Refusal.NotAllowed : Refusal.None;
+    public Refusal MayAttack(int me, int other) => Ruled(me, State.Round) || Allied(me, other) || !Exposed(other, me) && (InForce(Motion.LongTruce) || Day - Empires[me].Since[other] < Truce(me)) ? Refusal.NotAllowed : Refusal.None;
 
     private void Attack(int me, int other)
     {

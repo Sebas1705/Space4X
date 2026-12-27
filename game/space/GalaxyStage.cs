@@ -281,7 +281,7 @@ public partial class GalaxyStage : Node3D
         }
         Fly(v); foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
         Convoys(v, delta);
-        Works(v, delta); Swarm(v, delta, snap); Dwell(v, _content, delta, snap);
+        Works(v, delta); Finish(v, delta); Swarm(v, delta, snap); Dwell(v, _content, delta, snap);
         foreach (var k in _fleets.Values)
         {
             if (!_ships.TryGetValue((k.Type, k.Owner), out var m)) _ships[(k.Type, k.Owner)] = m = this.Many(Art.FarMesh(Art.Ships[k.Type], k.Owner), null, 512, custom: false);

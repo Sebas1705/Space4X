@@ -1,6 +1,6 @@
 # 11. The Threshold, a second way to win
 
-Accepted, 2026-12-26.
+Accepted, 2026-12-26. Its stages, its start and the limit of domination changed in ADR 28.
 
 **Context.** Holding 60 % of the systems was the only way to win. Since pacts slowed conquest down, only 33 of 100 games had a winner after 200 years, and an empire that did not fight had nothing to play for.
 

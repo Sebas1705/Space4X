@@ -22,6 +22,8 @@ public static class Hearing
             EventKind.MootOpened or EventKind.MotionMoved or EventKind.MotionPassed or EventKind.MotionFailed or EventKind.LawEnded or EventKind.MootClosed => name, // it binds everybody
             EventKind.Met => me ? name : null, EventKind.Battle => here ? name : null,
             EventKind.SystemTaken => mine || watch ? name : e.B == human ? "event.SystemLost" : null,
+            EventKind.AnchorSet or EventKind.AnchorLost => mine || watch ? name : null, EventKind.LeaveGiven or EventKind.LeaveRefused => me || watch ? name : null,
+            EventKind.LeaveAsked or EventKind.WayOpening or EventKind.CrownTaken or EventKind.CrownLost => name, // everybody is asked, and everybody has to stop it
             EventKind.WorkLost => mine || e.B == human || watch ? name : null,
             EventKind.WorkBegun or EventKind.WorkStage or EventKind.EmpireFell => name, // the whole galaxy sees the light of the Threshold, and the end of an empire
             EventKind.Victory => mine || watch ? name : "event.Defeat",
@@ -40,9 +42,9 @@ public static class Hearing
     /// <summary>When several things happen at once only the most important is heard. A higher number wins.</summary>
     public static int Weight(string cue) => cue switch
     {
-        "event.Victory" or "event.Defeat" => 9, "event.SwarmWoke" or "event.SwarmStirred" or "event.SwarmEnded" or "event.SwarmLeft" => 8, "event.StarDark" => 7, "event.FlockSlain" or "event.GlowChanged" => 5, "event.WarDeclared" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
-        "event.MootOpened" or "event.MotionPassed" or "event.MotionFailed" or "event.BargainStruck" or "event.SystemTaken" or "event.PeaceSigned" or "event.PactOffered" or "event.PactSigned" or "event.PactEnded" or "event.WorkStage" or "event.WorkBegun" => 6,
-        "event.BargainOffered" or "event.BargainRefused" or "event.MotionMoved" or "event.ChairTaken" or "event.MootClosed" or "event.SystemCeded" or "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.Reformed" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
+        "event.Victory" or "event.Defeat" => 9, "event.WayOpening" or "event.CrownTaken" or "event.SwarmWoke" or "event.SwarmStirred" or "event.SwarmEnded" or "event.SwarmLeft" => 8, "event.StarDark" => 7, "event.FlockSlain" or "event.GlowChanged" => 5, "event.WarDeclared" or "event.AnchorLost" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
+        "event.MootOpened" or "event.MotionPassed" or "event.MotionFailed" or "event.BargainStruck" or "event.SystemTaken" or "event.PeaceSigned" or "event.PactOffered" or "event.PactSigned" or "event.PactEnded" or "event.WorkStage" or "event.WorkBegun" or "event.LeaveAsked" or "event.CrownLost" => 6,
+        "event.AnchorSet" or "event.LeaveGiven" or "event.LeaveRefused" or "event.BargainOffered" or "event.BargainRefused" or "event.MotionMoved" or "event.ChairTaken" or "event.MootClosed" or "event.SystemCeded" or "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.Reformed" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
         "event.Met" or "event.DwellerMet" or "event.RaidSent" or "event.Raided" or "event.GuardianHeard" or "event.FolkJoined" or "event.FolkTaken" or "event.LairBroken" or "event.GuardianBroken" => 7, "event.RaidBeaten" or "event.RaidSold" or "event.Defied" or "event.FolkFriend" => 6, "event.TechDone" or "event.Colonized" or "event.Signal" => 4, "event.Claimed" or "event.Battle" => 3, "event.Surveyed" => 2, _ => 1,
     };
 }

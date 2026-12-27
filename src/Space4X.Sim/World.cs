@@ -6,8 +6,9 @@ public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, Pea
     SeatOpen, PersonGrew, PersonLeft, Quarrelled,
     Reformed,
     BargainOffered, BargainStruck, BargainRefused, SystemCeded, MootOpened, ChairTaken, MotionMoved, MotionPassed, MotionFailed, LawEnded, MootClosed, Met,
-    DwellerMet, FolkFriend, FolkJoined, FolkTaken, Defied, RaidSent, Raided, RaidBeaten, RaidSold, LairBroken, GuardianHeard, GuardianBroken }
-/// <summary>Something worth telling the player. Of the inhabitants, A is always which of them. FolkFriend: B the friend before. RaidSent: Empire is who will be robbed and B where. Raided: B thousands taken. RaidBeaten: B where. RaidSold: Empire has hired them and B was the prey. GuardianHeard: B lessons so far. Met: A the other empire, B the system where they meet. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Bargain…: who offers, A to whom; BargainRefused: who refuses, A whose offer. SystemCeded: who gives it, A the system, B to whom. Motion… and LawEnded: the chair, A the motion, B its target. Events are not part of the state: they never influence the simulation.</summary>
+    DwellerMet, FolkFriend, FolkJoined, FolkTaken, Defied, RaidSent, Raided, RaidBeaten, RaidSold, LairBroken, GuardianHeard, GuardianBroken,
+    AnchorSet, AnchorLost, LeaveAsked, LeaveGiven, LeaveRefused, WayOpening, CrownTaken, CrownLost }
+/// <summary>Something worth telling the player. Of the inhabitants, A is always which of them. FolkFriend: B the friend before. RaidSent: Empire is who will be robbed and B where. Raided: B thousands taken. RaidBeaten: B where. RaidSold: Empire has hired them and B was the prey. GuardianHeard: B lessons so far. Met: A the other empire, B the system where they meet. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. AnchorSet: A the system, B how many. AnchorLost: A the system, B who took it. LeaveAsked and WayOpening: A the system of the ring. LeaveGiven and LeaveRefused: A who builds, B the system of the ring. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Bargain…: who offers, A to whom; BargainRefused: who refuses, A whose offer. SystemCeded: who gives it, A the system, B to whom. Motion… and LawEnded: the chair, A the motion, B its target. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
 /// <summary>
@@ -122,7 +123,7 @@ public sealed partial class World
         int sum = 0; var levels = Empires[empire].Techs;
         for (int i = 0; i < levels.Length; i++) if (levels[i] > 0 && Content.Techs[i].Effect == effect) sum += levels[i] * Content.Techs[i].Percent;
         foreach (var b in Empires[empire].Boons) if (b.Effect == (int)effect && (b.Until == 0 || b.Until > Day)) sum += b.Percent;
-        if (effect == Effect.Insight) foreach (var r in Empires[empire].Regions) sum -= r.Council;
+        if (effect == Effect.Insight) { foreach (var r in Empires[empire].Regions) sum -= r.Council; sum += LeaveBonus(empire); }
         return sum + PeopleBonus(empire, effect) + StateBonus(empire, effect) + LawBonus(empire, effect) + DwellerBonus(empire, effect);
     }
 
@@ -130,15 +131,18 @@ public sealed partial class World
     public long TechCost(int empire, int tech, int level = -1)
     {
         if (tech == WorkResearch) return WorkInsight(empire);
-        long cost = (long)Content.Techs[tech].Cost * (1 + (level < 0 ? Empires[empire].Techs[tech] : level)) / 10 * (100 + R.TechCostPerColonyPercent * Burden(empire)) / 100;
+        long cost = (long)Content.Techs[tech].Cost * Steep(level < 0 ? Empires[empire].Techs[tech] : level) / 10 * (100 + R.TechCostPerColonyPercent * Burden(empire)) / 100;
         if (Practised(empire, Content.Techs[tech].Practice)) cost = cost * (100 - R.PracticePercent) / 100;
         return Known(empire, tech) && Bonus(empire, Effect.Borrow) is var b and > 0 ? cost * (100 - b) / 100 : cost;
     }
 
+    /// <summary>The last level of a technology is work for a generation: there is something to learn until the end begins.</summary>
+    private int Steep(int level) => level >= 2 ? R.TechLast : 1 + level;
+
     /// <summary>The most an empire can keep of each resource. What does not fit is lost, so hoarding is never a plan.</summary>
     public long Storage(int empire) { long n = R.StorageBase; foreach (var c in Colonies) if (c.Owner == empire) n += R.StoragePerColony; return n; }
 
-    public bool CanResearch(int empire, int tech) => tech == WorkResearch ? Empires[empire].Work.Paid : Empires[empire].Techs[tech] < Content.Techs[tech].Levels
+    public bool CanResearch(int empire, int tech) => tech == WorkResearch ? Empires[empire].Work is { Paid: true, Stage: < (int)WorkPart.Opening } : Empires[empire].Techs[tech] < Content.Techs[tech].Levels
         && (Content.SchoolOf[tech] is >= 0 and var s ? Empires[empire].Techs[s] >= R.SchoolLevel && Empires[empire].Techs[Content.Rival[tech]] == 0 : true) && Content.TechRequires[tech].All(r => Empires[empire].Techs[r] > 0);
 
     public long Housing(Colony c) => Planets[c.Planet].Size * 2000L * Planets[c.Planet].Habitability / 100 * (100 + Bonus(c.Owner, Effect.Housing)) / 100;
@@ -197,6 +201,7 @@ public sealed partial class World
             for (int t = 0; t < e.Techs.Length; t++) if (e.Techs[t] > 0 && Content.Rival[t] is >= 0 and var r && e.Techs[r] > 0) p.Add($"empire {i} follows two rival schools");
             if (e.Work.At >= 0 && Systems[e.Work.At].Owner != i) p.Add($"empire {i} builds in a system of another");
             if (e.Research == WorkResearch && !e.Work.Paid) p.Add($"empire {i} works on nothing");
+            if (e.Work.Anchors.Exists(s => Systems[s].Owner != i) || e.Work.Anchors.Distinct().Count() < e.Work.Anchors.Count || e.Work.Anchors.Count > R.WorkAnchors || e.Work.Stage > R.WorkStages || e.Work.For.Intersect(e.Work.Against).Any() || (e.Work.At < 0 && e.Work.Stage > 0)) p.Add($"empire {i} has an impossible Threshold: at {e.Work.At} stage {e.Work.Stage} anchors {string.Join(",", e.Work.Anchors.Select(s => $"{s}/{Systems[s].Owner}"))} for {string.Join(",", e.Work.For)} against {string.Join(",", e.Work.Against)}");
             for (int j = 0; j < Empires.Count; j++) if (e.AtWar[j] != Empires[j].AtWar[i]) p.Add($"war between {i} and {j} is one-sided");
             for (int j = 0; j < Empires.Count; j++) if (e.Pact[j] != Empires[j].Pact[i] || (e.Pact[j] > 0 && (e.AtWar[j] || !e.Alive))) p.Add($"the pact between {i} and {j} is broken");
             if (new[] { e.AtWar.Length, e.PeaceOffer.Length, e.Pact.Length, e.PactOffer.Length, e.Stake.Length, e.Lost.Length, e.Helping.Length, e.Since.Length, e.Regard.Length }.Any(n => n != Empires.Count)) p.Add($"empire {i} does not know everybody");

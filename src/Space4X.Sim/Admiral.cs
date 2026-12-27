@@ -134,6 +134,7 @@ public sealed partial class World
             long score = (defend ? sys.Owner == empire ? 300 : 100 : 0) - 40L * d[s];
             foreach (int p in sys.Planets) if (Planets[p].Colony >= 0) score += 60 + Colonies[Planets[p].Colony].Population / 500;
             if (attack && Empires[sys.Owner].Work.At == s) score += 400;
+            if (attack && Empires[sys.Owner].Work.Anchors.Contains(s)) score += 150;
             if (score > bestScore) { best = s; bestScore = score; }
         }
         return best;

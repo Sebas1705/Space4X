@@ -45,13 +45,13 @@ public partial class Main
         var size = _advice.Size; Callable.From(() => { _advice.ResetSize(); if (_advice.Size != size) PlaceGuide(); }).CallDeferred();
     }
 
-    private bool Fits(Hint h, Command c) => c.Kind == h.Order.Kind && c.Kind switch { CommandKind.RaiseBanner or CommandKind.RaiseWork or CommandKind.SetGlow or CommandKind.TakeSide or CommandKind.Vote => true, CommandKind.Approach => c.A == h.Order.A, CommandKind.Decide or CommandKind.AnswerRegion or CommandKind.SetGovernor => c.A == h.Order.A, CommandKind.Research when h.Order.A < C.Techs.Length => c.A < C.Techs.Length, _ => c.A == h.Order.A };
+    private bool Fits(Hint h, Command c) => c.Kind == h.Order.Kind && c.Kind switch { CommandKind.RaiseBanner or CommandKind.RaiseWork or CommandKind.SetAnchor or CommandKind.SetGlow or CommandKind.TakeSide or CommandKind.Vote => true, CommandKind.Approach => c.A == h.Order.A, CommandKind.Decide or CommandKind.AnswerRegion or CommandKind.SetGovernor => c.A == h.Order.A, CommandKind.Research when h.Order.A < C.Techs.Length => c.A < C.Techs.Length, _ => c.A == h.Order.A };
     /// <summary>Whether a button is the one that the guide means, and not only one that would do.</summary>
     private static bool Means(Hint h, Act a) => h.Ask == Ask.Hand ? a.Hand == h.Hand : a.Order is { } c && c.Kind == h.Order.Kind && (c.Kind == CommandKind.Vote || (c.Kind == CommandKind.Approach && c.A == h.Order.A && c.B == h.Order.B) || c.Kind != CommandKind.Approach && ( (c.Kind == CommandKind.RaiseBanner ? c.A == h.Order.A && c.C == h.Order.C : c.A == h.Order.A && (h.Free || c.Kind == CommandKind.RaiseWork || c.B == h.Order.B))));
 
     /// <summary>The system where a step takes place, or -1.</summary>
     private int PlaceOf(Hint h) => h.Ask != Ask.Order ? -1 : h.Order.Kind switch { CommandKind.Claim => h.Order.A, CommandKind.Colonize => _shown!.Planets[h.Order.A].System, CommandKind.SetGovernor => _shown!.Colonies[h.Order.A].System, CommandKind.Approach => _shown!.Dwellers[h.Order.A].System, _ => -1 };
-    private static Tab PageOf(Hint h) => h.Ask == Ask.Hand ? Tab.Advisors : h.Order.Kind switch { CommandKind.Research or CommandKind.BeginWork or CommandKind.RaiseWork => Tab.Research, CommandKind.RaiseBanner or CommandKind.OrderBanner => Tab.Fleets, CommandKind.OfferPact or CommandKind.OfferPeace => Tab.Empires, _ => Tab.System };
+    private static Tab PageOf(Hint h) => h.Ask == Ask.Hand ? Tab.Advisors : h.Order.Kind switch { CommandKind.Research or CommandKind.BeginWork or CommandKind.RaiseWork or CommandKind.SetAnchor => Tab.Research, CommandKind.RaiseBanner or CommandKind.OrderBanner => Tab.Fleets, CommandKind.OfferPact or CommandKind.OfferPeace => Tab.Empires, _ => Tab.System };
     /// <summary>What the guide would do with one of the inhabitants now, or null. Its button in their card is the bright one, and the way to that card is where the light goes.</summary>
     private Command? Advised(int dweller) => _guide && _hint is { Ask: Ask.Order, Order: { Kind: CommandKind.Approach } o } && o.A == dweller ? o : null;
     private int SkyOf(int tech) => C.SchoolOf[tech] >= 0 ? C.SchoolOf[tech] : tech;
@@ -60,7 +60,7 @@ public partial class Main
     private void Lead(Hint h)
     {
         if (h.Order.Kind == CommandKind.Approach) { OpenDweller(h.Order.A); WriteTexts(); return; }
-        if (h.Order.Kind == CommandKind.Decide && h.Free) { OpenFind(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.AnswerRegion && h.Free) { OpenRegion(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.Appoint) { OpenSeat(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.TakeSide) { OpenQuarrel(); WriteTexts(); return; } if (h.Order.Kind == CommandKind.Vote) { OpenMoot(); WriteTexts(); return; } if (h.Order.Kind == CommandKind.SetGlow) { OpenSwarm(); WriteTexts(); return; }
+        if (h.Order.Kind == CommandKind.Decide && h.Free) { OpenFind(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.AnswerRegion && h.Free) { OpenRegion(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.Appoint) { OpenSeat(h.Order.A); WriteTexts(); return; } if (h.Order.Kind == CommandKind.TakeSide) { OpenQuarrel(); WriteTexts(); return; } if (h.Order.Kind == CommandKind.Vote) { OpenMoot(); WriteTexts(); return; } if (h.Order.Kind == CommandKind.SetGlow) { OpenSwarm(); WriteTexts(); return; } if (h.Order.Kind == CommandKind.GiveLeave) { OpenLeave(h.Order.A); WriteTexts(); return; }
         int place = PlaceOf(h); if (place >= 0) { if (_map.Inside >= 0 && _map.Inside != place) _map.Leave(); if (_map.Inside < 0) _map.Centre(place); Choose(place); SetTab(Tab.System); } else SetTab(PageOf(h));
         if (h.Order.Kind == CommandKind.Research && h.Ask == Ask.Order && h.Order.A < C.Techs.Length) _tech = SkyOf(h.Order.A); _aimed = ""; WriteTexts();
     }

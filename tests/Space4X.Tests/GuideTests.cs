@@ -18,10 +18,10 @@ public class GuideTests
             Assert.Equal(Gaps(t.En), Gaps(t.Es));
         }
 
-        string[] steps = ["find", "region", "peace", "peace.ask", "pact.accept", "campaign", "work", "work.raise", "work.on",
+        string[] steps = ["find", "region", "peace", "peace.ask", "pact.accept", "campaign", "work", "work.raise", "work.on", "work.anchor", "work.open", "leave", "leave.no",
             "research", "govern", "govern.more", "colonize", "claim", "expand", "banner", "colonies", "science", "pact", "diplomacy", "banner.more", "folk", "teach", "welcome", "listen", "raiders", "clock"];
         foreach (var id in steps) { Check("guide." + id); Check("guide." + id + ".text"); }
-        foreach (var id in new[] { "work", "war", "Claim", "Colonize", "ore", "claim", "goal" }) Check("guide.wait." + id);
+        foreach (var id in new[] { "work", "open", "crown", "way", "war", "Claim", "Colonize", "ore", "claim", "goal" }) Check("guide.wait." + id);
         foreach (var id in Guide.Lessons) Check("lesson." + id);
     }
 

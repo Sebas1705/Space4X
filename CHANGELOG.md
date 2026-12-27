@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.23.0 - 2026-12-27
+
+- The end of the game is played. The Threshold can only begin once the duskwings have shown that there is a way out, and it takes 40 to 50 years instead of a hundred.
+- Each of its five stages asks for something else: ore, three anchors in other systems of yours, the leave of the other empires, power, and at last six years with the way open.
+- When a rival asks for your leave, say yes and learn from the work, or say no, make it dearer and lose the truce with them.
+- A siege of the ring or of an anchor stops the work. While the way is open, no truce protects whoever opened it.
+- Domination needs 55 % of the systems instead of 60 %, but now you wear a crown and have to keep it for six years. Everybody knows.
+- New sights in 3D: anchors that pull at the ring with threads of light, a light that rises from the star while the way is open, and the crown over the capital.
+- New alerts, buttons over the map, sounds and advice of the guide for all of it.
+- Fixed: texts that said "1 years" or "1 days", in both languages.
+- Fixed: tall things were cut off in the pages.
+- Saves of earlier versions cannot be opened.
+
 ## 0.22.1 - 2026-12-27
 
 - The guide helps you win friends among the peoples without ships: it asks for teachers first, then gifts, and leaves alone those who have another friend.

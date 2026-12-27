@@ -70,6 +70,8 @@ public static class Guide
             // Paying is worth it only when they would take more than they ask for and nobody can stop them
             for (int i = 0; i < v.Dwellers.Length; i++) if (v.Dwellers[i] is { Raid: { Homeward: false, Robbing: false } raid } d && v.Systems[raid.Goal].Owner == id && me.Navy * 100 < raid.Worth * 13 && me.Stock[(int)c.Dwellers[d.Def].Takes] * rules.RaidTake / 50 >= d.Ore[(int)Approach.Pay] && Can(Do(CommandKind.Approach, i, (int)Approach.Pay)))
                 yield return new("raiders", Ask.Order, Do(CommandKind.Approach, i, (int)Approach.Pay), Free: true, Args: Place(raid.Goal));
+            // Leave for friends only: a yes brings the end of the game nearer
+            foreach (var e in v.Empires) if (e.Alive && e.Work.Asks(id)) { bool friend = me.Pacts.Any(p => p.With == e.Id) || e.Regard >= 40; if (Can(Do(CommandKind.GiveLeave, e.Id, friend ? World.Yes : World.No))) yield return new(friend ? "leave" : "leave.no", Ask.Order, Do(CommandKind.GiveLeave, e.Id, friend ? World.Yes : World.No), Free: true, Args: Name(e.Id)); }
             foreach (var e in v.Empires) if (e.Alive && e.OffersPeace && me.Enemies.Contains(e.Id)) yield return new("peace", Ask.Order, Do(CommandKind.OfferPeace, e.Id), Args: Name(e.Id));
             foreach (var w in me.Wars) if (w.Lost * 2 > w.Limit && !v.Empires[w.With].GotOffer) yield return new("peace.ask", Ask.Order, Do(CommandKind.OfferPeace, w.With), Args: Name(w.With));
             foreach (var e in v.Empires) if (e.Alive && e.Offers.Contains(id) && Can(Do(CommandKind.OfferPact, e.Id))) yield return new("pact.accept", Ask.Order, Do(CommandKind.OfferPact, e.Id), Args: Name(e.Id));
@@ -81,7 +83,8 @@ public static class Guide
         if (ring.At < 0 && me.Techs >= rules.WorkTechs && Can(Do(CommandKind.BeginWork, me.Capital))) yield return new("work", Ask.Order, Do(CommandKind.BeginWork, me.Capital));
         if (ring.At >= 0 && ring.Stage < rules.WorkStages)
         {
-            if (!ring.Paid && ore >= ring.Ore && Can(Do(CommandKind.RaiseWork, 0))) yield return new("work.raise", Ask.Order, Do(CommandKind.RaiseWork, 0), Args: ring.Stage + 1);
+            if (ring.Best >= 0 && Can(Do(CommandKind.SetAnchor, ring.Best))) yield return new("work.anchor", Ask.Order, Do(CommandKind.SetAnchor, ring.Best), Args: Place(ring.Best));
+            if (Can(Do(CommandKind.RaiseWork, 0))) yield return ring.Part == WorkPart.Opening ? new("work.open", Ask.Order, Do(CommandKind.RaiseWork, 0), Args: WorkTexts.Years(rules.HoldDays)) : new("work.raise", Ask.Order, Do(CommandKind.RaiseWork, 0), Args: ring.Stage + 1);
             if (ring.Paid && !ring.Active && Can(Do(CommandKind.Research, c.Techs.Length))) yield return new("work.on", Ask.Order, Do(CommandKind.Research, c.Techs.Length));
         }
 
@@ -160,11 +163,13 @@ public static class Guide
     private static Hint Wait(Snapshot v, Content c)
     {
         var me = v.Me!; double Of(long part, long all) => Math.Clamp(part / (double)Math.Max(1, all), 0, 1);
+        if (me.Work is { At: >= 0, Open: true } open) return new("wait.open", Ask.Wait, Part: open.Percent / 100.0, Args: WorkTexts.Years(open.OpenDays)); if (me.Reign > 0) return new("wait.crown", Ask.Wait, Part: Of(me.Reign, c.Rules.HoldDays), Args: [WorkTexts.Years(c.Rules.HoldDays - me.Reign), c.Rules.DominationPercent]);
         if (me.Work.At >= 0) return new("wait.work", Ask.Wait, Part: (me.Work.Stage + me.Work.Percent / 100.0) / c.Rules.WorkStages, Args: [me.Work.Stage, c.Rules.WorkStages]);
         if (me.Enemies.Length > 0) return new("wait.war", Ask.Wait, Args: Texts.Empire(v, me.Enemies[0]));
         if (me.Colonies < 3 && me.Projects.Where(p => p.Kind is ProjectKind.Claim or ProjectKind.Colonize).OrderBy(p => p.DaysLeft).FirstOrDefault() is { } p) return new("wait." + p.Kind, Ask.Wait, Part: 1 - Of(p.DaysLeft, p.Days), Args: p.DaysLeft);
         if (me.Colonies < 2) return new("wait.ore", Ask.Wait, Part: Of(me.Stock[(int)Res.Ore], c.Rules.ColonizeCost));
         if (me.Systems < 3 && (v.Duties & Duties.Expand) == 0) return new("wait.claim", Ask.Wait, Part: Of(me.Stock[(int)Res.Ore], c.Rules.ClaimCost));
-        return new("wait.goal", Ask.Wait, Part: Of(me.Techs, c.Rules.WorkTechs), Args: [me.Techs, c.Rules.WorkTechs]);
+        if (me.Techs >= c.Rules.WorkTechs && !v.WayKnown) return new("wait.way", Ask.Wait);
+        return new("wait.goal", Ask.Wait, Part: Of(me.Techs, c.Rules.WorkTechs), Args: [Math.Min(me.Techs, c.Rules.WorkTechs), c.Rules.WorkTechs]);
     }
 }

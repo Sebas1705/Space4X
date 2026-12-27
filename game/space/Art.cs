@@ -112,7 +112,7 @@ public static class Art
     /// <summary>A whole model with its turning parts and flames.</summary>
     public static Craft Model(string name, int empire)
     {
-        if (name.StartsWith("threshold")) { var ring = new Halo(empire, 4.6f); ring.Set(float.Parse(name.Split('/')[1], System.Globalization.CultureInfo.InvariantCulture), false, false); ring.Put(Ball(1), Shade("star", ("tint", new Color(1, .82f, .55f)))).Scale = Vector3.One * 4.4f; return new Craft("threshold", ring); }
+        if (name.StartsWith("threshold")) { var ring = new Halo(empire, 4.6f) { Tall = name.EndsWith("/open") ? 9 : 0 }; ring.Set(float.Parse(name.Split('/')[1], System.Globalization.CultureInfo.InvariantCulture), false, false, name.EndsWith("/open") ? .6f : 0); ring.Put(Ball(1), Shade("star", ("tint", new Color(1, .82f, .55f)))).Scale = Vector3.One * 4.4f; return new Craft("threshold", ring); }
         if (name == "ware_system")
         {
             var sun = new Node3D(); sun.Put(Ball(.42f), Shade("star", ("tint", new Color(1, .82f, .55f)))); for (int i = 0; i < 3; i++) { var way = new Node3D { Name = "turn_wheel" + i, Rotation = new Vector3(.2f * i - .2f, 0, .15f) }; sun.AddChild(way); float r = .72f + .26f * i; way.Put(new TorusMesh { InnerRadius = r - .008f, OuterRadius = r + .008f, Rings = 64, RingSegments = 6 }, Light(new Color(.5f, .8f, 1.3f))); way.Put(Ball(.09f + .02f * i, 24), new StandardMaterial3D { AlbedoColor = Looks.Plain[i * 2] * 1.6f, Roughness = .8f }, new Vector3(r, 0, 0)); }

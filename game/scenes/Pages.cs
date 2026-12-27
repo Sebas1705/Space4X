@@ -37,7 +37,7 @@ public partial class Main
 
     private string Why(Command c, Refusal r) => (c.Kind, r) switch
     {
-        (CommandKind.DeclareWar, Refusal.NotAllowed) => _shown?.Moot.Laws.Any(l => l.Motion == (int)Motion.LongTruce) == true ? T("no.war.long") : T(_shown?.Me?.Rule is { State: State.Round, Change: 0 } ? "no.round" : "no.truce"), (CommandKind.Reform, Refusal.Busy) => T("no.reform.busy"), (CommandKind.Reform, Refusal.NotAllowed) => T("no.reform.war"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", _shown?.Me?.Rule.PactRoom ?? World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"), (CommandKind.BeginWork, Refusal.NotAllowed) => T("no.work", Rules.WorkTechs), (CommandKind.BeginWork, Refusal.BadTarget) => T("no.work.place"),
+        (CommandKind.DeclareWar, Refusal.NotAllowed) => _shown?.Moot.Laws.Any(l => l.Motion == (int)Motion.LongTruce) == true ? T("no.war.long") : T(_shown?.Me?.Rule is { State: State.Round, Change: 0 } ? "no.round" : "no.truce"), (CommandKind.Reform, Refusal.Busy) => T("no.reform.busy"), (CommandKind.Reform, Refusal.NotAllowed) => T("no.reform.war"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", _shown?.Me?.Rule.PactRoom ?? World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"), (CommandKind.BeginWork, Refusal.NotAllowed) => _shown?.WayKnown == false && _shown?.Me?.Techs >= Rules.WorkTechs ? T("no.work.known") : T("no.work", Rules.WorkTechs), (CommandKind.BeginWork, Refusal.BadTarget) => T("no.work.place"),
         (CommandKind.Approach, _) => WhyDweller(c, r), (CommandKind.Claim, Refusal.NotAllowed) => T("no.dw.claim"), (CommandKind.OfferBargain or CommandKind.AnswerBargain, _) => T("no.OfferBargain." + r), (CommandKind.Vote, _) => T("no.Vote"), (CommandKind.Propose, Refusal.Full) => T("no.Propose.Full", C.Rules.LawRoom), (CommandKind.Propose, Refusal.Busy or Refusal.NotAllowed) => T("no.Propose." + r),
         (CommandKind.Survey or CommandKind.Claim or CommandKind.Move, Refusal.OutOfReach) => T("no.reach." + c.Kind), _ => T("no." + r),
     };
@@ -94,8 +94,8 @@ public partial class Main
             if (find.Open) p.Buttons(new Act(T("find.decide"), () => OpenFind(id), On: true, Icon: "find"), see); else if (me.Projects.Any(x => x.Kind == ProjectKind.Study && x.Target == id)) p.Buttons(see); else p.Buttons(Try(T("do.study", v.Terms!.StudyDays), CommandKind.Study, id, icon: "survey"), see);
         }
         if (mine && me!.Regions.FirstOrDefault(r => r.Systems.Contains(id)) is { } voice) { p.Line(); RegionBlock(p, v, voice, true); }
-        if (v.Empires.FirstOrDefault(e => e.Work.At == id) is { } maker) { p.Line(); WorkBlock(p, v, maker, false); }
-        else if (mine && me!.Alive && me.Work.At < 0 && s.Colonies > 0 && me.TechLevels.Sum() >= C.Rules.WorkTechs) { p.Line(); p.Buttons(Begin(v, me, id)); }
+        if (v.Empires.FirstOrDefault(e => e.Work.At == id) is { } maker) { p.Line(); WorkBlock(p, v, maker, false); } else AnchorHere(p, v, id, mine);
+        if (mine && me!.Alive && me.Work.At < 0 && v.WayKnown && s.Colonies > 0 && me.TechLevels.Sum() >= C.Rules.WorkTechs) { p.Line(); p.Buttons(Begin(v, me, id)); }
         if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", v.Terms!.SurveyDays), CommandKind.Survey, id, icon: "survey")); }
         else if (me is { Alive: true } && s.Owner < 0) p.Buttons(Try(T("do.claim", C.Rules.ClaimCost / 1000, C.Rules.ClaimDays), CommandKind.Claim, id, icon: "claim"));
 
@@ -267,26 +267,6 @@ public partial class Main
 
     // ---- research, empires, advisors, news -------------------------------------------------------------------------------------
 
-    private Act Begin(Snapshot v, EmpireView me, int system) => Try(T("work.begin", Amount(me.Work.Ore)), CommandKind.BeginWork, system, tip: T("work.begin.tip", SystemName(v.Seed, system)), icon: "threshold");
-    private void See(int system) { Choose(system); _map.Enter(system); }
-
-    /// <summary>The ring as it stands, and what the player can do about it.</summary>
-    private void WorkBlock(Page p, Snapshot v, EmpireView e, bool look)
-    {
-        var w = e.Work; int stages = C.Rules.WorkStages; bool mine = e.Id == v.Human, whole = w.Stage >= stages; var gold = Skin.Gold;
-        if (w.At < 0)
-        {
-            p.Text(T("work"), gold, 19); p.Note(T("work.text")); int have = e.TechLevels.Sum(), need = C.Rules.WorkTechs; if (have < need) { p.Bar(T("work.levels"), T("m.of", have, need), have / (double)need, Calm); p.Note(T("work.need", need, have)); } else p.Buttons(Begin(v, e, e.Capital)); return;
-        }
-        p.Model($"threshold/{(int)Halo.Built(w, stages)}", 150, e.Id); p.Text(T("work"), gold, 19); p.Bar(whole ? T("work.done") : T("work.stage", Math.Min(stages, w.Stage + 1), stages), whole ? "" : w.Percent + " %", (w.Stage + w.Percent / 100.0) / stages, whole ? Good : gold);
-        var see = new Act(T("work.see"), () => See(w.At), Icon: "enter"); bool fire = v.Systems[w.At].SiegeBy >= 0;
-        if (!mine) { if (!whole) p.Note(T("work.theirs", SystemName(v.Seed, w.At), w.Stage, stages)); if (v.Winner < 0 && v.Me is { Alive: true }) p.Text(T("work.close", Empire(v, e.Id), SystemName(v.Seed, w.At)), w.Stage >= stages - 2 ? Bad : null); if (look) p.Buttons(see); return; }
-        if (whole) { if (look) p.Buttons(see); return; }
-        p.Note(w.Pace > 100 ? T("work.pace", Amount(w.Insight), w.Pace - 100) : T("work.cost", Amount(w.Insight))); if (fire) p.Text(T("work.fire"), Bad);
-        Act[] act = !w.Paid ? [Try(T("work.raise", w.Stage + 1, Amount(w.Ore)), CommandKind.RaiseWork, 0, icon: "threshold")] : !w.Active ? [Try(T("work.on"), CommandKind.Research, C.Techs.Length, icon: "threshold")] : [];
-        if (!w.Paid) p.Note(T("work.unpaid", Amount(w.Ore))); else if (!w.Active) p.Text(T("work.off"), Bad); if (look) act = [.. act, see]; if (act.Length > 0) p.Buttons(act);
-    }
-
     private void ResearchPage(Page p, Snapshot v)
     {
         p.Title(T("tab.Research")); if (v.Me is not { Alive: true } me) { p.Note(T("al.EmpireFell")); return; }
@@ -335,7 +315,7 @@ public partial class Main
 
     private void EmpiresPage(Page p, Snapshot v)
     {
-        p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Text(T("ways"), Colors.White, 17); p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); p.Bar(T("work"), me0.Work.At < 0 ? T("m.of", me0.Techs, C.Rules.WorkTechs) : T("m.of", me0.Work.Stage, C.Rules.WorkStages), me0.Work.At < 0 ? 0 : (me0.Work.Stage + me0.Work.Percent / 100.0) / C.Rules.WorkStages, Skin.Gold); p.Note(me0.Work.At < 0 ? T("work.need", C.Rules.WorkTechs, me0.Techs) : T("work.text")); }
+        p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Text(T("ways"), Colors.White, 17); p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent, C.Rules.HoldDays / SimHost.Year)); Crown(p, v, me0, true); p.Bar(T("work"), me0.Work.At < 0 ? T("m.of", me0.Techs, C.Rules.WorkTechs) : T("m.of", me0.Work.Stage, C.Rules.WorkStages), me0.Work.At < 0 ? 0 : (me0.Work.Stage + me0.Work.Percent / 100.0) / C.Rules.WorkStages, Skin.Gold); p.Note(me0.Work.At < 0 ? T("work.need", C.Rules.WorkTechs, me0.Techs) : T("work.text", C.Rules.HoldDays / SimHost.Year)); }
         MootPart(p, v);
         foreach (var e in v.Empires)
         {
@@ -346,7 +326,8 @@ public partial class Main
             if (!own && e.Temper != Temper.None) { p.Text(T("temper.is", TemperTexts.Name(e.Temper)), Skin.Gold); p.Note(T($"temper.{e.Temper}.text")); }
             p.Text(T("state.ruled", StateTexts.Name(e.Rule.State)), Skin.Gold, own ? 17 : 15); p.Note(own ? StateTexts.Now(C, e) : StateTexts.Rule(C, e.Rule.State));
             var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));
-            if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : Skin.Gold); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
+            if (!own) Crown(p, v, e, false);
+            if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : Skin.Gold); if (at.Open) p.Text(T("work.open.left", WorkTexts.Years(at.OpenDays), Empire(v, e.Id)), Bad); if (v.Me is { Alive: true } && at.Asks(v.Human)) p.Buttons(new Act(T("leave", Empire(v, e.Id)), () => OpenLeave(e.Id), On: true, Icon: "threshold")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
             if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (v.Me is null && e.Pacts.Length > 0) p.Note(T("pacts", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With))))); if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }
             Regarded(p, e); { int to = e.Id; bool asks0 = v.Offers.Any(o => o.With == to && !o.Mine); if (asks0) p.Text(T("warn.deal", Empire(v, to)), Good); p.Buttons(new Act(T("deal"), () => OpenDeal(to), !Has(Duties.Diplomacy), asks0, Has(Duties.Diplomacy) ? T("locked") : T("deal.tip"), "deal")); }
             var others = e.Pacts.Where(x => x.With != v.Human).Select(x => Empire(v, x.With)).ToArray(); if (others.Length > 0) p.Note(T(others.Length < e.Pacts.Length ? "pacts.also" : "pacts", string.Join(", ", others)));

@@ -1,6 +1,6 @@
 # 19. Duskwings, a late crisis that flies to the light
 
-Accepted, 2026-12-27.
+Accepted, 2026-12-27. Since ADR 28 nobody can begin a Threshold before they stir.
 
 **Context.** Late games had little left to fear. Gap 13 asks that the leader of year 50 wins less than half of the games, without punishing somebody at random.
 

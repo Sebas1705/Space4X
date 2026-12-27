@@ -9,7 +9,7 @@ public sealed partial class World
     /// SetGovernor: A colony, B policy, C ore per month. BuildFacility / BuildShip: A colony, B definition. Survey / Claim: A system. Colonize: A planet.
     /// Research: A tech. Move: A fleet, B system. Split: A fleet, B percent that leaves. Merge: A fleet that stays, B fleet that joins.
     /// DeclareWar / OfferPeace / OfferPact: A empire. LeavePact: A empire; it also takes back an offer.
-    /// BeginWork: A system with a colony. RaiseWork: pays the next stage. Research with <see cref="WorkResearch"/>: work on it. Study: A system with a signal. Decide: A system with an open find, B answer.
+    /// BeginWork: A system with a colony. RaiseWork: gives the next stage what it asks for. SetAnchor: A system. GiveLeave: A who builds, B 1 yes or 2 no. Research with <see cref="WorkResearch"/>: work on it. Study: A system with a signal. Decide: A system with an open find, B answer.
     /// RaiseBanner: A fleet or -1 for a new one, B template, C size. PlanBanner: A banner, B template, C size. OrderBanner: A banner, B stance, C system to rest in or -1. DropBanner: A banner. SetGlow: A how it shows itself to the duskwings.
     /// Appoint: A seat, B which of its candidates. Dismiss: A seat. TakeSide: A 0 or 1 for one of the two who quarrel, 2 for neither. Reform: A the state it changes to.
     /// OfferBargain: A empire, B what I give, C what I ask, each a packed <see cref="Side"/>. AnswerBargain: A who offered, B 1 to accept or 0. TakeBack: A empire. Propose: A motion, B its target or -1. Vote: A 1 yes, 2 no, 0 neither. Approach: A which of the inhabitants, B an <see cref="Approach"/>, C the empire to rob when it hires raiders.
@@ -149,6 +149,8 @@ public sealed partial class World
             case CommandKind.Vote: return CastVote(me, c.A, dry);
             case CommandKind.Approach: return Approached(me, c.A, c.B, c.C, dry);
             case CommandKind.RaiseWork: return RaiseWork(me, dry);
+            case CommandKind.SetAnchor: return SetAnchor(me, c.A, dry);
+            case CommandKind.GiveLeave: return GiveLeave(me, c.A, c.B, dry);
             case CommandKind.OfferPact:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || Allied(me, c.A)) return Refusal.BadTarget;
                 if (AtWar(me, c.A) || Day < R.PactDay) return Refusal.NotAllowed;

@@ -59,7 +59,7 @@ public partial class SystemStage : Node3D
         _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _reign = ""; _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = _moot = _call = _assembly = null; _lawRings.Clear(); _torch = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
-        _tint = tint; _sunSize = size; _dim = s.Dim / 100f; Forget(); Vacate(); _all.Put(Unit, _sun = Art.Shade("star", ("tint", tint), ("dim", _dim))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, _corona = Art.Shade("corona", ("tint", tint), ("core", .19f), ("dim", _dim))).Scale = Vector3.One * size / .19f;
+        _tint = tint; _sunSize = size; _dim = s.Dim / 100f; Forget(); Vacate(); Unmoor(); _all.Put(Unit, _sun = Art.Shade("star", ("tint", tint), ("dim", _dim))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, _corona = Art.Shade("corona", ("tint", tint), ("core", .19f), ("dim", _dim))).Scale = Vector3.One * size / .19f;
         float edge = First + 4;
         if (_known) for (int i = 0; i < s.Planets.Length; i++) edge = Add(v, s.Planets[i], i, edge); Edge = Mathf.Max(46, edge + 9);
         foreach (var (a, b) in v.Lanes) if (a == system || b == system)
@@ -143,7 +143,7 @@ public partial class SystemStage : Node3D
             }
         }
         foreach (var gate in _gates) ((StandardMaterial3D)gate.Ring.MaterialOverride).AlbedoColor = Looks.Of(v.Systems[gate.System].Owner) * 1.5f;
-        Work(v, s, size: 5.2f * Looks.StarSize(v.Seed, _system)); Keep(ref _post, _halo is null && s.Owner >= 0 && _globes.All(g => g.Port is null), s.Owner < 0 ? "" : "port_" + _content.Species[v.Empires[s.Owner].Species].Id, s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
+        Work(v, s, size: 5.2f * Looks.StarSize(v.Seed, _system)); Moor(v, s); Keep(ref _post, _halo is null && s.Owner >= 0 && _globes.All(g => g.Port is null), s.Owner < 0 ? "" : "port_" + _content.Species[v.Empires[s.Owner].Species].Id, s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
         Roost(v); House(v); Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s); Assembly(v);
     }
 
@@ -224,7 +224,7 @@ public partial class SystemStage : Node3D
     private void Work(Snapshot v, SystemView s, float size)
     {
         var e = v.Empires.FirstOrDefault(x => x.Work.At == _system); if (_halo is not null && (e is null || e.Id != _haloOwner)) { _halo.QueueFree(); _halo = null; } if (e is null) return;
-        if (_halo is null) { _all.AddChild(_halo = new Halo(e.Id, Mathf.Min(size, 9))); _halo.Rotation = new Vector3(.13f, 0, .05f); _haloOwner = e.Id; } _halo.Set(Halo.Built(e.Work, _content.Rules.WorkStages), e.Work.Paid, s.SiegeBy >= 0);
+        if (_halo is null) { _all.AddChild(_halo = new Halo(e.Id, Mathf.Min(size, 9))); _halo.Rotation = new Vector3(.13f, 0, .05f); _haloOwner = e.Id; } _halo.Set(Halo.Built(e.Work, _content.Rules.WorkStages), e.Work.Paid && e.Work.Halt == Halt.None, s.SiegeBy >= 0 || e.Work.Halt != Halt.None && e.Work.Part >= WorkPart.Light, e.Work.Open ? .25f + .6f * e.Work.Percent / 100f : 0);
     }
 
     /// <summary>What an explorer has found here: a pulse at first, the thing itself once it is known, and a flash when it is gone.</summary>
@@ -324,7 +324,7 @@ public partial class SystemStage : Node3D
 
     public void Animate(float delta, int speed, bool snap)
     {
-        if (_view is not { } v) return; float want = speed == 0 ? .12f : .7f + .5f * speed; _rate = Mathf.Lerp(_rate, want, 1 - Mathf.Exp(-3 * delta)); _clock += delta * _rate; _time += delta;
+        if (_view is not { } v) return; float want = speed == 0 ? .12f : .7f + .5f * speed; _rate = Mathf.Lerp(_rate, want, 1 - Mathf.Exp(-3 * delta)); _clock += delta * _rate; _time += delta; Sway();
         foreach (var g in _globes)
         {
             float a = Turn(g); g.Root.Position = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * g.Orbit; g.Ball.Rotation = new Vector3(0, (float)_clock * g.Spin, 0); ((ShaderMaterial)g.Path!.MaterialOverride).SetShaderParameter("lead", a / Mathf.Tau);

@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.22.1, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
+**State: 0.23.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake, fly to whoever shines most and show that there is a way out of the galaxy: then the end begins. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
 
 ## Run it
 
@@ -24,7 +24,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 
 ## Play
 
-- You win when you hold 60 % of the systems, or when you complete the Threshold: a ring around one of your stars that begins in **Research** once you have 34 technology levels. Everybody sees it, and whoever takes that star stops it. The game starts paused: read the help page, then press `Space`.
+- You win when you hold 55 % of the systems for six years, or when you complete the **Threshold**, a ring around one of your stars. It begins in **Research** once you have 34 technology levels and the duskwings have shown the way. Its five stages ask for ore, three anchors in other systems, the leave of the other empires, power, and six years with the way open. A siege of the ring or of an anchor stops it. The game starts paused: read the help page, then press `Space`.
 - `Space` pauses, `1`–`4` choose the speed, `C` goes to your capital, `M` silences the game, `Esc` leaves a system or opens the menu. Drag moves the map, the wheel zooms and the middle button turns it.
 - Two clicks on a system, or the wheel, take you inside. There a click on a world brings the camera to it.
 - A click shows a system or chooses one of your fleets (`Shift` adds more). A right click sends the chosen fleets.
@@ -54,6 +54,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `finds` | Is there a find in 25–41 % of the systems, and do they still appear in years 30–40? It also shows how bots answer |
 | `stories` | Do at least 3 new cards appear in every decade until year 120, and are less than half of the cards of a second game known? |
 | `dwellers` | Do at least 80 % of the empires do something about the inhabitants before year 50, and gain or lose something real? Does it cost to ignore them? |
+| `ends` | Does each way to win take at least 20 % of the games in 60 and in 100 systems, and do less than 60 years pass from the first stone to the end? |
 | `peace` | Does an empire that never attacks win about its share of the games (15–35 % of 100, with 4 empires)? |
 | `research` | Is random research clearly worse than a good choice in year 50? |
 | `schools` | Are both schools of every pair chosen in at least 15 % of the cases? |

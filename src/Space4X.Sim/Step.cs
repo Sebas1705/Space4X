@@ -208,7 +208,7 @@ public sealed partial class World
         for (int i = 0; i < Colonies.Count; i++) if (Colonies[i].Owner == empire && (best < 0 || Colonies[i].Population > Colonies[best].Population)) best = i;
         if (best >= 0) { e.Capital = best; _fromCapital[empire] = Jumps(SystemOf(best)); return; }
         foreach (var d in Dwellers) if (d.Friend == empire) d.Friend = -1;
-        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Tales.Clear(); e.Regions.Clear(); e.Banners.Clear(); e.People.Clear(); e.Hopefuls.Clear(); e.Quarrel = new(); e.Bargains.Clear(); e.Vote = 0; e.Pledged = false; e.Research = -1; DropWork(empire);
+        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Tales.Clear(); e.Regions.Clear(); e.Banners.Clear(); e.People.Clear(); e.Hopefuls.Clear(); e.Quarrel = new(); e.Bargains.Clear(); e.Vote = 0; e.Pledged = false; e.Research = -1; e.Reign = 0; DropWork(empire);
         foreach (var s in Systems) if (s.Owner == empire) { s.Owner = -1; s.Siege = 0; s.SiegeBy = -1; }
         Fleets.RemoveAll(f => f.Owner == empire);
         for (int o = 0; o < Empires.Count; o++) { if (e.AtWar[o]) SetWar(empire, o, false); if (e.Pact[o] > 0) SetPact(empire, o, false); Empires[o].PactOffer[empire] = 0; }
@@ -423,24 +423,17 @@ public sealed partial class World
         RemoveEmptyFleets();
 
         bool work = e.Research == WorkResearch;
-        if (e.Research >= 0 && !(work && (Systems[e.Work.At].SiegeBy >= 0 || FedOn(e.Work.At)))) // nobody works under fire
+        if (e.Research >= 0 && !(work && Halted(id) != Halt.None))
         {
             e.Progress += work ? e.Stock[(int)Res.Insight] * WorkPace(id) / 100 : e.Stock[(int)Res.Insight]; e.Stock[(int)Res.Insight] = 0;
             long cost = TechCost(id, e.Research);
             if (work && e.Progress >= cost) { e.Progress -= cost; e.Research = -1; CompleteStage(id); }
             else if (!work && e.Progress >= cost) { e.Progress -= cost; e.Techs[e.Research]++; Events.Add(new(Day, EventKind.TechDone, id, e.Research, e.Techs[e.Research])); e.Research = -1; }
         }
+        HoldOpen(id);
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o] && Day - e.Since[o] >= R.MaxWarDays) MakePeace(id, o);
         Exchange(id); Harvest(id); foreach (var r in (ReadOnlySpan<Res>)[Res.Power, Res.Ore]) if (Interest(id, r) is var earned and > 0) Gain(e, r, earned); if (CrewOre(id) is var crews and > 0) Gain(e, Res.Ore, crews); Listen(id); HearRegions(id); Forget(id); Lapse(id); Govern(id);
         long room = Storage(id); for (int r = 0; r < 4; r++) e.Stock[r] = Math.Min(e.Stock[r], room);
         Array.Copy(e.Accumulating, e.Income, 4); Array.Clear(e.Accumulating);
-    }
-
-    private void CheckVictory()
-    {
-        var owned = new int[Empires.Count]; int alive = 0, last = -1;
-        foreach (var s in Systems) if (s.Owner >= 0) owned[s.Owner]++;
-        for (int i = 0; i < Empires.Count; i++) if (Empires[i].Alive) { alive++; last = i; }
-        for (int i = 0; i < owned.Length; i++) if ((!SwarmAwake || alive == 1) && owned[i] * 100 >= Systems.Count * R.DominationPercent || (alive == 1 && last == i && Empires.Count > 1)) { Win(i, Victory.Domination); return; }
     }
 }

@@ -58,11 +58,14 @@ public sealed class Project : ISynced
     public void Sync(Archive a) { a.Sync(ref Kind); a.Sync(ref Target); a.Sync(ref DaysLeft); a.Sync(ref Days); }
 }
 
-/// <summary>The Threshold of an empire: where it stands (-1 for nowhere), the stages it has and whether the next one is paid.</summary>
+/// <summary>
+/// The Threshold of an empire: where it stands (-1 for nowhere), the stages it has and whether the next one has what it asked for; the systems with an anchor, the day on which
+/// the others were asked, who said yes and who said no, and for how many days the way has been open.
+/// </summary>
 public sealed class Work : ISynced
 {
-    public int At = -1, Stage; public bool Paid;
-    public void Sync(Archive a) { a.Sync(ref At); a.Sync(ref Stage); a.Sync(ref Paid); }
+    public int At = -1, Stage, Since, Held; public bool Paid; public List<int> Anchors = [], For = [], Against = [];
+    public void Sync(Archive a) { a.Sync(ref At); a.Sync(ref Stage); a.Sync(ref Paid); a.Sync(ref Since); a.Sync(ref Held); a.Sync(Anchors); a.Sync(For); a.Sync(Against); }
 }
 
 public sealed class Empire : ISynced
@@ -76,7 +79,7 @@ public sealed class Empire : ISynced
     public int[] Since = []; // the day of the last change between war and peace with each empire
     public int[] Pact = [], PactOffer = []; // with each empire: the day after it was signed, or 0
     public int[] Stake = [], Lost = [], Helping = []; // for each war: systems when it began, systems lost to that enemy, and 1 + the partner it is fought for
-    public Work Work = new();
+    public Work Work = new(); public int Reign; // days for which it has held most of the galaxy
     public bool[] Seen = []; // kinds of finds
     public List<Project> Projects = []; public List<Find> Finds = []; public List<Boon> Boons = []; public List<Tale> Tales = []; public List<Region> Regions = []; public List<Banner> Banners = [];
     public int Glow, GlowSince; public long Deed; // how it shows itself to the duskwings, since when, and the damage it has done to them
@@ -89,7 +92,7 @@ public sealed class Empire : ISynced
     {
         a.Sync(ref Species); a.Sync(ref Capital); a.Sync(ref Research); a.Sync(ref Alive); a.Sync(ref Progress); a.Sync(ref Stock); a.Sync(ref Income);
         a.Sync(ref Accumulating); a.Sync(ref Techs); a.Sync(ref PeaceOffer); a.Sync(ref Surveyed); a.Sync(ref AtWar); a.Sync(ref Since); a.Sync(Projects);
-        a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping); Work.Sync(a);
+        a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping); Work.Sync(a); a.Sync(ref Reign);
         a.Sync(Regions); a.Sync(ref Parent); a.Sync(ref Seat); a.Sync(Banners); a.Sync(ref Glow); a.Sync(ref GlowSince); a.Sync(ref Deed);
         a.Sync(People); a.Sync(Hopefuls); a.Sync(ref Vacant); Quarrel.Sync(a); a.Sync(ref State); a.Sync(ref Settled);
         a.Sync(ref Regard); a.Sync(Bargains); a.Sync(ref Taught); a.Sync(ref Vote); a.Sync(ref Pledged); a.Sync(ref Precedent); a.Sync(ref Temper); a.Sync(ref Met); a.Sync(Tales);
@@ -107,7 +110,7 @@ public sealed class Fleet : ISynced
     public void Sync(Archive a) { a.Sync(ref Id); a.Sync(ref Owner); a.Sync(ref System); a.Sync(ref DaysToNext); a.Sync(ref Supply); a.Sync(ref Banner); a.Sync(ref Ships); a.Sync(ref Damage); a.Sync(Path); }
 }
 
-public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork, AnswerRegion, RaiseBanner, PlanBanner, OrderBanner, DropBanner, SetGlow, Appoint, Dismiss, TakeSide, Reform, OfferBargain, AnswerBargain, TakeBack, Propose, Vote, Approach }
+public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork, AnswerRegion, RaiseBanner, PlanBanner, OrderBanner, DropBanner, SetGlow, Appoint, Dismiss, TakeSide, Reform, OfferBargain, AnswerBargain, TakeBack, Propose, Vote, Approach, SetAnchor, GiveLeave }
 
 /// <summary>The only way to change the world. The meaning of A, B and C is documented in <see cref="World.Submit"/>.</summary>
 public readonly record struct Command(CommandKind Kind, int Empire, int A = 0, int B = 0, int C = 0);

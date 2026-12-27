@@ -73,10 +73,14 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
 
     private void Research(World w)
     {
-        var e = w.Empires[me]; if (e.Research >= 0) return;
-        if (style.Work && w.TechLevels(me) >= w.Content.Rules.WorkTechs) // the last great task comes before the last improvements
+        var e = w.Empires[me]; if (style.Work && e.Work.Stage >= (int)WorkPart.Anchors && !w.Moored(me) && w.BestAnchor(me) is >= 0 and var anchor) Do(w, CommandKind.SetAnchor, anchor);
+        if (style.Work && e.Work is { Stage: (int)WorkPart.Opening, Paid: false }) Do(w, CommandKind.RaiseWork, 0);
+        if (e.Research >= 0) return;
+        if (style.Work && w.WayKnown && w.TechLevels(me) >= w.Content.Rules.WorkTechs) // the last great task comes before the last improvements
         {
-            if (!w.Building(me)) Do(w, CommandKind.BeginWork, w.SystemOf(e.Capital)); else if (!e.Work.Paid) Do(w, CommandKind.RaiseWork, 0);
+            int home = w.SystemOf(e.Capital);
+            if (!w.Building(me)) { if (w.AnchorRoom(me, home) >= w.Content.Rules.WorkAnchors) Do(w, CommandKind.BeginWork, home); }
+            else if (!e.Work.Paid) Do(w, CommandKind.RaiseWork, 0);
             if (w.CanResearch(me, w.WorkResearch)) { Do(w, CommandKind.Research, w.WorkResearch); return; }
         }
         int best = -1; long most = long.MinValue; var plan = style.Techs == Studies.Best ? new Appraisal(w, me, style) : null;
@@ -279,22 +283,22 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
 
     private void Diplomacy(World w)
     {
-        var e = w.Empires[me]; var its = Its(w); long mine = Strength(w, me); bool war = false;
+        var e = w.Empires[me]; var its = Its(w); long mine = Strength(w, me); bool war = false, late = false; for (int o = 0; o < w.Empires.Count; o++) late |= o != me && Last(w, o); // when somebody is about to win, everything else can wait
         for (int o = 0; o < w.Empires.Count; o++)
         {
             if (!w.AtWar(me, o)) continue;
             war = true;
             int days = w.Day - e.Since[o];
-            if (style.Peaceful || (w.SwarmAwake && !Selfish(w)) || e.Parent == o || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > its.Weary) Do(w, CommandKind.OfferPeace, o);
+            if (style.Peaceful || (late && !Last(w, o)) || (w.SwarmAwake && !Selfish(w)) || e.Parent == o || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > its.Weary) Do(w, CommandKind.OfferPeace, o);
         }
         if (style.Pacts) Partners(w, mine);
-        if (war || style.Peaceful || (w.SwarmAwake && !Selfish(w)) || mine < Threat || w.Day < 3600 || its.Edge == 0) return;
+        if ((war && !late) || style.Peaceful || (w.SwarmAwake && !Selfish(w)) || mine < Threat || w.Day < 3600 || its.Edge == 0) return;
         int quiet = int.MaxValue; for (int o = 0; o < w.Empires.Count; o++) if (o != me) quiet = Math.Min(quiet, w.Day - Math.Max(0, e.Since[o]));
         // Against whoever is about to win, every character needs the same advantage.
         // A clear advantage is worth a war; after decades of peace an even chance is enough.
         int largest = Largest(w), target = -1; long weakest = mine * 10 / Math.Max(9, its.Edge - (w.Ruled(me, State.Watch) ? 1 : 0) - quiet / its.Bored);
         for (int o = 0; o < w.Empires.Count; o++)
-            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Truce(me) && Touches(w, o) && !w.Allied(me, o) && (!its.Wronged || w.Regard(me, o) < 0 || Close(w, o)) && (Close(w, o) ? Defence(w, o) * 8 / its.Edge : Defence(w, o)) * (100 + w.Regard(me, o) * its.Grudge / 300) / 100 * (Array.IndexOf(w.Empires[o].AtWar, true) >= 0 ? its.Prey : 100) / 100 * (o == largest ? its.Greed : 100) / 100 is var s && s < weakest) { target = o; weakest = s; }
+            if (o != me && w.Empires[o].Alive && (!late || Last(w, o)) && !w.AtWar(me, o) && w.MayAttack(me, o) == Refusal.None && Touches(w, o) && (!its.Wronged || w.Regard(me, o) < 0 || Close(w, o)) && (Last(w, o) ? Defence(w, o) * 4 / its.Edge : Close(w, o) ? Defence(w, o) * 8 / its.Edge : Defence(w, o)) * (100 + w.Regard(me, o) * its.Grudge / 300) / 100 * (Array.IndexOf(w.Empires[o].AtWar, true) >= 0 ? its.Prey : 100) / 100 * (o == largest ? its.Greed : 100) / 100 is var s && s < weakest) { target = o; weakest = s; }
         if (target >= 0) Do(w, CommandKind.DeclareWar, target);
     }
 
@@ -308,8 +312,21 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
     /// <summary>Whether something runs out: then even those who like nobody talk business.</summary>
     public static bool Lacks(World w, int empire) { var e = w.Empires[empire]; foreach (var r in new[] { Res.Power, Res.Ore, Res.Food }) if (e.Stock[(int)r] < 20_000 && e.Income[(int)r] < 0) return true; return false; }
 
-    /// <summary>Two stages from the end of the Threshold.</summary>
-    private static bool Close(World w, int empire) => w.Winner < 0 && w.Empires[empire].Work is { At: >= 0 } x && x.Stage >= w.Content.Rules.WorkStages - 2;
+    /// <summary>Whoever wears the crown or has only the light and the opening of its Threshold before it.</summary>
+    private static bool Close(World w, int empire) => w.Winner < 0 && (w.Empires[empire].Reign > 0 || w.Empires[empire].Work is { At: >= 0, Stage: >= (int)WorkPart.Light });
+
+    /// <summary>In its last years: the crown is on, or the way is open.</summary>
+    internal static bool Last(World w, int empire) => w.Winner < 0 && (w.Empires[empire].Reign > 0 || w.Opening(empire));
+
+    /// <summary>
+    /// What an empire thinks of the Threshold of another; from zero on it gives leave. Friends say yes, and so does whoever fears the maker; whoever is ahead with its own, or could still win by itself, says no.
+    /// </summary>
+    public static int Favour(World w, int me, int maker)
+    {
+        var e = w.Empires[me]; int n = w.Regard(me, maker) + (w.Allied(me, maker) ? 40 : 0) + 8; if (w.AtWar(me, maker)) return -100;
+        if (e.Work.Stage >= (int)WorkPart.Anchors) n -= 30; if (Strength(w, maker) * 10 > Strength(w, me) * 16) n += 15; if (Largest(w) == maker) n -= 20;
+        return n + (Temper)e.Temper switch { Temper.Hunter => -25, Temper.Trader => 20, Temper.Oathkeeper => w.Regard(me, maker), Temper.Recluse => 10, Temper.Reckoner => -20, _ => 0 };
+    }
 
     /// <summary>What an attacker of an empire would meet: its ships and a part of its partners', who come late and guard their own homes too.</summary>
     private long Defence(World w, int empire) { long n = Strength(w, empire); for (int p = 0; p < w.Empires.Count; p++) if (p != me && w.Allied(empire, p)) n += Strength(w, p) * 3 / 10; return n; }
@@ -319,6 +336,7 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
     /// <summary>Says yes or no to everything that has been proposed to it.</summary>
     public void Answer(World w)
     {
+        for (int o = 0; o < w.Empires.Count; o++) if (w.Asks(o, me)) Do(w, CommandKind.GiveLeave, o, Favour(w, me, o) >= 0 ? World.Yes : World.No);
         Haggle? table = null;
         for (int o = 0; o < w.Empires.Count; o++)
         {

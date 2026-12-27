@@ -111,7 +111,7 @@ public sealed partial class World
     {
         int year = Day / 360; if (year < R.SwarmEarly) return false;
         if (year >= R.SwarmYear + Rng.Range(Seed, Rng.Flow.Swarm, 1, 0, 0, R.SwarmRoll)) return true;
-        for (int e = 0; e < Empires.Count; e++) if (Empires[e].Alive && (Empires[e].Work.Stage >= R.SwarmStage || Holds(e) * 100 >= Systems.Count * R.SwarmHold)) return true;
+        for (int e = 0; e < Empires.Count; e++) if (Empires[e].Alive && Holds(e) * 100 >= Systems.Count * R.SwarmHold) return true;
         return false;
     }
 
