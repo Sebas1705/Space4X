@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.18.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
+**State: 0.19.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
 
 ## Run it
 
@@ -33,7 +33,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 - A technology costs less while your empire lives through what it is about. Eight of them let you follow one of two schools at their second level, and the other one closes for ever.
 - Choose one of four species in the menu. Each one has a rule of its own, which the page **Empires** explains.
 - Choose how your empire is ruled in the menu too. The page **Council** says what that does today, and lets you change it when you are at peace.
-- Colonies four or more jumps from your capital form regions. Listen to them in the card that opens or in **Colonies**: a region that is refused too often warns once and then leaves with all its worlds.
+- Colonies four or more jumps from your capital form regions. Listen to them in the card that opens or in **Colonies**: a region that is refused too often warns once and then leaves with all its worlds. The others hear what you give: the **precedent** makes all of them want more and the whole empire pay less, until they forget.
 - You need not fight: offer pacts in **Empires**. Partners trade with you and join your side when somebody attacks you, and you join theirs.
 - **Bargain** in **Empires**: put one thing on each side of the scales, and see at once what the other thinks of it. Friends give better prices.
 - From year 25 the **Moot** votes on laws that bind everybody. Vote in the card that opens, buy votes, and move your own motion when the chair is yours.
@@ -53,7 +53,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `peace` | Does an empire that never attacks win about its share of the games (15–35 % of 100, with 4 empires)? |
 | `research` | Is random research clearly worse than a good choice in year 50? |
 | `schools` | Are both schools of every pair chosen in at least 15 % of the cases? |
-| `regions` | Do at least 90 % of long games have an inner crisis? It also compares who listens and who does not |
+| `regions` | Do at least 90 % of long games have an inner crisis? Is it worth more to listen and choose than to grant everything or nothing? |
 | `banners` | Are banners as good in a war as orders by hand, with fewer than 10 orders a year? |
 | `ships` | Is every type of ship worth building, and who beats whom? |
 | `species` | Does each species win 15 to 35 % of the games when all start from the same places? Does its rule show? |

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0 - 2026-12-27
+
+- Generosity has a price. Your regions hear what you give to one of them, and the precedent makes all of them want the same and the whole empire pay less.
+- Whoever has given a lot is asked for more ore. A refusal and the years make people forget.
+- Each answer says how much it adds to the precedent, and the page Colonies says what it costs you today.
+- When you grant something, the news flies as sparks to the halls of the other regions. On the map golden threads join their seats, broader the more they have seen.
+- The card of a region fits a small window.
+- The guide advises the least that soothes a region, and no longer to give everything.
+- The Round has 2 points of calm for its regions and not 6, and 14 % less insight and not 8.
+- Fixed: the game stopped when a ballot ended while somebody still asked for your vote. This was in 0.18.0.
+- Bots and your adviser weigh the ten years after each answer. They keep nearly all their promises; before, they broke more than half.
+- Saves of earlier versions cannot be opened.
+
 ## 0.18.0 - 2026-12-27
 
 - Bargain with any empire: one thing for one thing. Power, ore, food, a lesson, an empty system, a truce, a pact, peace, a war or a vote.

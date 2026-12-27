@@ -14,7 +14,8 @@ public enum Promise { None, Works, Guard }
 /// <param name="Days">How long the share lasts, 0 for ever; or the time to keep the promise.</param>
 /// <param name="Calm">Points less of pressure for ever; a refusal is remembered as points more.</param>
 /// <param name="Council">Percent of the insight of the empire that its seat in the council costs.</param>
-public sealed record AnswerDef(string Id, int Relief, int Cost = 0, int Facilities = 0, int Ships = 0, int Share = 0, int Days = 0, int Calm = 0, int Council = 0, Promise Promise = Promise.None);
+/// <param name="Precedent">Points that the other regions learn from it: more when much was given, less when it was refused.</param>
+public sealed record AnswerDef(string Id, int Relief, int Cost = 0, int Facilities = 0, int Ships = 0, int Share = 0, int Days = 0, int Calm = 0, int Council = 0, Promise Promise = Promise.None, int Precedent = 0);
 public sealed record DemandDef(Demand Id, AnswerDef[] Answers);
 
 /// <summary>A far part of an empire with a voice of its own. Its seat is a system; it speaks for every system that is nearer to it than to the capital.</summary>
@@ -65,10 +66,14 @@ public sealed partial class World
     /// <summary>Percent that never arrives because its people work against the capital: from the tension at which they ask.</summary>
     public int Withheld(Region r) => Math.Max(0, r.Tension / 10 - R.RegionAsk) * 2 / 3;
     /// <summary>Percent of its output that a colony does not send to the capital.</summary>
-    public int KeptAt(int system) => RegionOf(system) is { } r ? Share(r) + Withheld(r) : 0;
+    public int KeptAt(int system) => (Systems[system].Owner is >= 0 and var o ? Lax(o) : 0) + (RegionOf(system) is { } r ? Share(r) + Withheld(r) : 0);
+    /// <summary>Percent that nobody pays any more, in the whole empire, because asking works.</summary>
+    public int Lax(int empire) => Empires[empire].Precedent * R.PrecedentLevy / 1000;
 
-    /// <summary>Ore that an answer costs at once.</summary>
-    public long AnswerCost(int empire, Region r, AnswerDef a) => (long)a.Cost * ColoniesOf(empire, r).Count + (long)a.Ships * ShipCost(empire, 0);
+    /// <summary>Points of tension that every region gets from what the others were given, from 0 to the weight of the rule.</summary>
+    public int Envy(int empire) => Empires[empire].Precedent * R.PrecedentWeight / 1000;
+    /// <summary>Ore that an answer costs at once. Whoever always gives is asked for more: up to twice as much.</summary>
+    public long AnswerCost(int empire, Region r, AnswerDef a) => ((long)a.Cost * ColoniesOf(empire, r).Count + (long)a.Ships * ShipCost(empire, 0)) * (1000 + Empires[empire].Precedent) / 1000;
 
     /// <summary>Points of tension that the life in the region tends to: 100 is the point where it leaves.</summary>
     public int Pressure(int empire, Region r)
@@ -83,14 +88,14 @@ public sealed partial class World
         if (people == 0 || one * 2 > people) return 0; // one mind has nothing to ask of itself
         int p = R.RegionBase + (int)((100 - mood / people) * R.RegionMood / 100 + apart * R.RegionApart / people + people * R.RegionPride / Math.Max(1, all)) // the larger its part of the empire, the less it needs the rest
             + Math.Min(20, 2 * JumpsFromCapital(empire, r.Seat)) * (100 - Bonus(empire, Effect.Reach)) / 100 - r.Calm;
-        p -= Share(r) / 2; if (Ruled(empire, State.Round)) p -= StateOf(empire).Amount;
+        p += Envy(empire) - Share(r) / 2; if (Ruled(empire, State.Round)) p -= StateOf(empire).Amount;
         return Math.Clamp(p, 0, 120);
     }
 
     /// <summary>Once a month: regions appear, grow restless, ask, remember and leave.</summary>
     private void HearRegions(int id)
     {
-        var e = Empires[id];
+        var e = Empires[id]; if (e.Precedent > 0) e.Precedent -= Math.Max(1, e.Precedent / R.PrecedentMonths); // people forget
         for (int i = e.Regions.Count - 1; i >= 0; i--) if (Systems[e.Regions[i].Seat].Owner != id || JumpsFromCapital(id, e.Regions[i].Seat) < R.RegionJumps - 1) e.Regions.RemoveAt(i);
         foreach (var c in Colonies)
         {
@@ -163,7 +168,7 @@ public sealed partial class World
         for (int n = 0; n < a.Facilities; n++) foreach (var c in colonies) if (FreeSites(c) > 0) c.Facilities[Content.FacilityFor[(int)Wanted(id, PolicyWeights[c.Policy], c).Resource]]++;
         if (a.Ships > 0) Launch(id, r.Seat, 0, a.Ships);
         if (a.Share > 0) { r.Share = a.Share; r.ShareUntil = a.Days == 0 ? 0 : Day + a.Days; }
-        r.Calm = Math.Max(-R.RegionGrudge, r.Calm + a.Calm); r.Council += a.Council;
+        r.Calm = Math.Max(-R.RegionGrudge, r.Calm + a.Calm); r.Council += a.Council; Empires[id].Precedent = Math.Clamp(Empires[id].Precedent + a.Precedent * 10, 0, 1000);
         if (a.Promise != Promise.None)
         {
             int built = 0, room = 0; foreach (var c in colonies) { built += c.Built; room += Planets[c.Planet].Size; }

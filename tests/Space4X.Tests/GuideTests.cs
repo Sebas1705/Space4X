@@ -105,6 +105,30 @@ public class GuideTests
         Assert.Equal(a.Day, b.Day); Assert.Equal(a.Me!.Systems, b.Me!.Systems); Assert.Equal(a.Me!.Stock, b.Me!.Stock);
     }
 
+    [Fact] public void The_guide_gives_a_region_the_least_that_soothes_it()
+    {
+        int heard = 0, cheaper = 0;
+        for (int seed = 1; seed <= 4; seed++)
+        {
+            using var h = SimHost.ByHand(new Setup((ulong)seed, 60, 3, seed % 4), 0, Duties.Survey);
+            while (h.Current is { Winner: < 0, Day: < 80 * 360 } v)
+            {
+                while (Next(h) is { Ask: Ask.Order or Ask.Hand } hint)
+                {
+                    if (hint.Id == "region")
+                    {
+                        var r = h.Current.Me!.Regions.First(x => x.Seat == hint.Order.A); var answers = h.Content.Demands[r.Asks].Answers; var given = answers[hint.Order.B]; heard++;
+                        for (int i = 0; i < answers.Length; i++)
+                            if (answers[i] is { Relief: > 0, Promise: Promise.None } other && h.Current.Can(hint.Order with { B = i }) == Refusal.None) { Assert.True(given.Relief > 0 && given.Precedent <= other.Precedent); if (given.Precedent < other.Precedent) cheaper++; }
+                    }
+                    Do(h, hint);
+                }
+                h.Advance(30); h.Alerts.Clear(); h.Heard.Clear();
+            }
+        }
+        Assert.True(heard > 0 && cheaper > 0, $"{heard} petitions, {cheaper} dearer answers left aside");
+    }
+
     [Fact] public void With_everything_delegated_only_the_Threshold_needs_the_player() => Follow(1, 60, Duties.All);
 
     [Fact] public void A_game_with_its_own_clock_cannot_be_advanced_by_hand()

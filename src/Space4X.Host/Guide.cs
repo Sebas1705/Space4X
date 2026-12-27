@@ -36,6 +36,18 @@ public static class Guide
         "banner" => me.Banners.Length > 0, "expand" => (v.Duties & Duties.Expand) != 0, "pact" => me.Pacts.Length > 0, _ => me.Work.At >= 0,
     };
 
+    /// <summary>
+    /// The answer that a careful ruler gives to a region: the least that soothes it, because the others hear of it.
+    /// A promise is only for whoever cannot pay: it has to be kept.
+    /// </summary>
+    private static int Suit(Content c, RegionView r, Func<int, bool> can)
+    {
+        var answers = c.Demands[r.Asks].Answers; int best = -1;
+        for (int i = 0; i < answers.Length; i++) if (answers[i] is { Relief: > 0, Promise: Promise.None } a && can(i) && (best < 0 || a.Precedent < answers[best].Precedent)) best = i;
+        for (int i = 0; best < 0 && i < answers.Length; i++) if (can(i)) best = i;
+        return best;
+    }
+
     /// <summary>Everything worth doing now, the most urgent first.</summary>
     private static IEnumerable<Hint> Steps(Snapshot v, Content c)
     {
@@ -44,7 +56,7 @@ public static class Guide
 
         // Somebody waits for an answer
         if (!Has(Duties.Finds)) foreach (var f in me.Finds) if (f.Open) for (int i = 0; i < c.Finds[f.Def].Choices.Length; i++) if (Can(Do(CommandKind.Decide, f.System, i))) { yield return new("find", Ask.Order, Do(CommandKind.Decide, f.System, i), Free: true, Args: Place(f.System)); break; }
-        if (!Has(Duties.Regions)) foreach (var r in me.Regions) if (r.Asks >= 0) for (int i = 0; i < c.Demands[r.Asks].Answers.Length; i++) if (Can(Do(CommandKind.AnswerRegion, r.Seat, i))) { yield return new("region", Ask.Order, Do(CommandKind.AnswerRegion, r.Seat, i), Free: true, Args: Place(r.Seat)); break; }
+        if (!Has(Duties.Regions)) foreach (var r in me.Regions) if (r.Asks >= 0 && Suit(c, r, i => Can(Do(CommandKind.AnswerRegion, r.Seat, i))) is >= 0 and var a) yield return new("region", Ask.Order, Do(CommandKind.AnswerRegion, r.Seat, a), Free: true, Args: Place(r.Seat));
         if (me.Rule.State != State.Round && me.Regions.FirstOrDefault(r => r.Warned) is { } torn && Can(Do(CommandKind.Reform, (int)State.Round))) yield return new("reform", Ask.Order, Do(CommandKind.Reform, (int)State.Round), Free: true, Args: Place(torn.Seat));
         if (!Has(Duties.People))
         {

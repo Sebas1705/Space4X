@@ -15,4 +15,6 @@ Accepted, 2026-12-26.
 - Bots hear regions with the same command as a player, and an advisor can do it.
 - It can be seen. The seat has a hall over its first world, lit by the mood of its people. On the map threads tie the region to its seat, and they redden, hurry and tear as the tension grows. Each demand comes with a model that shows it.
 
+**Since 0.19.0**, see ADR 24: the runner measured what colonies produced and not what reached the capital, so what it said here about the price of generosity was not sound.
+
 **Consequences.** In 280 games of the runner mode `regions`, 95 to 100 % had an inner crisis, the first one around year 45, and 56 % a secession. An empire that refuses everything makes 84 % of the output of one that bargains, and leads in 14 % of the games against 23 %. To grant everything costs nothing measurable, so there the choice is weaker than it should be. About 37 % of the new states are alive after twenty years. Regions slow the leader down, so the stages of the Threshold cost 62,000 of insight instead of 74,000. Saves of earlier versions cannot be opened.

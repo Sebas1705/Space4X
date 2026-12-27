@@ -46,7 +46,7 @@ public sealed partial class World
                 if (gather != f.System) order(CommandKind.Move, f.Id, gather);
                 continue;
             }
-            if (!war && f.Supply >= 30 && Empires[me].Regions.Find(r => r.Promise == (int)Promise.Guard && SupplyLimit(me, r.Seat) >= size && (RegionOf(f.System) == r || !Guarded(me, r)) && taken.Add(r.Seat)) is { } word)
+            if (!war && f.Supply >= 30 && size >= R.RegionGuard && Empires[me].Regions.Find(r => r.Promise == (int)Promise.Guard && SupplyLimit(me, r.Seat) >= size && (RegionOf(f.System) == r || !Guarded(me, r)) && taken.Add(r.Seat)) is { } word)
             {
                 if (RegionOf(f.System) != word) order(CommandKind.Move, f.Id, word.Seat); // a promise is a promise
                 continue;

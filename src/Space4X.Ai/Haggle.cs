@@ -41,7 +41,7 @@ public sealed class Haggle
         Ware.Lesson => _w.TechCost(other, s.N) * 14 / 10 * (Near(other) ? 140 : _w.Allied(who, other) ? 25 : 45) / 100,
         Ware.System => 330_000 + 350_000L * _w.Systems[s.N].Planets.Count(p => _w.Planets[p].Habitability >= _w.MinHabitability(who)),
         Ware.War => _style(who).Peaceful || _w.Allied(who, s.N) || _navy[who] * 10 < _navy[s.N] * 7 ? Never : 200_000 + _navy[s.N] / 4 - _w.Regard(who, s.N) * 2_000L,
-        Ware.Vote => _w.Moot.Target == who && s.N == 1 ? Never : Math.Max(15_000, -Stand(who, _w.Moot.Motion, _w.Moot.Target) * (s.N == 1 ? 1 : -1)),
+        Ware.Vote => _w.Moot.Motion < 0 ? 0 : _w.Moot.Target == who && s.N == 1 ? Never : Math.Max(15_000, -Stand(who, _w.Moot.Motion, _w.Moot.Target) * (s.N == 1 ? 1 : -1)),
         _ => -Tie(who, other, s.Ware),
     };
 

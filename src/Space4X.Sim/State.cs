@@ -82,6 +82,7 @@ public sealed class Empire : ISynced
     public int Glow, GlowSince; public long Deed; // how it shows itself to the duskwings, since when, and the damage it has done to them
     public List<Person> People = [], Hopefuls = []; public int[] Vacant = []; public Quarrel Quarrel = new(); public int State, Settled; // who runs it, who would like to, and since when each chair is empty; how it is ruled, and from which day
     public int[] Regard = []; public List<Bargain> Bargains = []; public int Taught, Vote; public bool Pledged; // what it thinks of each empire, what it has proposed, the day of its last lesson, and its vote in the Moot
+    public int Precedent; // thousandths: how much its regions have seen that whoever asks is given
     public int Parent = -1, Seat = -1; // the empire it left and the seat of the region it was, or -1
     public void Sync(Archive a)
     {
@@ -90,7 +91,7 @@ public sealed class Empire : ISynced
         a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping); Work.Sync(a);
         a.Sync(Regions); a.Sync(ref Parent); a.Sync(ref Seat); a.Sync(Banners); a.Sync(ref Glow); a.Sync(ref GlowSince); a.Sync(ref Deed);
         a.Sync(People); a.Sync(Hopefuls); a.Sync(ref Vacant); Quarrel.Sync(a); a.Sync(ref State); a.Sync(ref Settled);
-        a.Sync(ref Regard); a.Sync(Bargains); a.Sync(ref Taught); a.Sync(ref Vote); a.Sync(ref Pledged);
+        a.Sync(ref Regard); a.Sync(Bargains); a.Sync(ref Taught); a.Sync(ref Vote); a.Sync(ref Pledged); a.Sync(ref Precedent);
     }
 }
 

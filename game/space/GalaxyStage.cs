@@ -61,7 +61,7 @@ public partial class GalaxyStage : Node3D
 
         var r = new HashCode(); r.Add(v.Game); foreach (var x in v.Routes) { r.Add(x.A); r.Add(x.B); foreach (int s in x.Way) r.Add(s); } int ways = r.ToHashCode(); if (ways != _ways) { _ways = ways; Routes(v); }
 
-        var ties = new HashCode(); ties.Add(v.Game); foreach (var (e, x) in Voices(v)) { ties.Add(e.Id); ties.Add(x.Seat); ties.Add(x.Tension / 4); foreach (int s in x.Systems) ties.Add(s); } foreach (var (e, a, b, grief) in Minds(v)) { ties.Add(e); ties.Add(a); ties.Add(b); ties.Add(grief); } int bonds = ties.ToHashCode(); if (bonds != _tied) { _tied = bonds; Bonds(v); }
+        var ties = new HashCode(); ties.Add(v.Game); foreach (var (e, x) in Voices(v)) { ties.Add(e.Id); ties.Add(x.Seat); ties.Add(x.Tension / 4); ties.Add(e.Precedent / 40); foreach (int s in x.Systems) ties.Add(s); } foreach (var (e, a, b, grief) in Minds(v)) { ties.Add(e); ties.Add(a); ties.Add(b); ties.Add(grief); } int bonds = ties.ToHashCode(); if (bonds != _tied) { _tied = bonds; Bonds(v); }
 
         var m0 = v.Moot; var talk = new HashCode(); talk.Add(v.Game); talk.Add(m0.Stage); talk.Add(m0.Seat); foreach (var e in v.Empires) { talk.Add(e.Alive); talk.Add(e.Capital); talk.Add(m0.Votes[e.Id]); } int said = talk.ToHashCode(); if (said != _said) { _said = said; Spokes(v); }
 
@@ -155,19 +155,26 @@ public partial class GalaxyStage : Node3D
         }
     }
 
+    /// <summary>What the regions of the player tell each other: golden threads between their seats, broader the more they have seen that asking works.</summary>
+    private static IEnumerable<(int From, int To, Color Tint, float Wide)> Whispers(Snapshot v)
+    {
+        if (v.Me is not { Alive: true, Precedent: >= 40 } me) yield break; var seats = me.Regions.Where(r => r.Systems.Length > 1).Select(r => r.Seat).Take(6).ToArray();
+        for (int i = 0; i < seats.Length; i++) for (int j = i + 1; j < seats.Length; j++) yield return (seats[i], seats[j], new Color(1, .78f, .30f, .28f), .05f + .16f * me.Precedent / 1000f);
+    }
+
     /// <summary>A thread from the seat of each region to everything it speaks for, and those of one mind.</summary>
     private void Bonds(Snapshot v)
     {
         var mesh = new ArrayMesh(); var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles); bool any = false;
-        var ties = Voices(v).SelectMany(x => x.Region.Systems.Where(s => s != x.Region.Seat).Select(s => (From: x.Region.Seat, To: s, Tint: new Color(Looks.Of(x.Empire.Id), x.Region.Tension / 100f)))).Concat(Minds(v).Select(x => (x.From, x.To, Tint: new Color(Looks.Of(x.Empire).Lerp(new Color("b9a8ff"), .5f), x.Grief ? .85f : .28f))));
-        foreach (var (seat, s, c) in ties)
+        var ties = Voices(v).SelectMany(x => x.Region.Systems.Where(s => s != x.Region.Seat).Select(s => (From: x.Region.Seat, To: s, Tint: new Color(Looks.Of(x.Empire.Id), x.Region.Tension / 100f), Wide: .06f))).Concat(Minds(v).Select(x => (x.From, x.To, Tint: new Color(Looks.Of(x.Empire).Lerp(new Color("b9a8ff"), .5f), x.Grief ? .85f : .28f), Wide: .06f))).Concat(Whispers(v));
+        foreach (var (seat, s, c, wide) in ties)
         {
             {
                 any = true; const int steps = 10; Vector3 a = _at[seat], b = _at[s], side = (b - a).Normalized().Cross(Vector3.Up).Normalized(); float l = a.DistanceTo(b), bend = l * .10f * (s % 2 == 0 ? 1 : -1);
                 Vector3 Along(float t) => a.Lerp(b, .06f + .86f * t) + side * bend * 4 * t * (1 - t) + Vector3.Up * Unit * (.02f + .5f * t * (1 - t) * l / Unit * .25f);
                 for (int k = 0; k < steps; k++)
                 {
-                    float t = k / (float)steps, u = (k + 1) / (float)steps; Vector3 p = Along(t), q = Along(u), w = side * Unit * .06f;
+                    float t = k / (float)steps, u = (k + 1) / (float)steps; Vector3 p = Along(t), q = Along(u), w = side * Unit * wide;
                     foreach (var (at, uv) in new[] { (p - w, new Vector2(0, t * l)), (p + w, new Vector2(1, t * l)), (q + w, new Vector2(1, u * l)), (p - w, new Vector2(0, t * l)), (q + w, new Vector2(1, u * l)), (q - w, new Vector2(0, u * l)) }) { st.SetColor(c); st.SetUV(uv); st.AddVertex(at); }
                 }
             }

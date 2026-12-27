@@ -154,25 +154,39 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         var e = w.Empires[me];
         foreach (var r in e.Regions.ToArray())
         {
-            if (r.Asks < 0) continue; var answers = w.Content.Demands[r.Asks].Answers; int best = answers.Length - 1;
+            if (r.Asks < 0) continue; long realm = 0; foreach (var c in w.Colonies) if (c.Owner == me) foreach (long n in c.LastOutput) realm += n; var answers = w.Content.Demands[r.Asks].Answers; int best = answers.Length - 1;
             if (style.Regions == Ears.Open) { for (int a = answers.Length - 1; a >= 0; a--) if (w.Check(new(CommandKind.AnswerRegion, me, r.Seat, a)) == Refusal.None) best = a; }
             else if (style.Regions == Ears.Best)
             {
                 long income = 0, idle = 0, people = 0; foreach (var c in w.ColoniesOf(me, r)) { idle += c.Unemployed; people += c.Population; foreach (long n in c.LastOutput) income += n; }
-                long most = long.MinValue, patience = Rng.Range(w.Seed, Rng.Flow.Ai, me, 7, 0, 120);
+                long most = long.MinValue, patience = Rng.Range(w.Seed, Rng.Flow.Ai, me, 7, 60, 120);
                 for (int a = 0; a < answers.Length; a++)
                 {
                     var x = answers[a]; if (w.Check(new(CommandKind.AnswerRegion, me, r.Seat, a)) != Refusal.None) continue;
                     if (x.Promise == Promise.Guard && (e.AtWar.Contains(true) || !w.Fleets.Exists(f => f.Owner == me && w.FleetSize(f) >= w.Content.Rules.RegionGuard))) continue; // never promise what cannot be kept
-                    if (x.Promise == Promise.Works && idle * 10 < people) continue; // nobody would work there
-                    int after = Math.Clamp(r.Tension / 10 - x.Relief, 0, 100); bool leaves = r.Warned && after >= 100; // the last answer before it goes
-                    long months = x.Days == 0 ? 180 : x.Days / 30, worth = (-income * after * after / 300 + income * x.Calm * 3) * patience / 100 - (leaves ? income * 120 * patience / 100 : 0);
-                    worth -= w.AnswerCost(me, r, x) * (x.Facilities > 0 || x.Ships > 0 ? 8 : 10) / 10 + (x.Promise == Promise.None ? income * x.Share / 100 * months : income / 2) + e.Income[(int)Res.Insight] * x.Council / 100 * 180;
+                    if (x.Promise == Promise.Works && (idle * 10 < people || w.ColoniesOf(me, r).Count(c => w.FreeSites(c) > 0 && c.Unemployed > 0) * 2 < w.ColoniesOf(me, r).Count)) continue; // governors build only where somebody would work
+                    long worth = -Loss(w, r, x, income, realm, patience) - w.AnswerCost(me, r, x) * (x.Facilities > 0 || x.Ships > 0 ? 8 : 10) / 10 - (x.Promise == Promise.None ? 0 : income / 2);
                     if (worth > most) { best = a; most = worth; }
                 }
             }
             Do(w, CommandKind.AnswerRegion, r.Seat, best);
         }
+    }
+
+    /// <summary>What an answer costs in the ten years after it: what the region keeps and holds back, what everybody stops paying, and the region itself when it goes.</summary>
+    private long Loss(World w, Region r, AnswerDef x, long income, long realm, long patience)
+    {
+        const int months = 120; var c = w.Content.Rules; var e = w.Empires[me]; long loss = 0, insight = e.Income[(int)Res.Insight];
+        int tension = Math.Clamp(r.Tension - x.Relief * 10, 0, 1000), goal = (w.Pressure(me, r) - x.Calm - x.Share / 2) * 10, known = Math.Clamp(e.Precedent + x.Precedent * 10, 0, 1000) - e.Precedent;
+        for (int m = 0; m < months; m++)
+        {
+            tension += (Math.Clamp(goal + known * c.PrecedentWeight / 100, 0, 1200) - tension) / c.RegionMonths;
+            loss += income * Math.Max(0, tension / 10 - c.RegionAsk) * 2 / 300 * patience / 100 + (x.Days == 0 || m * 30 < x.Days ? income * x.Share / 100 : 0) + insight * x.Council / 100;
+            loss += realm * known * c.PrecedentLevy / 100_000 + realm * known * c.PrecedentWeight / 600_000; known -= known / c.PrecedentMonths; // everybody pays less, and the other regions want the same
+            if (x.Promise != Promise.None && m == x.Days / 30) tension = Math.Max(0, tension - c.PromiseKept * 5); // nearly all of them are kept
+            if (tension >= 995) return loss + income * (4 * months - m) * patience / (r.Warned ? 100 : 200); // it is gone for good, but before the last warning there will be another chance
+        }
+        return loss + income * 2 * months * Math.Max(0, tension - 600) / 400 * patience / 100;
     }
 
     private void Expand(World w)
@@ -216,7 +230,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
                 // One policy for each colony, by what its planet is good at; the budget follows the income.
                 var rich = w.Planets[c.Planet].Richness;
                 var policy = c.Built < 3 ? Policy.Growth : rich[(int)Res.Insight] >= rich[(int)Res.Ore] ? Policy.Science : Policy.Industry;
-                int budget = (int)Math.Clamp(e.Income[(int)Res.Ore] * 2 / Math.Max(1, colonies), 8_000, 60_000);
+                int budget = (int)Math.Clamp(e.Income[(int)Res.Ore] * 2 / Math.Max(1, colonies), 8_000, 60_000); if (w.RegionOf(w.Planets[c.Planet].System) is { Promise: (int)Promise.Works }) budget = 60_000; // a promise is a promise
                 if (c.Policy != (int)policy || Math.Abs(c.Budget - budget) > budget / 4) Do(w, CommandKind.SetGovernor, i, (int)policy, budget);
             }
             else

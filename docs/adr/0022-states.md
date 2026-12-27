@@ -29,6 +29,8 @@ Accepted, 2026-12-27.
 | Ledger | 22 % (22, 22, 22) | 66 to 83 % | 4 |
 | Watch | 27 % (29, 21, 30) | 47 to 54 % | 7 |
 
+**Since 0.19.0** (ADR 24) the Round has 2 points of calm and 14 % less insight. 120 games: Helm 22 %, Round 26 %, Ledger 28 %, Watch 22 %.
+
 **Consequences.**
 - One group gave the Helm 14 %, so the mode fails in one of three groups. Judge it by all three together.
 - The Velim won 36, 27 and 38 % of three groups of 100 games with the new rules. Their growth is now 104 and not 107, and their food 103 and not 105: 31, 32 and 25 %.

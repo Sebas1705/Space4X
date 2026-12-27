@@ -11,7 +11,7 @@ namespace Space4X.Game;
 /// <summary>What a region says: the same card as for finds asks what to answer, and shows how the tension moved.</summary>
 public partial class Main
 {
-    private int _regionAt = -1, _before; private WorldEvent? _regionDone; private static readonly string[] DemandLooks = ["scaffold", "watch", "scales", "moot"];
+    private int _regionAt = -1, _before, _known; private WorldEvent? _regionDone; private static readonly string[] DemandLooks = ["scaffold", "watch", "scales", "moot"];
 
     public static Color Heat(int tension) => tension >= 75 ? Bad : tension >= 40 ? Warm : Good;
     private RegionView? RegionAt(int seat) => _shown?.Me?.Regions.FirstOrDefault(r => r.Seat == seat);
@@ -24,6 +24,7 @@ public partial class Main
     private void VisitRegion(int seat) { _map.Selected = seat; _host.Focus(seat); SetTab(Tab.System); _map.VisitHall(seat); WriteTexts(); }
 
     private void TensionBar(Page p, RegionView r) => p.Bar(T("m.tension"), r.Goal > r.Tension + 2 ? T("m.goal", r.Tension, r.Goal) : r.Goal < r.Tension - 2 ? T("m.goal.down", r.Tension, r.Goal) : r.Tension + " %", r.Tension / 100.0, Heat(r.Tension));
+    private void PrecedentBar(Page p, EmpireView me) { p.Bar(T("precedent"), me.Precedent / 10 + " %", me.Precedent / 1000.0, me.Precedent >= 300 ? Bad : me.Precedent >= 100 ? Warm : Good); p.Note(RegionTexts.Precedent(C, me.Precedent)); }
     private string Reasons(Snapshot v, RegionView r) => T("region.why", r.Stability, r.AutonomistPercent, r.PeoplePercent, _jumps(v, r.Seat)).Replace(" %", "\u00a0%");
 
     private (int Game, int From, int[] Far) _far = (-1, -1, []);
@@ -38,16 +39,19 @@ public partial class Main
         return _far.Far[to];
     }
 
+    /// <summary>A short window: cards leave their model out.</summary>
+    private bool Low => GetViewportRect().Size.Y < 760;
+
     private void WriteRegion()
     {
         var v = _shown!; var p = _findPage; int at = _regionAt; string place = SystemNameOf(at); var gold = new Color("ffd27a"); var r = RegionAt(at);
         if (_regionDone is { } done)
         {
-            var def = C.Demands[done.B / 100]; var a = def.Answers[done.B % 100]; string key = $"demand.{def.Id}"; p.Begin(); p.Model(DemandLooks[(int)def.Id], 170, v.Human); p.Title(T(key), gold); p.Note($"{T("region", place)} · {T($"{key}.{a.Id}")}");
-            p.Text(T($"{key}.{a.Id}.done"), size: 17); if (r is not null) { if (_before >= 0) p.Text(T("region.now", _before, r.Tension), a.Relief >= 0 ? Good : Bad); TensionBar(p, r); } p.Buttons(new Act(T("ok"), () => CloseFind(true), On: true)); p.End(); return;
+            var def = C.Demands[done.B / 100]; var a = def.Answers[done.B % 100]; string key = $"demand.{def.Id}"; p.Begin(); var others = v.Me!.Regions.Where(o => o.Seat != at && o.Systems.Length > 1).ToArray(); if (others.Length > 0) p.Rumour(v.Human, others.Select(o => o.Tension / 100f).ToArray(), a.Precedent / 40f, Low ? 150 : 210); else p.Model(DemandLooks[(int)def.Id], Low ? 120 : 170, v.Human); p.Title(T(key), gold); p.Note($"{T("region", place)} · {T($"{key}.{a.Id}")}");
+            p.Text(T($"{key}.{a.Id}.done"), size: 17); if (r is not null) { if (_before >= 0) p.Text(T("region.now", _before, r.Tension), a.Relief >= 0 ? Good : Bad); TensionBar(p, r); } if (_before >= 0) p.Text(T("precedent.now", _known / 10, v.Me.Precedent / 10), a.Precedent > 3 ? Warm : Good); p.Note(RegionTexts.Precedent(C, v.Me.Precedent)); if (others.Length > 0 && a.Precedent > 0) p.Note(others.Length == 1 ? T("precedent.heard.one") : T("precedent.heard", others.Length)); p.Buttons(new Act(T("ok"), () => CloseFind(true), On: true)); p.End(); return;
         }
         if (r is not { Asks: >= 0 }) { CloseFind(false); return; } // an adviser answered, or the region is gone
-        var ask = C.Demands[r.Asks]; string say = $"demand.{ask.Id}"; _before = r.Tension; p.Begin(); p.Model(DemandLooks[(int)ask.Id], 170, v.Human); p.Title(T(say), gold); p.Note(T("region.at", T("region", place), r.DaysLeft)); p.Text(T(say + ".text"), size: 17); TensionBar(p, r); p.Note(Reasons(v, r)); if (r.Warned) p.Text(T("region.last"), Bad); p.Line();
+        var ask = C.Demands[r.Asks]; string say = $"demand.{ask.Id}"; _before = r.Tension; _known = v.Me!.Precedent; p.Begin(); if (!Low) p.Model(DemandLooks[(int)ask.Id], 150, v.Human); p.Title(T(say), gold); p.Note(T("region.at", T("region", place), r.DaysLeft)); p.Text(T(say + ".text"), size: 17); TensionBar(p, r); p.Note(Reasons(v, r)); PrecedentBar(p, v.Me); if (r.Warned) p.Text(T("region.last"), Bad); p.Line();
         for (int i = 0; i < ask.Answers.Length; i++)
         {
             var a = ask.Answers[i]; p.Buttons(Try(T($"{say}.{a.Id}"), CommandKind.AnswerRegion, at, i)); long cost = r.Costs.ElementAtOrDefault(i); p.Note((cost > 0 ? T("find.cost", cost / 1000) + " " : "") + RegionTexts.Effects(C, a, r.Warned && r.Tension + -a.Relief >= 100));

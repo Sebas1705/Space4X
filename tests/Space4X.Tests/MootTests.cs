@@ -107,6 +107,16 @@ public class MootTests
         long with = life - Assert.Single(w.Swarm.Flocks).Life, without = life - Assert.Single(u.Swarm.Flocks).Life; Assert.True(without > 0); Assert.InRange(with * 100 / without, 100 + w.Content.Motions[(int)CommonShield].Amount - 2, 100 + w.Content.Motions[(int)CommonShield].Amount + 2);
     }
 
+    [Fact] public void A_vote_that_was_asked_for_too_late_is_worth_nothing()
+    {
+        // The offer outlives the ballot; to weigh it then stopped the game.
+        var w = Open(3); Move(w, OpenRoads); w.Day += R.MootVote / 2; Side gift = new(Ware.Power, 1);
+        Assert.Equal(Refusal.None, w.Submit(new(CommandKind.OfferBargain, 0, 1, gift.Packed, new Side(Ware.Vote, 1).Packed)));
+        Finish(w, R.MootVote); Assert.False(w.Voting); Assert.Equal(-1, w.Moot.Motion); var table = new Space4X.Ai.Haggle(w); var vote = new Side(Ware.Vote, 1);
+        Assert.NotNull(w.Offered(0, 1)); Assert.Equal(0, table.Cost(1, 0, vote)); Assert.Equal(0, table.Gain(0, 1, vote)); table.Weigh(1, 0, gift, vote);
+        Assert.NotEqual(Refusal.None, w.CanBargain(0, 1, gift, vote));
+    }
+
     private static World Copy(World w) { using var m = new MemoryStream(); SaveGame.Write(m, w); m.Position = 0; return SaveGame.Read(m, Env.Content); }
     [Fact] public void The_Moot_and_the_table_survive_a_save()
     {

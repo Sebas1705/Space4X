@@ -63,6 +63,8 @@ public partial class Page : VBoxContainer
     /// <summary>The scales between two empires.</summary>
     public Showcase Balance((string, int) left, (string, int) right, Side give, Side ask, float lean, (float, float) much, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Balance(left, right, give, ask, lean, much); return s; }
     public void Wares(WareTable.Half left, WareTable.Half right) => Next<WareTable>().Set(left, right);
+    /// <summary>The hall of a region and those of the others, that hear what it was given.</summary>
+    public void Rumour(int empire, float[] others, float loud, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Rumour(empire, others, loud); }
     /// <summary>The Moot with everybody in it.</summary>
     public void Gather((string, int, int, bool, float)[] all, int chair, int laws, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Gather(all, chair, laws); }
     public void Ballots(params (string Name, Color Ink, string Note, Color Vote, Act[] Acts)[] all) => Next<BallotRow>().Set(all);

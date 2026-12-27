@@ -44,8 +44,15 @@ public static class RegionTexts
         ["al.PromiseBroken"] = ("You have not kept your word in the region of {1}. Its people will not forget it.", "No has cumplido tu palabra en la región de {1}. Su gente no lo olvidará."),
         ["al.Seceded"] = ("The region of {1} has left you. It is now {0}, and you are at war. You can let it go or fight for it.", "La región de {1} se ha separado. Ahora es {0} y estáis en guerra. Puedes dejarla ir o luchar por ella."),
         ["free.let"] = ("Let them go", "Dejarlos ir"), ["free.let.tip"] = ("They sign peace at once and there is a truce.", "Firman la paz al momento y hay una tregua."), ["free.fight"] = ("Fight for it", "Luchar por ella"), ["free.was"] = ("It left {0}", "Se separó de {0}"), ["free.back"] = ("If you take all its systems, the region comes back whole.", "Si tomas todos sus sistemas, la región vuelve entera."),
+        ["precedent"] = ("Precedent", "Precedente"), ["precedent.line"] = ("+{0} tension in every region, and the whole empire pays {1} % less.", "+{0} de tensión en todas las regiones, y todo el imperio paga un {1} % menos."),
+        ["precedent.none"] = ("Nobody has seen yet that asking pays.", "Nadie ha visto aún que pedir compense."), ["precedent.tip"] = ("Every region hears what you give to the others and wants the same. A refusal and the years make them forget.", "Cada región se entera de lo que das a las demás y quiere lo mismo. Una negativa y los años lo hacen olvidar."),
+        ["precedent.now"] = ("Precedent {0} % → {1} %", "Precedente {0} % → {1} %"), ["precedent.heard"] = ("The news flies to {0} more regions.", "La noticia vuela a otras {0} regiones."), ["precedent.heard.one"] = ("The news flies to another region.", "La noticia vuela a otra región."),
+        ["ans.precedent"] = ("precedent +{0}", "precedente +{0}"), ["ans.firm"] = ("precedent −{0}", "precedente −{0}"),
         ["duty.Regions"] = ("Regions: hear what they ask and answer", "Regiones: escuchar lo que piden y responder"),
     };
+
+    /// <summary>What a precedent in thousandths does: points of tension in every region, and percent that the whole empire stops paying.</summary>
+    public static string Precedent(Content c, int precedent) => precedent < 10 ? Texts.Get("precedent.none") : Texts.Get("precedent.line", precedent * c.Rules.PrecedentWeight / 1000, precedent * c.Rules.PrecedentLevy / 1000);
 
     /// <summary>What an answer brings, in words.</summary>
     public static string Effects(Content c, AnswerDef a, bool last)
@@ -53,7 +60,7 @@ public static class RegionTexts
         var s = new List<string>(); int years = a.Days / SimHost.Year; s.Add(Texts.Get(a.Relief >= 0 ? "ans.calmer" : "ans.worse", Math.Abs(a.Relief)));
         if (a.Facilities > 0) s.Add(Texts.Get("ans.facilities", a.Facilities)); if (a.Ships > 0) s.Add(Texts.Get("ans.ships", a.Ships));
         if (a.Share > 0) s.Add(a.Days > 0 ? Texts.Get("ans.share", a.Share, years) : Texts.Get("ans.share.ever", a.Share)); if (a.Council > 0) s.Add(Texts.Get("ans.council", a.Council));
-        if (a.Promise != Promise.None) s.Add(Texts.Get("ans." + a.Promise, years, c.Rules.RegionGuard, World.GuardMonths)); if (a.Calm != 0) s.Add(Texts.Get(a.Calm > 0 ? "ans.calm" : "ans.grudge"));
+        if (a.Promise != Promise.None) s.Add(Texts.Get("ans." + a.Promise, years, c.Rules.RegionGuard, World.GuardMonths)); if (a.Calm != 0) s.Add(Texts.Get(a.Calm > 0 ? "ans.calm" : "ans.grudge")); if (a.Precedent != 0) s.Add(Texts.Get(a.Precedent > 0 ? "ans.precedent" : "ans.firm", Math.Abs(a.Precedent)));
         string all = string.Join(" · ", s); return char.ToUpperInvariant(all[0]) + all[1..] + (a.Promise != Promise.None ? ". " + Texts.Get("ans.word", c.Rules.PromiseBroken) : last && a.Relief < 0 ? ". " + Texts.Get("ans.leaves") : "");
     }
 }

@@ -29,7 +29,7 @@ public sealed record RulesDef(
     int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin,
     int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent,
     int SchoolLevel, int PracticePercent,
-    int RegionJumps, int RegionVoices, int RegionMonths, int RegionBase, int RegionMood, int RegionApart, int RegionPride, int RegionAsk, int RegionLast, int RegionPause, int RegionDays, int RegionGuard, int RegionMilitia, int RegionExample, int RegionGrudge,
+    int RegionJumps, int RegionVoices, int RegionMonths, int RegionBase, int RegionMood, int RegionApart, int RegionPride, int RegionAsk, int RegionLast, int RegionPause, int RegionDays, int RegionGuard, int RegionMilitia, int RegionExample, int RegionGrudge, int PrecedentWeight, int PrecedentMonths, int PrecedentLevy,
     int PromiseKept, int PromiseBroken,
     int MourningDays, int CrewsPerSystem,
     int MusterReserve, int MusterPower,
@@ -134,6 +134,7 @@ public sealed class Content
         Need(States.Length == Enum.GetValues<State>().Length && States.Select((s, i) => (int)s.Id == i && s.Amount > 0 && s.Price >= 0 && s.Gifts.All(g => g.Percent is not 0 and > -100)).All(x => x), "every state must be there, in order");
         Need(Motions.Length == Enum.GetValues<Motion>().Length && Motions.Select((m, i) => (int)m.Id == i && m.Amount is > 0 and < 100 && m.Days > 0).All(x => x), "every motion must be there, in order");
         Need(Rules.PersonOld < Rules.PersonLeast && Rules.PersonYoung <= Rules.PersonOld && Rules.PersonLeast <= Rules.PersonMost, "people must sit before they are old");
+        Need(Rules.PrecedentWeight <= 100 && Rules.PrecedentLevy <= 40, "a precedent weighs up to 100 points and frees nobody from more than 40 percent");
         Need(Rules.RegionAsk < Rules.RegionLast && Rules.RegionLast < 100 && Rules.RegionJumps > 1, "a region asks before it warns, and warns before it leaves");
         Need(typeof(RulesDef).GetProperties().All(p => p.PropertyType != typeof(int) || (int)p.GetValue(Rules)! > 0), "rules must be positive");
         Prey = Ships.Select(s => s.StrongAgainst.Length == 0 ? -1 : Array.FindIndex(Ships, o => o.Id == s.StrongAgainst)).ToArray();

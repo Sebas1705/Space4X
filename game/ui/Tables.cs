@@ -74,10 +74,46 @@ public partial class Showcase
     /// <summary>How each of those in the hall votes, in the order they stand.</summary>
     public int[] Votes => [.. _seats.Select(s => s.Vote)];
 
+    private readonly List<MeshInstance3D> _news = []; private float _loud;
+    /// <summary>How many sparks carry the news now.</summary>
+    public int News => _scene is null ? 0 : _news.Count;
+    /// <summary>The hall of one region before those of the others. What it was given flies to them as sparks: the more it was, the more of them.</summary>
+    /// <param name="others">The tension of each of the others, from 0 to 1.</param>
+    /// <param name="loud">From 0 to 1; below zero it was refused and nothing flies.</param>
+    public void Rumour(int empire, float[] others, float loud)
+    {
+        int n = Mathf.Min(6, others.Length); if (Clear($"rumour{empire}:{n}:{loud}"))
+        {
+            _news.Clear(); _loud = Mathf.Clamp(loud, 0, 1);
+            for (int i = -1; i < n; i++)
+            {
+                float a = n == 1 ? .75f : Mathf.Lerp(-1.05f, 1.05f, i / Mathf.Max(1f, n - 1f)); var at = i < 0 ? new Vector3(0, -.72f, 1.8f) : new Vector3(5.4f * Mathf.Sin(a), .45f, 1.2f - 4.6f * Mathf.Cos(a)); var c = Art.Model("moot", empire); c.Position = at; c.Scale = Vector3.One * (i < 0 ? .95f : .72f); _scene!.AddChild(c);
+                _seats.Add(new() { Being = c, X = i, Size = i < 0 ? 0 : others[i], Ring = Halo(_scene, at + Vector3.Down * .62f, i < 0 ? 1.05f : .82f, Ballots[0]) });
+            }
+            for (int i = 0; i < n * Mathf.RoundToInt(_loud * 14); i++) _news.Add(_scene!.Put(new SphereMesh { Radius = .055f, Height = .11f, RadialSegments = 10, Rings = 5 }, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1.9f, .95f, .16f) }));
+            _camera.Fov = 26; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height; _camera.LookAtFromPosition(new Vector3(0, 2.6f, 9.8f), new Vector3(0, -.25f, 0));
+        }
+        for (int i = 0; i < n; i++) _seats[i + 1].Size = others[i];
+    }
+
+    private void Tell()
+    {
+        for (int i = 0; i < _seats.Count; i++)
+        {
+            var s = _seats[i]; s.Being.Rotation = new Vector3(0, _time * .15f + i, 0); s.Being.Work = i == 0 ? 2 : .6f + 4 * s.Size * s.Size; float beat = 1 + .3f * Mathf.Sin(_time * (1.5f + 4 * s.Size) + i);
+            ((StandardMaterial3D)s.Ring.MaterialOverride).AlbedoColor = (i == 0 ? _loud > 0 ? new Color(1.6f, 1.2f, .5f) : new Color(.45f, .6f, 1) : Ballots[1].Lerp(Ballots[2], Mathf.Clamp(s.Size * 1.5f, 0, 1))) * beat;
+        }
+        int n = _seats.Count - 1; for (int k = 0; k < _news.Count; k++)
+        {
+            float t = Mathf.PosMod(_time * .42f + k * .618f, 1); Vector3 a = _seats[0].Being.Position + Vector3.Up * .7f, b = _seats[1 + k % n].Being.Position + Vector3.Up * .5f; _news[k].Position = a.Lerp(b, t) + new Vector3(.12f * Mathf.Sin(k * 2.4f), 2.2f * t * (1 - t) + .12f * Mathf.Cos(k * 1.7f), 0); _news[k].Scale = Vector3.One * (.35f + 1.3f * Mathf.Sin(Mathf.Pi * t));
+        }
+    }
+
     /// <summary>Moves the actors. True while there is such a scene.</summary>
     private bool Play(float delta)
     {
         if (_scene is null) return false; if (_craft is not null || _wing is not null) { _scene.QueueFree(); _scene = null; _seats.Clear(); _laws.Clear(); _scales = _hall = null; _goods[0] = _goods[1] = null; _laid[0] = _laid[1] = ""; return false; }
+        if (_key.StartsWith("rumour")) { Tell(); return true; }
         if (_key.StartsWith("scales"))
         {
             _lean = Mathf.Lerp(_lean, _goal, 1 - Mathf.Exp(-2.6f * delta)); _scales!.Tilt = .30f * _lean + .018f * Mathf.Sin(_time * 1.3f) + .05f * (_drop[0] - _drop[1]) * Mathf.Sin(_time * 9);

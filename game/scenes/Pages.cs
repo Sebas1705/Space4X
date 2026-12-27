@@ -167,6 +167,7 @@ public partial class Main
         if (v.Me is { Alive: true } me)
         {
             p.Line(); p.Text(T("regions"), Colors.White, 18); if (me.Regions.Length == 0) p.Note(T("regions.none", C.Rules.RegionJumps));
+            if (me.Regions.Length > 0) { PrecedentBar(p, me); p.Note(T("precedent.tip")); }
             foreach (var r in me.Regions.OrderByDescending(r => r.Tension)) RegionBlock(p, v, r, false); p.Line();
         }
         p.Note(T("sort"));

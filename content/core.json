@@ -72,10 +72,10 @@
     {"id": "ring_heart", "look": "rift", "chain": true, "choices": [{"id": "light", "good": {"effect": "power", "percent": 15}, "bad": {"effect": "power", "percent": -10, "days": 1800}, "odds": 65, "cost": 160000}, {"id": "sleep", "good": {"insight": 300000}}]}
   ],
   "demands": [
-    { "id": "works", "answers": [ { "id": "build", "relief": 25, "cost": 60000, "facilities": 1 }, { "id": "promise", "relief": 10, "promise": "works", "days": 1080 }, { "id": "refuse", "relief": -20, "calm": -4 } ] },
-    { "id": "shield", "answers": [ { "id": "ships", "relief": 25, "ships": 6 }, { "id": "promise", "relief": 10, "promise": "guard", "days": 1080 }, { "id": "refuse", "relief": -20, "calm": -4 } ] },
-    { "id": "levy", "answers": [ { "id": "lighter", "relief": 25, "share": 25, "days": 3600, "calm": 4 }, { "id": "half", "relief": 14, "share": 12, "days": 3600 }, { "id": "refuse", "relief": -20, "calm": -4 } ] },
-    { "id": "voice", "answers": [ { "id": "charter", "relief": 40, "share": 25, "calm": 25 }, { "id": "council", "relief": 25, "calm": 12, "council": 8 }, { "id": "refuse", "relief": -25, "calm": -6 } ] }
+    { "id": "works", "answers": [ { "id": "build", "relief": 25, "cost": 60000, "facilities": 1, "precedent": 12 }, { "id": "promise", "relief": 10, "promise": "works", "days": 1080, "precedent": 3 }, { "id": "refuse", "relief": -20, "calm": -4, "precedent": -6 } ] },
+    { "id": "shield", "answers": [ { "id": "ships", "relief": 25, "ships": 6, "precedent": 12 }, { "id": "promise", "relief": 10, "promise": "guard", "days": 1080, "precedent": 3 }, { "id": "refuse", "relief": -20, "calm": -4, "precedent": -6 } ] },
+    { "id": "levy", "answers": [ { "id": "lighter", "relief": 25, "share": 25, "days": 3600, "calm": 4, "precedent": 30 }, { "id": "half", "relief": 14, "share": 12, "days": 3600, "precedent": 5 }, { "id": "refuse", "relief": -20, "calm": -4, "precedent": -6 } ] },
+    { "id": "voice", "answers": [ { "id": "charter", "relief": 40, "share": 25, "calm": 25, "precedent": 40 }, { "id": "council", "relief": 25, "calm": 12, "council": 8, "precedent": 15 }, { "id": "refuse", "relief": -25, "calm": -6, "precedent": -6 } ] }
   ],
   "templates": [
     { "id": "answer", "mix": [0, 0, 0] },
@@ -99,7 +99,7 @@
   ],
   "states": [
     { "id": "helm", "creed": "roots", "amount": 60, "price": 12, "gifts": [ { "effect": "reach", "percent": -20 } ] },
-    { "id": "round", "creed": "hand", "amount": 6, "price": 0, "gifts": [ { "effect": "welcome", "percent": 25 }, { "effect": "bastion", "percent": 15 }, { "effect": "insight", "percent": -8 } ] },
+    { "id": "round", "creed": "hand", "amount": 2, "price": 0, "gifts": [ { "effect": "welcome", "percent": 25 }, { "effect": "bastion", "percent": 15 }, { "effect": "insight", "percent": -14 } ] },
     { "id": "ledger", "creed": "horizon", "amount": 10, "price": 0, "gifts": [ { "effect": "power", "percent": 6 }, { "effect": "shipCost", "percent": -20 } ] },
     { "id": "watch", "creed": "blade", "amount": 100, "price": 10, "gifts": [ { "effect": "shipCost", "percent": 10 }, { "effect": "insight", "percent": -5 } ] }
   ],
@@ -122,7 +122,7 @@
     "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13,
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
     "workTechs": 34, "workStages": 5, "workInsight": 72000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35,
-    "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30,
+    "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30, "precedentWeight": 40, "precedentMonths": 200, "precedentLevy": 25,
     "promiseKept": 20, "promiseBroken": 30,
     "mourningDays": 720, "crewsPerSystem": 4,
     "musterReserve": 200000, "musterPower": 1500,
