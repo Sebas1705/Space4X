@@ -5,8 +5,8 @@ public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, Pea
     SwarmStirred, SwarmWoke, StarDark, FlockSlain, SwarmEnded, GlowChanged,
     SeatOpen, PersonGrew, PersonLeft, Quarrelled,
     Reformed,
-    BargainOffered, BargainStruck, BargainRefused, SystemCeded, MootOpened, ChairTaken, MotionMoved, MotionPassed, MotionFailed, LawEnded, MootClosed }
-/// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Bargain…: who offers, A to whom; BargainRefused: who refuses, A whose offer. SystemCeded: who gives it, A the system, B to whom. Motion… and LawEnded: the chair, A the motion, B its target. Events are not part of the state: they never influence the simulation.</summary>
+    BargainOffered, BargainStruck, BargainRefused, SystemCeded, MootOpened, ChairTaken, MotionMoved, MotionPassed, MotionFailed, LawEnded, MootClosed, Met }
+/// <summary>Something worth telling the player. Met: A the other empire, B the system where they meet. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Bargain…: who offers, A to whom; BargainRefused: who refuses, A whose offer. SystemCeded: who gives it, A the system, B to whom. Motion… and LawEnded: the chair, A the motion, B its target. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
 /// <summary>
@@ -102,7 +102,7 @@ public sealed partial class World
         var e = new Empire
         {
             Species = species, State = state, Capital = Colonies.Count - 1, Techs = new int[Content.Techs.Length], Surveyed = new bool[Systems.Count],
-            Seen = new bool[Content.Finds.Length], AtWar = new bool[count], PeaceOffer = new int[count], Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(), Regard = new int[count],
+            Seen = new bool[Content.Finds.Length], Met = new bool[count], AtWar = new bool[count], PeaceOffer = new int[count], Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(), Regard = new int[count],
         };
         e.Stock[(int)Res.Power] = R.StartPower; e.Stock[(int)Res.Ore] = R.StartOre; if (EatsOre(species)) e.Stock[(int)Res.Ore] += R.StartFood / 2; else e.Stock[(int)Res.Food] = R.StartFood;
         e.Surveyed[system] = true;

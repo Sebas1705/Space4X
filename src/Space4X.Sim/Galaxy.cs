@@ -1,8 +1,9 @@
 namespace Space4X.Sim;
 
 /// <param name="FirstSpecies">Species of empire 0; the others follow in the order of the content.</param>
+/// <param name="Player">The empire of a person, who has no character of its own; -1 when all are bots.</param>
 /// <param name="FirstState">How empire 0 is ruled; for the others it is chance.</param>
-public sealed record Setup(ulong Seed, int Systems = 100, int Empires = 4, int FirstSpecies = 0, int FirstState = 0);
+public sealed record Setup(ulong Seed, int Systems = 100, int Empires = 4, int FirstSpecies = 0, int FirstState = 0, int Player = -1);
 
 internal static class Galaxy
 {
@@ -31,6 +32,7 @@ internal static class Galaxy
             }
         }
         for (int e = 0; e < setup.Empires; e++) w.FoundEmpire(e, homes[e], setup.Empires, (e + setup.FirstSpecies) % w.Content.Species.Length, e == 0 ? setup.FirstState : Rng.Range(seed, Rng.Flow.Home, e, 3, 0, w.Content.States.Length - 1));
+        w.GiveTempers(setup.Player);
     }
 
     private static long Dist2(StarSystem s, int x, int y) { long dx = s.X - x, dy = s.Y - y; return dx * dx + dy * dy; }

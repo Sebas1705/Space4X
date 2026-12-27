@@ -41,7 +41,7 @@ public sealed record RegionView(int Seat, int Tension, int Goal, int Asks, int D
 /// <param name="Precedent">Thousandths: how much its regions have seen that asking works.</param>
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
     int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer, FindView[] Finds, int FindScale, (Effect Effect, int Percent, int DaysLeft)[] Boons,
-    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners, GlowView Light, CouncilView Council, RuleView Rule, int Regard, int Precedent);
+    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners, GlowView Light, CouncilView Council, RuleView Rule, int Regard, int Precedent, Temper Temper, bool Met);
 
 /// <summary>Something that lies on the table between the player and another empire.</summary>
 /// <param name="Mine">The player has proposed it and waits for the answer.</param>
@@ -186,12 +186,12 @@ public sealed class SimHost : IDisposable
     /// <param name="autosave">File to keep the game of a player in; null for none.</param>
     public SimHost(Setup setup, int human = -1, Duties duties = Duties.None, string? autosave = null)
     {
-        _autosave = autosave; Start(new World(Content, setup), human, duties, Policy.Direct, 0); _current = Take();
+        _autosave = autosave; Start(new World(Content, setup with { Player = human }), human, duties, Policy.Direct, 0); _current = Take();
         _thread = new Thread(Loop) { IsBackground = true, Name = "Simulation" }; _thread.Start();
     }
 
     /// <summary>A game without a clock or a thread of its own, for tests and measurements: it only moves with <see cref="Advance"/>.</summary>
-    public static SimHost ByHand(Setup setup, int human, Duties duties = Duties.None) => new(new World(LoadContent(), setup), human, duties);
+    public static SimHost ByHand(Setup setup, int human, Duties duties = Duties.None) => new(new World(LoadContent(), setup with { Player = human }), human, duties);
     /// <summary>The same with a world that is already there.</summary>
     public static SimHost ByHand(World world, int human, Duties duties = Duties.None) => new(world, human, duties);
     private SimHost(World world, int human, Duties duties) { Start(world, human, duties, Policy.Direct, 0); _current = Take(); }
@@ -208,7 +208,7 @@ public sealed class SimHost : IDisposable
     public int Speed { get => _speed; set { _held = 0; _speed = Math.Clamp(value, 0, Speeds.Length - 1); } }
     /// <summary>Goes on at the speed from before the last automatic pause, unless the player has chosen another since.</summary>
     public void Resume() { if (_speed == 0 && _held > 0) Speed = _held; }
-    public void NewGame(Setup setup, int human = -1, Duties duties = Duties.None) => _requests.Enqueue(() => Start(new World(Content, setup), human, duties, Policy.Direct, 0));
+    public void NewGame(Setup setup, int human = -1, Duties duties = Duties.None) => _requests.Enqueue(() => Start(new World(Content, setup with { Player = human }), human, duties, Policy.Direct, 0));
     public void Submit(Command c) => _requests.Enqueue(() => { if (_world.Submit(c) is var r && r != Refusal.None) { Refused.Enqueue((c, r)); return; } if (!_world.Events.Any(e => Hears(e) is not null)) Sound(Hearing.Of(c.Kind)); Flush(); }); // the player sees at once what an order did, even while paused
     /// <summary>Puts the scales on the table: <see cref="Snapshot.Table"/> tells how the other sees it. -1 takes them away.</summary>
     public void Lay(int with, Side give, Side ask) => _requests.Enqueue(() => { _with = with; _give = give; _ask = ask; });
@@ -342,7 +342,7 @@ public sealed class SimHost : IDisposable
     {
         bool mine = e.Empire == _human, talks = (_duties & Duties.Diplomacy) == 0; Sound(Hears(e));
         if (e.Kind == EventKind.BargainStruck && _human >= 0 && (mine || e.A == _human) && _world.Empires[e.Empire].Bargains.Find(b => b.To == e.A) is { } deal) { _deals.Add(new(e.Day, e.Empire, e.A, Side.Of(deal.Give), Side.Of(deal.Ask))); if (_deals.Count > MaxNews) _deals.RemoveAt(0); }
-        if (e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.TechDone or EventKind.Signal or EventKind.Found or EventKind.Decided or EventKind.PactOffered or EventKind.RegionAsked or EventKind.RegionWarned or EventKind.RegionAnswered or EventKind.PromiseKept or EventKind.PromiseBroken or EventKind.SeatOpen or EventKind.PersonGrew or EventKind.PersonLeft or EventKind.Quarrelled or EventKind.BargainOffered or EventKind.BargainRefused or EventKind.BargainStruck or EventKind.ChairTaken) && !(e.Kind == EventKind.GlowChanged && e.A == 0) || (e.Kind is EventKind.PactOffered or EventKind.BargainStruck && e.A == _human) || (mine && e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.PactOffered or EventKind.BargainOffered or EventKind.BargainRefused))) _news.Add(e);
+        if (e.Kind == EventKind.Met ? mine || e.A == _human : e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.TechDone or EventKind.Signal or EventKind.Found or EventKind.Decided or EventKind.PactOffered or EventKind.RegionAsked or EventKind.RegionWarned or EventKind.RegionAnswered or EventKind.PromiseKept or EventKind.PromiseBroken or EventKind.SeatOpen or EventKind.PersonGrew or EventKind.PersonLeft or EventKind.Quarrelled or EventKind.BargainOffered or EventKind.BargainRefused or EventKind.BargainStruck or EventKind.ChairTaken) && !(e.Kind == EventKind.GlowChanged && e.A == 0) || (e.Kind is EventKind.PactOffered or EventKind.BargainStruck && e.A == _human) || (mine && e.Kind is not (EventKind.Battle or EventKind.Surveyed or EventKind.PactOffered or EventKind.BargainOffered or EventKind.BargainRefused))) _news.Add(e);
         if (_human < 0) return;
         if (e.Kind is EventKind.Colonized or EventKind.SystemTaken && mine && _newPolicy != Policy.Direct && (_duties & Duties.Colonies) == 0)
             for (int i = 0; i < _world.Colonies.Count; i++) if (_world.Colonies[i].Owner == _human && _world.Colonies[i].Policy == (int)Policy.Direct && (e.Kind == EventKind.Colonized ? _world.Colonies[i].Planet == e.A : _world.SystemOf(i) == e.A))
@@ -354,7 +354,7 @@ public sealed class SimHost : IDisposable
             EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.SwarmEnded => _world.Empires[_human].Alive, EventKind.StarDark => mine && e.Day - _darkDay >= Year,
             EventKind.WorkStage => !mine && e.B == Content.Rules.WorkStages - 2, EventKind.WorkLost => mine,
             EventKind.RegionAsked or EventKind.RegionWarned or EventKind.RegionAnswered or EventKind.PromiseBroken => mine && (_duties & Duties.Regions) == 0, EventKind.Seceded => e.B == _human, // the last chance to stop it
-            EventKind.SeatOpen or EventKind.Quarrelled => mine && (_duties & Duties.People) == 0,
+            EventKind.Met => mine || e.A == _human, EventKind.SeatOpen or EventKind.Quarrelled => mine && (_duties & Duties.People) == 0,
             EventKind.BargainOffered => e.A == _human && talks && e.Day - _dealDay.GetValueOrDefault(e.Empire, -OfferPause) >= OfferPause && e.Day - _dealDay.GetValueOrDefault(-1, -Year) >= Year, // the rest waits over the map
             EventKind.BargainStruck => mine && talks, EventKind.BargainRefused => e.A == _human && talks,
             EventKind.MootOpened => _world.Empires[_human].Alive, EventKind.ChairTaken => mine && talks && !_due.Exists(d => d.Kind == EventKind.MootOpened), EventKind.MotionMoved => !mine && talks && _world.Empires[_human].Alive,
@@ -421,7 +421,7 @@ public sealed class SimHost : IDisposable
             e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft, p.Days)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
             e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray(),
             Others(o => e.Pact[o] > 0).Select(o => new PactView(o, w.Trust(i, o), w.Trade(i, o), w.Day + 1 - e.Pact[o])).ToArray(), Others(o => e.PactOffer[o] == 1).ToArray(),
-            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray(), new GlowView((Glow)e.Glow, e.GlowSince == 0 ? 0 : Math.Max(0, Content.Rules.GlowDays - (w.Day - e.GlowSince)), w.SwarmUp ? w.LightOf(i) : 0, w.SwarmUp && w.Hunted(i)), Council(i, e), new((State)e.State, Math.Max(0, e.Settled - w.Day), Math.Max(0, w.NextReform(i) - w.Day), w.PeaceLeft(i), w.Interest(i, Res.Power), w.Interest(i, Res.Ore), w.PactRoom(i), w.Truce(i)), _human < 0 || i == _human ? 0 : w.Regard(i, _human), e.Precedent)).ToArray();
+            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray(), new GlowView((Glow)e.Glow, e.GlowSince == 0 ? 0 : Math.Max(0, Content.Rules.GlowDays - (w.Day - e.GlowSince)), w.SwarmUp ? w.LightOf(i) : 0, w.SwarmUp && w.Hunted(i)), Council(i, e), new((State)e.State, Math.Max(0, e.Settled - w.Day), Math.Max(0, w.NextReform(i) - w.Day), w.PeaceLeft(i), w.Interest(i, Res.Power), w.Interest(i, Res.Ore), w.PactRoom(i), w.Truce(i)), _human < 0 || i == _human ? 0 : w.Regard(i, _human), e.Precedent, (Temper)e.Temper, _human >= 0 && e.Met[_human])).ToArray();
         PersonView Someone(int i, Person p) { var t = w.TalentOf(p); int fault = p.Fault; return new(p.Species, p.Face, p.Seat, t.Effect, w.Gives(i, p), fault < 0 ? null : Content.Faults[fault].Effect, fault < 0 ? 0 : Content.Faults[fault].Percent, (Creed)p.Creed, p.Skill, p.Trust, w.Age(p), (w.Day - p.Since) / Year, p.Skill >= World.MaxSkill ? 0 : Math.Max(1, (Content.Rules.PersonMerit - p.Merit) / (50 + p.Trust) / 12), p.Until - w.Day < 3 * Year); }
         (int[], int) Advice(int i, Empire e)
         {

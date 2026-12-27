@@ -29,7 +29,7 @@ public partial class Main
         p.Ballots([.. here.Select(e =>
         {
             int says = Says(e), id = e.Id; bool sure = m.Votes[id] != 0; string vote = !votes ? "" : says == 0 ? T("moot.silent") : sure ? T(says == 1 ? "moot.for" : "moot.against") : T(says == 1 ? "moot.leans.for" : "moot.leans.against"); Act[] acts = votes && talks && id != v.Human && !m.Pledged[id] ? [new Act(T("moot.ask"), () => OpenDeal(id, true, default, new(Ware.Vote, m.Votes[v.Human] == 2 ? 0 : 1)), Icon: "deal", Short: true)] : [];
-            return ($"{Looks.Mark(id)} {Empire(v, id)}", Looks.Of(id).Lightened(.2f), T("moot.voices", m.Voices[id]) + (vote.Length > 0 ? "\n" + vote : m.Chair == id && m.Stage == MootStage.Calling ? "\n" + T("moot.chair") : ""), says == 1 ? Good : says == 2 ? Bad : new Color("a7b2ca"), acts);
+            return ($"{Looks.Mark(id)} {Empire(v, id)}", Looks.Of(id).Lightened(.2f), T("moot.voices", m.Voices[id]) + (vote.Length > 0 ? "\n" + vote : m.Chair == id && m.Stage == MootStage.Calling ? "\n" + T("moot.chair") : ""), says == 1 ? Good : says == 2 ? Bad : Skin.Mute, acts);
         })]);
     }
 

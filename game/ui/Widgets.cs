@@ -13,11 +13,16 @@ public partial class Glass : PanelContainer
     public Glass(Control inside, int margin, Color? accent = null, float dark = .80f, float radius = 12, Color? body = null)
     {
         var box = new StyleBoxEmpty(); box.SetContentMarginAll(margin); AddThemeStyleboxOverride("panel", box); Material = _m; AddChild(inside); _m.SetShaderParameter("dark", dark); _m.SetShaderParameter("radius", radius);
-        if (accent is { } a) _m.SetShaderParameter("accent", a); if (body is { } b) _m.SetShaderParameter("body", b); Resized += QueueRedraw;
+        _own = accent is not null; if (accent is { } a) _m.SetShaderParameter("accent", a); if (body is { } b) _m.SetShaderParameter("body", b); Resized += QueueRedraw;
     }
 
+    private bool _own;
+    public override void _EnterTree() { Skin.Changed += Dress; Dress(); }
+    public override void _ExitTree() => Skin.Changed -= Dress;
+    private void Dress() { _m.SetShaderParameter("motif", Skin.Species); if (!_own) _m.SetShaderParameter("accent", Skin.Accent); }
+
     public Color Body { set => _m.SetShaderParameter("body", value); }
-    public Color Accent { set => _m.SetShaderParameter("accent", value); }
+    public Color Accent { set { _own = true; _m.SetShaderParameter("accent", value); } }
     public override void _Draw() { _m.SetShaderParameter("size", Size); DrawRect(new Rect2(Vector2.Zero, Size), Colors.White); }
 }
 
@@ -28,7 +33,7 @@ public partial class Counter : HBoxContainer
     private readonly Label _value = new() { MouseFilter = MouseFilterEnum.Ignore }, _change = new() { MouseFilter = MouseFilterEnum.Ignore };
     private double _shown = double.NaN; private long _goal, _income; private bool _flow, _low; private float _pulse;
 
-    public Counter() { AddThemeConstantOverride("separation", 6); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseFilter = MouseFilterEnum.Stop; AddChild(_icon); AddChild(_value); AddChild(_change); _value.AddThemeFontSizeOverride("font_size", 17); _change.AddThemeFontSizeOverride("font_size", 13); }
+    public Counter() { AddThemeConstantOverride("separation", 6); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseFilter = MouseFilterEnum.Stop; AddChild(_icon); AddChild(_value); AddChild(_change); foreach (var (l, s) in new[] { (_value, 22), (_change, 16) }) { l.AddThemeFontOverride("font", Skin.Head); l.AddThemeFontSizeOverride("font_size", s); } }
 
     /// <summary><paramref name="flow"/>: the resource is not stored, so only its income is shown.</summary>
     public void Set(string icon, long stock, long income, bool low, bool flow, string tip)
@@ -52,11 +57,11 @@ public partial class Meter : Control
 
     public Meter()
     {
-        CustomMinimumSize = new Vector2(0, 31); SizeFlagsHorizontal = SizeFlags.ExpandFill; _bar.Material = _m; AddChild(_bar); AddChild(_name); AddChild(_text); foreach (var l in new[] { _name, _text }) { l.AddThemeFontSizeOverride("font_size", 14); l.MouseFilter = MouseFilterEnum.Ignore; } _name.AddThemeColorOverride("font_color", new Color("a7b2ca"));
+        CustomMinimumSize = new Vector2(0, 31); SizeFlagsHorizontal = SizeFlags.ExpandFill; _bar.Material = _m; AddChild(_bar); AddChild(_name); AddChild(_text); foreach (var l in new[] { _name, _text }) { l.AddThemeFontSizeOverride("font_size", 14); l.MouseFilter = MouseFilterEnum.Ignore; } _name.AddThemeColorOverride("font_color", Skin.Mute);
         Resized += Place;
     }
 
-    private void Place() { _bar.Position = new Vector2(0, 21); _bar.Size = new Vector2(Size.X, 7); _name.Size = _text.Size = new Vector2(Size.X, 20); _m.SetShaderParameter("size", _bar.Size); }
+    private void Place() { _bar.Position = new Vector2(0, 21); _bar.Size = new Vector2(Size.X, 8); _name.Size = _text.Size = new Vector2(Size.X, 20); _m.SetShaderParameter("size", _bar.Size); }
 
     public void Set(string name, string text, float value, Color tint) { if (_name.Text != name) _name.Text = name; if (_text.Text != text) _text.Text = text; _goal = Mathf.Clamp(value, 0, 1); _tint = tint; if (_now < 0) _now = 0; }
 
@@ -78,13 +83,13 @@ public partial class Hero : HBoxContainer
     public Hero()
     {
         AddThemeConstantOverride("separation", 12); SizeFlagsHorizontal = SizeFlags.ExpandFill; AddChild(_picture); AddChild(_text); _text.AddThemeConstantOverride("separation", 0); _text.AddChild(_title); _text.AddChild(_note);
-        _title.AutowrapMode = _note.AutowrapMode = TextServer.AutowrapMode.WordSmart; _note.AddThemeFontSizeOverride("font_size", 14); _note.AddThemeColorOverride("font_color", new Color("a7b2ca"));
+        _title.AutowrapMode = _note.AutowrapMode = TextServer.AutowrapMode.WordSmart; _note.AddThemeFontSizeOverride("font_size", 14); _note.AddThemeColorOverride("font_color", Skin.Mute);
     }
 
     public void Set(Sight s, string title, string note, Color color, int size, int font, Action? press, string? tip)
     {
         if (_key != s.Key) { _key = s.Key; _picture.Material = Art.Shade(s.Shader, s.Fixed); } foreach (var (k, v) in s.Now) ((ShaderMaterial)_picture.Material).SetShaderParameter(k, v);
-        _picture.CustomMinimumSize = new Vector2(size, size); _picture.PivotOffset = new Vector2(size / 2f, size / 2f); if (_title.Text != title) _title.Text = title; note = note.Replace(" %", "\u00a0%"); if (_note.Text != note) _note.Text = note; _note.Visible = note.Length > 0; _title.AddThemeFontSizeOverride("font_size", font); _title.AddThemeColorOverride("font_color", color);
+        _picture.CustomMinimumSize = new Vector2(size, size); _picture.PivotOffset = new Vector2(size / 2f, size / 2f); if (_title.Text != title) _title.Text = title; note = note.Replace(" %", "\u00a0%"); if (_note.Text != note) _note.Text = note; _note.Visible = note.Length > 0; if (font >= 17) { _title.AddThemeFontOverride("font", font >= 34 ? Skin.Wide : Skin.Head); font = font * 5 / 4; } _title.AddThemeFontSizeOverride("font_size", font); _title.AddThemeColorOverride("font_color", color);
         _do = press; MouseDefaultCursorShape = press is null ? CursorShape.Arrow : CursorShape.PointingHand; TooltipText = tip ?? "";
     }
 
@@ -103,18 +108,20 @@ public partial class Showcase : SubViewportContainer
 
     public Showcase()
     {
-        Stretch = true; MouseFilter = MouseFilterEnum.Ignore; CustomMinimumSize = new Vector2(0, 104); SizeFlagsHorizontal = SizeFlags.ExpandFill; AddChild(_view); _view.AddChild(_camera); _camera.AddChild(_flash);
+        Stretch = true; MouseFilter = MouseFilterEnum.Ignore; CustomMinimumSize = new Vector2(0, 104); SizeFlagsHorizontal = SizeFlags.ExpandFill; _niche.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_niche); AddChild(_view); _view.AddChild(_camera); _camera.AddChild(_flash);
         _view.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.45f, .6f, .9f), AmbientLightEnergy = .7f, TonemapMode = Godot.Environment.ToneMapper.Agx } });
         _view.AddChild(new DirectionalLight3D { LightEnergy = 2.4f, LightColor = new Color(1, .93f, .82f), RotationDegrees = new Vector3(-35, 40, 0) }); _view.AddChild(new DirectionalLight3D { LightEnergy = 1.1f, LightColor = new Color(.4f, .6f, 1), RotationDegrees = new Vector3(10, 215, 0) });
     }
 
-    private bool _alive;
+    private bool _alive; private readonly ColorRect _niche = new() { ShowBehindParent = true, MouseFilter = MouseFilterEnum.Ignore, Material = Art.Shade("niche"), Visible = false };
+    /// <summary>Stands in space itself, with nothing behind.</summary>
+    public bool Bare;
     /// <summary>The living being that is shown.</summary>
     public string Being { get; private set; } = "";
     /// <summary>A living being: it looks at whoever looks at it.</summary>
     public void Meet(string being, int empire, bool shown = true)
     {
-        _alive = true; Being = being; Modulate = new Color(1, 1, 1, shown ? 1 : .6f); if (_key == being + empire) return; _key = being + empire; _sign?.QueueFree(); _sign = null; _halo?.QueueFree(); _halo = null; _calm = 1; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(being, empire));
+        _alive = true; Being = being; ((ShaderMaterial)_niche.Material).SetShaderParameter("tint", Looks.Of(empire)); Modulate = new Color(1, 1, 1, shown ? 1 : .6f); if (_key == being + empire) return; _key = being + empire; _sign?.QueueFree(); _sign = null; _halo?.QueueFree(); _halo = null; _calm = 1; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(being, empire));
         _camera.Fov = 26; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height; _camera.LookAtFromPosition(new Vector3(0, .55f, 9.6f), new Vector3(0, -.04f, 0));
     }
 
@@ -159,5 +166,6 @@ public partial class Showcase : SubViewportContainer
 
     public override void _Process(double delta) { if (_view.Msaa3D != Graphics.Edges) _view.Msaa3D = Graphics.Edges;
         if (Graphics.Turns == 1) { if (_view.RenderTargetUpdateMode != SubViewport.UpdateMode.WhenVisible) _view.RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible; } else if (IsVisibleInTree() && (_view.Size != _drawn || (Engine.GetProcessFrames() + GetInstanceId() / 7) % Graphics.Turns == 0)) { _drawn = _view.Size; _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once; }
+        if (_niche.Visible != (_alive && !Bare)) _niche.Visible = _alive && !Bare; if (_niche.Visible) ((ShaderMaterial)_niche.Material).SetShaderParameter("size", Size);
         _time += (float)delta * _calm; if (_sign is not null && IsVisibleInTree()) { _halo!.Scale = Vector3.One * (1 + .03f * Mathf.Sin(_time * .9f)); _halo.Rotation = new Vector3(.05f * Mathf.Sin(_time * .5f), 0, .05f * Mathf.Cos(_time * .4f)); _sign.Rotation = new Vector3(.25f, _time * .6f, 0); _sign.Position = new Vector3(1.15f, -1.45f + .07f * Mathf.Sin(_time * 1.1f), 1.4f); } if (IsVisibleInTree() && Play((float)delta * _calm)) { } else if (IsVisibleInTree()) Wing((float)delta); if (_craft is not null && _alive) _craft.Rotation = new Vector3(0, _facing + (_facing == 0 ? .5f : .22f) * Mathf.Sin(_time * .33f), 0); else if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
 }

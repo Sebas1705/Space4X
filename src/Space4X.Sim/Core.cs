@@ -97,7 +97,7 @@ public interface ISynced { void Sync(Archive a); }
 public static class SaveGame
 {
     private const uint Magic = 0x31583453; // "S4X1"
-    public const int FormatVersion = 6;
+    public const int FormatVersion = 7;
 
     public static void Write(string path, World world)
     {

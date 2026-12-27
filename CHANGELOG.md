@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.0 - 2026-12-27
+
+- Your rivals have a character: hunters, traders, oathkeepers, schemers, recluses and reckoners. Each chooses its wars, partners and bargains in its own way, and nobody gets a bonus for it.
+- The first time that your borders touch, the game stops and shows who they are, what they say and what to expect of them.
+- Rivals speak: when they begin a war, offer or leave a pact, come to help or propose a bargain. The page Empires tells their character.
+- A new interface, an atlas of ink and brass: cut corners, engraved marks, its own fonts, and a frame with the colour and the pattern of your species.
+- A small planet goes round a dial once a year, and your emblem and name stand in the bar.
+- Living beings stand on a stage of turning circles.
+- Hunters, schemers and reckoners are never ruled by the Round. Rivals who run out of something bargain more.
+- The button "Galaxy" is no longer hidden by messages.
+- Fixed: rarely, a model failed to load when many things happened at once.
+- Saves of earlier versions cannot be opened.
+
 ## 0.19.0 - 2026-12-27
 
 - Generosity has a price. Your regions hear what you give to one of them, and the precedent makes all of them want the same and the whole empire pay less.

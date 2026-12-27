@@ -21,6 +21,7 @@ public partial class Main : Control
     private SpaceView _map = null!;
     private readonly Counter[] _stock = new Counter[4];
     private Label _date = null!, _status = null!, _alertText = null!;
+    private readonly YearDial _dial = new(); private readonly Hero _sign = new() { SizeFlagsHorizontal = SizeFlags.ShrinkBegin }; // the year, and who is played
     private ButtonRow _speeds = null!, _tabs = null!, _warnings = null!, _menuButton = null!;
     private ButtonRow _back = null!; private Control _bar = null!, _side = null!, _shade = null!; private Glass _alert = null!; private Hero _alertWho = null!; private ButtonRow _alertButtons = null!;
     private ScrollContainer _scroll = null!;
@@ -37,7 +38,7 @@ public partial class Main : Control
         _folder = check || tour ? System.IO.Directory.CreateTempSubdirectory("space4x-check").FullName : ProjectSettings.GlobalizePath("user://");
         Texts.Language = OS.GetLocaleLanguage() == "es" ? "es" : "en";
         _host = new SimHost(new Setup(1), autosave: AutosavePath);
-        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); if (!check && !tour) Move(_folder); ReadSettings(); if (check || tour) { _guide = false; _quality = int.TryParse(Arg("--quality", "2"), out int q) ? q : 2; } else _watch = true; Build(); SetPicture(); if (_full) SetFull(true); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
+        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); if (!check && !tour) Move(_folder); ReadSettings(); if (check || tour) { _guide = false; _quality = int.TryParse(Arg("--quality", "2"), out int q) ? q : 2; } else _watch = true; Theme = Skin.Make(); Build(); SetPicture(); if (_full) SetFull(true); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
         if (check) _ = Check(); else if (tour) _ = Tour();
     }
 
@@ -53,8 +54,8 @@ public partial class Main : Control
     {
         var root = new VBoxContainer(); root.SetAnchorsPreset(LayoutPreset.FullRect); root.AddThemeConstantOverride("separation", 0); AddChild(root);
         var bar = new HFlowContainer(); bar.AddThemeConstantOverride("h_separation", 14); bar.AddThemeConstantOverride("v_separation", 4); root.AddChild(_bar = new Glass(bar, 7, radius: 0, dark: .74f));
-        for (int i = 0; i < 4; i++) bar.AddChild(_stock[i] = new Counter());
-        bar.AddChild(_date = new Label { SizeFlagsVertical = SizeFlags.ShrinkCenter }); bar.AddChild(_speeds = new ButtonRow { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(222, 0) });
+        bar.AddChild(_sign); for (int i = 0; i < 4; i++) bar.AddChild(_stock[i] = new Counter());
+        bar.AddChild(_dial); bar.AddChild(_date = new Label { SizeFlagsVertical = SizeFlags.ShrinkCenter }); _date.AddThemeFontOverride("font", Skin.Head); _date.AddThemeFontSizeOverride("font_size", 20); _date.AddThemeColorOverride("font_color", Skin.Title); bar.AddChild(_speeds = new ButtonRow { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(222, 0) });
         bar.AddChild(_menuButton = new ButtonRow { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(80, 0) });
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 0); root.AddChild(body);
@@ -63,11 +64,11 @@ public partial class Main : Control
         _map.AddChild(_back = new ButtonRow { Visible = false, MouseFilter = MouseFilterEnum.Ignore }); _back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 10); _back.GrowVertical = GrowDirection.Begin; _back.GrowHorizontal = GrowDirection.End; _back.CustomMinimumSize = new Vector2(160, 32); _map.Entered += at => { if (_started) _audio.Press(at >= 0 ? "ui.dive" : "ui.rise"); if (_shown is not null) WriteTexts(); };
         // Messages lie over the map, so that nothing moves under the mouse when one appears.
         _status = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center, GrowVertical = GrowDirection.Begin, MouseFilter = MouseFilterEnum.Ignore };
-        var under = new StyleBoxFlat { BgColor = new Color("141926", 0.92f) }; under.SetCornerRadiusAll(6); under.SetContentMarginAll(8); _status.AddThemeStyleboxOverride("normal", under); _status.AddThemeColorOverride("font_color", new Color("ffcf70"));
-        _map.AddChild(_status); _status.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide, LayoutPresetMode.Minsize, 10);
+        var under = Skin.Plate(new Color("10131f", .94f), Skin.Brass, 10, 12, 8); _status.AddThemeStyleboxOverride("normal", under); _status.AddThemeColorOverride("font_color", new Color("ffcf70"));
+        _map.AddChild(_status); _status.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide, LayoutPresetMode.Minsize, 10); _status.OffsetLeft = 140; _status.OffsetRight = -140; // the way back to the map stays in sight
         _map.Picked += Choose; _map.Sounded += _audio.Near; _map.FleetPicked += PickFleets; _map.Ordered += Send;
         var side = new VBoxContainer(); _side = new Glass(side, 12, radius: 0); _side.CustomMinimumSize = new Vector2(450, 0); body.AddChild(_side);
-        side.AddChild(_tabs = new ButtonRow());
+        side.AddChild(_tabs = new ButtonRow()); _tabs.AddThemeConstantOverride("h_separation", 3);
         _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; side.AddChild(_scroll);
         var inside = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; margin.AddThemeConstantOverride("margin_right", 10); margin.AddThemeConstantOverride("margin_bottom", 16);
         _scroll.AddChild(margin); margin.AddChild(inside); inside.AddChild(_page = new Page()); inside.AddChild(_tree = new Tree { Visible = false }); SetUpTree();
@@ -77,7 +78,7 @@ public partial class Main : Control
         Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind(); BuildGuide();
 
         _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
-        _menu = new Menu(_host.Content, _audio) { Quality = () => _quality, Full = () => _full }; _menu.Fine += SetQuality; _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { _guest.Meet(C.Species[s].Id, 0); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
+        _menu = new Menu(_host.Content, _audio) { Quality = () => _quality, Full = () => _full }; _menu.Fine += SetQuality; _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { Skin.Wear(s); _guest.Meet(C.Species[s].Id, 0); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
         _shade.Resized += PlaceMenu; BuildOpinion();
     }
 
@@ -85,7 +86,7 @@ public partial class Main : Control
     private void PlaceAlert() => _alert.Position = new Vector2(Mathf.Max(8, (_map.Size.X - _alert.Size.X) / 2), _map.GlobalPosition.Y + 56).Round();
 
     private int _met = -1;
-    private readonly Showcase _guest = new(); // the chosen species, as large as the window allows
+    private readonly Showcase _guest = new() { Bare = true }; // the chosen species, as large as the window allows
     private void PlaceMenu() { _guest.Visible = !_started && _shade.Size.X >= 1250; float tall = _shade.Size.Y * .94f; _guest.Size = new Vector2(tall * .95f, tall); _guest.Position = new Vector2(Mathf.Min(_shade.Size.X - tall * .95f, _shade.Size.X * .05f + 620 + (_shade.Size.X * .95f - 620 - tall * .95f) * .35f), _shade.Size.Y * .05f).Round(); var s = new Vector2(Mathf.Min(620, _shade.Size.X - 20), Mathf.Min(_menu.Tall, _shade.Size.Y - 20)); _menu.Size = s; _menu.Position = _started || _shade.Size.X < 1250 ? ((_shade.Size - s) / 2).Round() : new Vector2(_shade.Size.X * .05f, (_shade.Size.Y - s.Y) / 2).Round(); }
 
     private static readonly string[] Res = ["power", "ore", "food", "insight"];
@@ -211,6 +212,7 @@ public partial class Main : Control
     private void ShowAlert(WorldEvent e)
     {
         if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; } if (e.Kind is EventKind.RegionAsked or EventKind.RegionWarned) { OpenRegion(e.A); return; } if (e.Kind == EventKind.RegionAnswered) { ShowAnswered(e); return; } if (e.Kind == EventKind.SeatOpen) { OpenSeat(e.A); return; } if (e.Kind == EventKind.Quarrelled) { OpenQuarrel(); return; } if (e.Kind is EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.SwarmEnded) { OpenSwarm(e.Kind == EventKind.SwarmEnded ? e : null); return; }
+        if (e.Kind == EventKind.Met) { OpenMeeting(e.Empire == _shown!.Human ? e.A : e.Empire, e.B); return; }
         if (e.Kind == EventKind.BargainOffered) { if (_shown!.Offers.Any(o => o.With == e.Empire && !o.Mine)) OpenDeal(e.Empire); else _host.Resume(); return; } if (e.Kind is EventKind.BargainStruck or EventKind.BargainRefused) { Say(e.Kind == EventKind.BargainStruck ? Texts.Get("deal.done") : Texts.Get("deal.refused", Texts.Empire(_shown!, e.Empire))); _host.Resume(); return; }
         if (e.Kind is EventKind.MotionPassed or EventKind.MotionFailed or EventKind.MootOpened) { OpenMoot(e); return; } if (e.Kind is EventKind.ChairTaken or EventKind.MotionMoved) { if (Waits(_shown!)) OpenMoot(); else _host.Resume(); return; }
         var v = _shown!; int place = e.Kind switch { EventKind.SystemTaken or EventKind.StarDark or EventKind.WorkStage or EventKind.WorkLost or EventKind.Seceded or EventKind.PromiseBroken => e.A, EventKind.Victory when e.B == 1 => v.Empires[e.Empire].Work.At, EventKind.WarDeclared or EventKind.PactOffered => v.Empires[e.Empire].Capital, EventKind.Joined => v.Empires[e.Empire == v.Human ? e.A : e.Empire].Capital, _ => -1 };
@@ -218,7 +220,8 @@ public partial class Main : Control
             : e.Kind == EventKind.StarDark ? Texts.Get("al.StarDark", Texts.SystemName(v.Seed, e.A), C.Rules.SwarmDark * v.Systems[e.A].Dim / 100) : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), v.Me!.Rule.Truce / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get(e.B == 1 ? "al.win.1" : "al.win") : Texts.Get(e.B == 1 ? "al.lose.1" : "al.lose", Texts.Empire(v, e.Empire)) : e.Kind is EventKind.WorkStage or EventKind.WorkLost ? Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), Texts.SystemName(v.Seed, e.A), e.B, C.Rules.WorkStages) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind is EventKind.SystemTaken or EventKind.Seceded or EventKind.PromiseBroken ? Texts.SystemName(v.Seed, e.A) : "");
         int who = e.Kind == EventKind.Joined && e.Empire == v.Human ? e.A : e.Empire; bool kind = e.Kind == EventKind.PactOffered || (e.Kind == EventKind.Victory && e.Empire == v.Human);
         if (e.Kind is EventKind.WarDeclared or EventKind.PactOffered or EventKind.Joined) _audio.Say("voice." + C.Species[v.Empires[who].Species].Id, 1.1);
-        _alertWho.Set(Emblem(v, who), Texts.Empire(v, who), "", Looks.Of(who).Lightened(.15f), 54, 18, null, null); _alert.Accent = new Color(kind ? "ffd27a" : "ff8a6a"); _alert.Body = new Color(kind ? "14203a" : "2a1219");
+        if (e.Kind switch { EventKind.WarDeclared => TemperTexts.Moment.War, EventKind.PactOffered => TemperTexts.Moment.Pact, EventKind.PactEnded => TemperTexts.Moment.Leave, EventKind.Joined => TemperTexts.Moment.Help, _ => (TemperTexts.Moment?)null } is { } moment && who != v.Human && TemperTexts.Say(v.Empires[who], moment, v.Day) is { Length: > 0 } words) _alertText.Text = words + "\n\n" + _alertText.Text;
+        _alertWho.Set(Emblem(v, who), Texts.Empire(v, who), who == v.Human || v.Empires[who].Temper == Temper.None ? "" : TemperTexts.Name(v.Empires[who].Temper), Looks.Of(who).Lightened(.15f), 54, 18, null, null); _alert.Accent = new Color(kind ? "ffd27a" : "ff8a6a"); _alert.Body = new Color(kind ? "14203a" : "2a1219");
         var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true); _diary.Note(v.Day / SimHost.Year, _alertText.Text);
         if (e.Kind == EventKind.PactOffered)
         {
@@ -247,7 +250,8 @@ public partial class Main : Control
     private void WriteTexts()
     {
         var v = _shown!; _sinceText = 0; int d = v.Day; var me = v.Me;
-        _date.Text = Texts.Get("date", d / 360 + 1, d % 360 / 30 + 1, d % 30 + 1); WriteSpeeds(true);
+        _date.Text = Texts.Get("date", d / 360 + 1, d % 360 / 30 + 1, d % 30 + 1); WriteSpeeds(true); _dial.Set(d, _host.Speed > 0); _sign.Visible = me is not null;
+        if (me is not null) { Skin.Wear(me.Species); bool wide = Size.X >= 1280; _sign.CustomMinimumSize = new Vector2(wide ? 200 : 34, 0); _sign.Set(Emblem(v, me.Id), wide ? Texts.Empire(v, me.Id) : "", "", Looks.Of(me.Id).Lightened(.25f), 34, 17, () => { SetTab(Tab.Empires); WriteTexts(); }, Texts.Empire(v, me.Id)); }
         for (int i = 0; i < 4; i++)
         {
             _stock[i].Visible = me is not null; if (me is null) continue;
@@ -255,7 +259,7 @@ public partial class Main : Control
             _stock[i].Set(Res[i], me.Stock[i], me.Income[i], low, i == 3, Texts.Get("res." + i) + ": " + Texts.Get("res.tip." + i) + "\n" + Texts.Get("res.store", Amount(me.Storage)));
         }
         _menuButton.Set(new Act(Texts.Get("menu"), () => OpenMenu(), Icon: "menu"));
-        _tabs.Set([.. Enum.GetValues<Tab>().Where(t => v.Human >= 0 || t is not (Tab.Fleets or Tab.Research or Tab.Advisors)).Select(t => new Act(Texts.Get("tab." + t), () => { SetTab(t); WriteTexts(); }, On: _tab == t, Icon: t.ToString(), Short: _tab != t))]);
+        _tabs.Set([.. Enum.GetValues<Tab>().Where(t => v.Human >= 0 || t is not (Tab.Fleets or Tab.Research or Tab.Advisors)).Select(t => new Act(Texts.Get("tab." + t), () => { SetTab(t); WriteTexts(); }, On: _tab == t, Icon: t.ToString(), Short: _tab != t))]); foreach (var b in _tabs.GetChildren().OfType<Control>()) { b.SizeFlagsHorizontal = SizeFlags.ExpandFill; if (b.CustomMinimumSize.X > 34) b.CustomMinimumSize = new Vector2(34, 34); }
         _warnings.Set([.. Warnings(v)]); _back.Visible = _map.Inside >= 0 && _started; _back.Set(new Act(Texts.Get("galaxy"), _map.Leave, Icon: "galaxy")); WritePage(); WriteFind(); WriteGuide();
     }
 

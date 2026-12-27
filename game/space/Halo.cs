@@ -20,10 +20,10 @@ public partial class Halo : Node3D
 
     public override void _Ready()
     {
-        var body = GD.Load<PackedScene>("res://models/threshold.glb").Instantiate<Node3D>();
+        var body = Art.Scene("threshold").Instantiate<Node3D>();
         Mesh? hull = null; foreach (var part in Art.Find<MeshInstance3D>(body)) { if (part.Mesh.SurfaceGetMaterial(0).ResourceName.StartsWith("hull")) hull = part.Mesh; _solid.Add(Row(part.Mesh, Art.Metal(part.Mesh.SurfaceGetMaterial(0).ResourceName.Split('.')[0], _owner), false)); }
         body.Free(); _plan = Row(hull!, Art.Shade("plan"), true);
-        AddChild(_next = GD.Load<PackedScene>("res://models/threshold.glb").Instantiate<Node3D>()); _work = Art.Shade("build", ("from", -.95f), ("to", .95f), ("base", new Color(.40f, .42f, .46f))); foreach (var m in Art.Find<MeshInstance3D>(_next)) m.MaterialOverride = _work;
+        AddChild(_next = Art.Scene("threshold").Instantiate<Node3D>()); _work = Art.Shade("build", ("from", -.95f), ("to", .95f), ("base", new Color(.40f, .42f, .46f))); foreach (var m in Art.Find<MeshInstance3D>(_next)) m.MaterialOverride = _work;
         AddChild(_yard = Art.Model("yard", _owner)); _yard.Scale = Vector3.One * .44f;
         this.Put(new PlaneMesh { Size = Vector2.One * 21.2f }, _light = Art.Shade("threshold", ("inner", _inner), ("tint", Looks.Of(_owner))));
         float built = _built; _built = -1; Set(Mathf.Max(0, built), _busy, _fire); _open = _whole ? 1 : 0;

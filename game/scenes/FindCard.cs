@@ -14,7 +14,7 @@ public partial class Main
 
     private void BuildFind()
     {
-        _find = new Glass(_findPage, 18, new Color("ffd27a"), .84f) { Visible = false }; AddChild(_find); Resized += PlaceFind; _find.Resized += PlaceFind;
+        _find = new Glass(_findPage, 18, Skin.Gold, .84f) { Visible = false }; AddChild(_find); Resized += PlaceFind; _find.Resized += PlaceFind;
     }
 
     private void PlaceFind() => _find.Position = new Vector2(Mathf.Max(8, (_map.Size.X - _find.Size.X) / 2), Mathf.Max(8, Mathf.Min(_map.GlobalPosition.Y + 56, Size.Y - _find.Size.Y - 8))).Round();
@@ -32,17 +32,17 @@ public partial class Main
 
     private void WriteFind()
     {
-        _findPage.CustomMinimumSize = new Vector2(_swarm && _swarmDone is null || _seat >= 0 || _quarrel || _deal >= 0 || _hall ? 860 : _regionAt >= 0 ? Low ? 740 : 620 : 480, 0); if (!_find.Visible) return; if (_deal >= 0 || _hall) { if (_deal >= 0) WriteDeal(); else WriteMoot(); _findFit = 4; Callable.From(() => { _find.ResetSize(); PlaceFind(); }).CallDeferred(); return; } if (_swarm || _regionAt >= 0 || _seat >= 0 || _quarrel) { if (_seat >= 0 || _quarrel) { if (_quarrel) WriteQuarrel(); else WriteSeat(); _findFit = 4; } else if (_swarm) { WriteSwarm(); _findFit = 4; } else { WriteRegion(); _findFit = 4; } Callable.From(() => { _find.ResetSize(); PlaceFind(); }).CallDeferred(); return; } var v = _shown!; var p = _findPage; int at = _findAt; string place = Texts.SystemName(v.Seed, at);
+        _findPage.CustomMinimumSize = new Vector2(_meeting >= 0 ? 560 : _swarm && _swarmDone is null || _seat >= 0 || _quarrel || _deal >= 0 || _hall ? 860 : _regionAt >= 0 ? Low ? 740 : 620 : 480, 0); if (!_find.Visible) return; if (_meeting >= 0) { WriteMeeting(); _findFit = 4; Callable.From(() => { _find.ResetSize(); PlaceFind(); }).CallDeferred(); return; } if (_deal >= 0 || _hall) { if (_deal >= 0) WriteDeal(); else WriteMoot(); _findFit = 4; Callable.From(() => { _find.ResetSize(); PlaceFind(); }).CallDeferred(); return; } if (_swarm || _regionAt >= 0 || _seat >= 0 || _quarrel) { if (_seat >= 0 || _quarrel) { if (_quarrel) WriteQuarrel(); else WriteSeat(); _findFit = 4; } else if (_swarm) { WriteSwarm(); _findFit = 4; } else { WriteRegion(); _findFit = 4; } Callable.From(() => { _find.ResetSize(); PlaceFind(); }).CallDeferred(); return; } var v = _shown!; var p = _findPage; int at = _findAt; string place = Texts.SystemName(v.Seed, at);
         if (_findDone is { } done)
         {
             var def = C.Finds[done.B / 100]; var c = def.Choices[done.B % 100 / 2]; bool good = done.B % 2 == 0; string key = "find." + def.Id; p.Begin();
-            p.Model(def.Look, 170); p.Title(T(key), new Color("ffd27a")); p.Note($"{place} · {T($"{key}.{c.Id}")}"); p.Text(T($"{key}.{c.Id}.{(good ? "good" : "bad")}"), size: 17);
+            p.Model(def.Look, 170); p.Title(T(key), Skin.Gold); p.Note($"{place} · {T($"{key}.{c.Id}")}"); p.Text(T($"{key}.{c.Id}.{(good ? "good" : "bad")}"), size: 17);
             p.Text(Texts.Effects(C, good ? c.Good : c.Bad!, v.Terms?.FindGain ?? 100), good ? Good : Bad); p.Buttons(new Act(T("ok"), () => CloseFind(true), On: true)); p.End();
         }
         else
         {
             if (FindAt(at) is not { Open: true } f) { CloseFind(false); return; } // decided by an adviser, or the empire is gone
-            var def = C.Finds[f.Def]; string key = "find." + def.Id; p.Begin(); p.Model(def.Look, 190); p.Title(T(key), new Color("ffd27a")); p.Note(T("find.at", place, f.DaysLeft)); p.Text(T(key + ".text"), size: 17); p.Line();
+            var def = C.Finds[f.Def]; string key = "find." + def.Id; p.Begin(); p.Model(def.Look, 190); p.Title(T(key), Skin.Gold); p.Note(T("find.at", place, f.DaysLeft)); p.Text(T(key + ".text"), size: 17); p.Line();
             for (int i = 0; i < def.Choices.Length; i++)
             {
                 var c = def.Choices[i]; int answer = i; p.Buttons(Try(T($"{key}.{c.Id}"), CommandKind.Decide, at, answer)); string good = Texts.Effects(C, c.Good, v.Terms!.FindGain);

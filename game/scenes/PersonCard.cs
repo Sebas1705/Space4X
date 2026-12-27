@@ -14,7 +14,7 @@ public partial class Main
     private int _seat = -1; private bool _quarrel; private static readonly Color[] CreedInk = [new("ff9a7a"), new("ffd27a"), new("8fd0ff"), new("8fe39a")]; private static readonly string[] CreedIcons = ["war", "peace", "enter", "food"];
     private static readonly Duties[][] Work = [[Duties.Colonies], [Duties.Survey, Duties.Expand], [Duties.Research, Duties.Finds], [Duties.Diplomacy, Duties.Regions], [Duties.Shipyards, Duties.Fleets]];
 
-    private void ClearCard() { _swarm = false; _swarmDone = null; _findAt = _regionAt = -1; _findDone = _regionDone = null; _seat = -1; _quarrel = false; if (_deal >= 0) _host.Lay(-1, default, default); _deal = -1; _dealDone = null; _table = null; _give = _ask = default; _hall = false; _hallDone = null; _motion = _aimAt = -1; }
+    private void ClearCard() { _meeting = -1; _swarm = false; _swarmDone = null; _findAt = _regionAt = -1; _findDone = _regionDone = null; _seat = -1; _quarrel = false; if (_deal >= 0) _host.Lay(-1, default, default); _deal = -1; _dealDone = null; _table = null; _give = _ask = default; _hall = false; _hallDone = null; _motion = _aimAt = -1; }
     private PersonView? Sitting(int seat) => _shown?.Me?.Council.People.FirstOrDefault(p => p.Seat == seat);
 
     private void OpenSeat(int seat) { if (_shown?.Me?.Council.Hopefuls.Any(p => p.Seat == seat) != true) { _host.Resume(); return; } ClearCard(); _seat = seat; _findPage.Arrive(); _find.Visible = true; WriteFind(); }
@@ -23,15 +23,15 @@ public partial class Main
     /// <summary>Everything that matters about somebody, in lines.</summary>
     private (string, Color)[] Traits(PersonView p, bool words) => [.. new (string, Color)?[]
     {
-        (T("person.age", T("being." + C.Species[p.Species].Id), p.Age), new Color("a7b2ca")), (Stars(p.Skill), Warm), (PersonTexts.Gives(p), Good), p.Fault is null ? null : (PersonTexts.Costs(p), Bad),
-        (T("creed." + p.Creed), CreedInk[(int)p.Creed]), (PersonTexts.Likes(C, p.Creed) + " " + PersonTexts.Hates(C, p.Creed), new Color("a7b2ca")), words ? (PersonTexts.Says(p), new Color("dfe4ef")) : null,
+        (T("person.age", T("being." + C.Species[p.Species].Id), p.Age), Skin.Mute), (Stars(p.Skill), Warm), (PersonTexts.Gives(p), Good), p.Fault is null ? null : (PersonTexts.Costs(p), Bad),
+        (T("creed." + p.Creed), CreedInk[(int)p.Creed]), (PersonTexts.Likes(C, p.Creed) + " " + PersonTexts.Hates(C, p.Creed), Skin.Mute), words ? (PersonTexts.Says(p), Skin.Ivory) : null,
     }.Where(x => x is not null).Select(x => x!.Value)];
     private static string Stars(int skill) => new string('★', skill) + new string('☆', World.MaxSkill - skill);
 
     private void WriteSeat()
     {
         var v = _shown!; var p = _findPage; int seat = _seat; var three = v.Me?.Council.Hopefuls.Where(h => h.Seat == seat).ToArray() ?? []; if (three.Length == 0) { CloseFind(false); return; } // somebody else has decided
-        bool tall = Size.Y >= 760; p.Begin(); p.Title(T("seat.choose", PersonTexts.Office(seat)), new Color("ffd27a")); var gone = v.News.LastOrDefault(n => n.Kind == EventKind.PersonLeft && n.Empire == v.Human && n.A == seat && v.Day - n.Day <= C.Rules.SeatDays + 30);
+        bool tall = Size.Y >= 760; p.Begin(); p.Title(T("seat.choose", PersonTexts.Office(seat)), Skin.Gold); var gone = v.News.LastOrDefault(n => n.Kind == EventKind.PersonLeft && n.Empire == v.Human && n.A == seat && v.Day - n.Day <= C.Rules.SeatDays + 30);
         p.Text(gone.Kind == EventKind.PersonLeft ? PersonTexts.Left(gone.B) : T($"seat.{(Seat)seat}.text"), size: 16); p.Note(T("seat.days", v.Me!.Council.Waits[seat])); p.Line(); bool away = Has(Duties.People);
         p.People(v.Human, tall ? 170 : 104, [.. three.Select((h, i) => (h, PersonTexts.Name(h), Traits(h, tall), new[] { Try(T("seat.take"), CommandKind.Appoint, seat, i) is var a && away ? a with { Enabled = false, Tip = T("locked") } : a with { Do = () => { Order(CommandKind.Appoint, seat, i); CloseFind(true); _audio.Say("voice." + C.Species[h.Species].Id, .3); } } }))]);
         p.Line(); if (_guide && v.Me.Council.Advised[seat] is >= 0 and var best && best < three.Length) p.Note(T("seat.advised", PersonTexts.Name(three[best]))); p.Buttons(new Act(T("find.later"), () => CloseFind(true))); p.End();
@@ -41,8 +41,8 @@ public partial class Main
     {
         var v = _shown!; var p = _findPage; if (v.Me is not { Council: { A: >= 0 } t } || Sitting(t.A) is not { } a || Sitting(t.B) is not { } b) { CloseFind(false); return; }
         bool tall = Size.Y >= 760, away = Has(Duties.People); var r = C.Rules; Act Side(string text, int side) { var act = Try(text, CommandKind.TakeSide, side); return away ? act with { Enabled = false, Tip = T("locked") } : act with { Do = () => { Order(CommandKind.TakeSide, side); CloseFind(true); } }; }
-        (string, Color)[] Lines(PersonView x) { var boon = C.Creeds[(int)x.Creed].Boon; return [(PersonTexts.Office(x.Seat) + " · " + T("creed." + x.Creed), CreedInk[(int)x.Creed]), (T("person.trust") + ": " + x.Trust, Heat(100 - x.Trust)), (PersonTexts.Gives(x), Good), .. tall ? new[] { (PersonTexts.Says(x), new Color("dfe4ef")) } : [], (T("quarrel.gain", boon.Percent, T("effect." + boon.Effect), r.QuarrelBoon / SimHost.Year, r.QuarrelWon, r.QuarrelLost), new Color("a7b2ca"))]; }
-        p.Begin(); p.Title(T("quarrel"), new Color("ffd27a")); p.Text(PersonTexts.Matter(a, b), size: 17); p.Note(T("quarrel.days", t.DaysLeft)); p.Line();
+        (string, Color)[] Lines(PersonView x) { var boon = C.Creeds[(int)x.Creed].Boon; return [(PersonTexts.Office(x.Seat) + " · " + T("creed." + x.Creed), CreedInk[(int)x.Creed]), (T("person.trust") + ": " + x.Trust, Heat(100 - x.Trust)), (PersonTexts.Gives(x), Good), .. tall ? new[] { (PersonTexts.Says(x), Skin.Ivory) } : [], (T("quarrel.gain", boon.Percent, T("effect." + boon.Effect), r.QuarrelBoon / SimHost.Year, r.QuarrelWon, r.QuarrelLost), Skin.Mute)]; }
+        p.Begin(); p.Title(T("quarrel"), Skin.Gold); p.Text(PersonTexts.Matter(a, b), size: 17); p.Note(T("quarrel.days", t.DaysLeft)); p.Line();
         p.People(v.Human, tall ? 200 : 120, (a, PersonTexts.Name(a), Lines(a), [Side(T("quarrel.side", PersonTexts.Name(a)), 0)]), (b, PersonTexts.Name(b), Lines(b), [Side(T("quarrel.side", PersonTexts.Name(b)), 1)]));
         p.Line(); p.Buttons(Side(T("quarrel.neither"), 2), new Act(T("find.later"), () => CloseFind(true))); p.Note(T("quarrel.neither.note", r.QuarrelNeither)); p.End();
     }
@@ -66,11 +66,11 @@ public partial class Main
             }
             else
             {
-                bool open = me.Council.Waits[s] >= 0; p.Text(PersonTexts.Office(s) + (open ? " · " + T("seat.empty") : ""), new Color("ffd27a"), 17); if (!open && v.Day < C.Seats[s].Opens) p.Note(T("seat.opens", C.Seats[s].Opens / SimHost.Year + 1));
+                bool open = me.Council.Waits[s] >= 0; p.Text(PersonTexts.Office(s) + (open ? " · " + T("seat.empty") : ""), Skin.Gold, 17); if (!open && v.Day < C.Seats[s].Opens) p.Note(T("seat.opens", C.Seats[s].Opens / SimHost.Year + 1));
                 p.Buttons([.. open ? new[] { new Act(T("seat.see"), () => OpenSeat(seat), !Has(Duties.People), true, Has(Duties.People) ? T("locked") : null, "Advisors") } : [], .. Work[s].Select(Switch)]);
             }
         }
         p.Line(); p.Buttons(Switch(Duties.People)); p.Note(T("advisors")); p.Buttons(new Act((_host.AutoPause ? "✓ " : "") + T("autopause"), () => { _host.AutoPause = !_host.AutoPause; WriteTexts(); }, On: _host.AutoPause));
-        if (me.Boons.Length > 0) { p.Line(); p.Text(T("boons"), new Color("ffd27a"), 17); foreach (var b in me.Boons) p.Note(T(b.DaysLeft > 0 ? "out.for" : "out.ever", (b.Percent > 0 ? "+" : "") + b.Percent, T("effect." + b.Effect), (b.DaysLeft + SimHost.Year - 1) / SimHost.Year)); }
+        if (me.Boons.Length > 0) { p.Line(); p.Text(T("boons"), Skin.Gold, 17); foreach (var b in me.Boons) p.Note(T(b.DaysLeft > 0 ? "out.for" : "out.ever", (b.Percent > 0 ? "+" : "") + b.Percent, T("effect." + b.Effect), (b.DaysLeft + SimHost.Year - 1) / SimHost.Year)); }
     }
 }

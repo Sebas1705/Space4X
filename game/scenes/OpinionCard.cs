@@ -20,7 +20,7 @@ public partial class Main
     {
         _opinion = new ColorRect { Color = new Color(0, 0, .02f, .55f), Visible = false }; _opinion.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_opinion); var all = new VBoxContainer(); all.AddThemeConstantOverride("separation", 8); all.AddChild(_opinionPage); all.AddChild(_words); all.AddChild(_opinionEnd);
         _opinion.AddChild(_opinionCard = new Glass(all, 20, new Color("8cc3ff"), .88f)); _opinion.Resized += PlaceOpinion; _opinionCard.Resized += PlaceOpinion; _opinionPage.CustomMinimumSize = new Vector2(620, 0); _words.TextChanged += WriteOpinion;
-        StyleBoxFlat Box(string line) { var b = new StyleBoxFlat { BgColor = new Color("0a0f1c"), BorderColor = new Color(line) }; b.SetBorderWidthAll(1); b.SetCornerRadiusAll(6); b.SetContentMarginAll(10); return b; }
+        StyleBoxFlat Box(string line) { return Skin.Plate(new Color("0d111d", .9f), new Color(line), 9, 10, 10); }
         _words.AddThemeStyleboxOverride("normal", Box("33507f")); _words.AddThemeStyleboxOverride("focus", Box("8cc3ff")); _words.AddThemeColorOverride("font_placeholder_color", new Color("8494b5"));
     }
 

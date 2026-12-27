@@ -65,8 +65,7 @@ public partial class Slide : HBoxContainer
     public Slide()
     {
         AddThemeConstantOverride("separation", 12); AddChild(_name); AddChild(_bar); AddChild(_much); AddChild(new Control { CustomMinimumSize = new Vector2(4, 0) });
-        StyleBoxFlat Box(string c) { var b = new StyleBoxFlat { BgColor = new Color(c), ContentMarginTop = 3, ContentMarginBottom = 3 }; b.SetCornerRadiusAll(3); return b; }
-        _bar.AddThemeStyleboxOverride("slider", Box("22304e")); _bar.AddThemeStyleboxOverride("grabber_area", Box("4f8fdc")); _bar.AddThemeStyleboxOverride("grabber_area_highlight", Box("8cc3ff")); _bar.ValueChanged += v => { _much.Text = $"{v:0} %"; _set?.Invoke((float)v / 100); };
+        _bar.ValueChanged += v => { _much.Text = $"{v:0} %"; _set?.Invoke((float)v / 100); };
     }
 
     public void Set(string name, float value, System.Action<float> set) { _set = null; _name.Text = name; _bar.Value = System.Math.Round(value * 100); _much.Text = $"{_bar.Value:0} %"; _set = set; }

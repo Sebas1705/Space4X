@@ -18,7 +18,7 @@ public partial class PersonRow : HBoxContainer
 
     public void Set(PersonView who, int empire, string name, string note, string gives, string creed, Color ink)
     {
-        if (Who is { } was && was.Face == who.Face && was.Skill < who.Skill) _portrait.React(new Color("ffd27a")); Who = who; _portrait.Meet(who, empire); (string, Color)[] all = [(name, Colors.White), (note, new Color("a7b2ca")), (gives, new Color("8fe3a4")), (creed, ink)];
+        if (Who is { } was && was.Face == who.Face && was.Skill < who.Skill) _portrait.React(Skin.Gold); Who = who; _portrait.Meet(who, empire); (string, Color)[] all = [(name, Colors.White), (note, Skin.Mute), (gives, new Color("8fe3a4")), (creed, ink)];
         for (int i = 0; i < 4; i++) { string t = all[i].Item1.Replace(" %", "\u00a0%"); if (_lines[i].Text != t) _lines[i].Text = t; _lines[i].AddThemeColorOverride("font_color", all[i].Item2); }
     }
 }

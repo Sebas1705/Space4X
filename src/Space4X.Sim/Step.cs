@@ -14,7 +14,7 @@ public sealed partial class World
             WorkQueue(c);
             if ((Day + i) % R.DaysPerMonth == 0) Review(c);
         }
-        Convene(); if (Day % R.DaysPerMonth == 0) ShareOut();
+        Convene(); if (Day % R.DaysPerMonth == 0) { ShareOut(); Encounters(); }
         for (int e = 0; e < Empires.Count; e++) if (Empires[e].Alive && (Day + e) % R.DaysPerMonth == 0) CloseMonth(e);
         for (int e = 0; e < Empires.Count; e++) if (Empires[e] is { Alive: true, Banners.Count: > 0 }) { if ((Day + e) % MusterDays == 0) FillBanners(e); if ((Day + e) % MarchDays == 0) March(e); }
         if (Winner < 0 && Day % R.DaysPerMonth == 0) CheckVictory();

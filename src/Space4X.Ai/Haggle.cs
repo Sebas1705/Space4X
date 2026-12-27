@@ -18,6 +18,7 @@ public sealed class Haggle
         foreach (var f in w.Fleets) _navy[f.Owner] += w.FleetValue(f);
     }
 
+    private Nature Its(int e) => Nature.Of(_w, e);
     private Appraisal Plan(int e) => _plans[e] ??= new Appraisal(_w, e, _style(e));
 
     /// <summary>What <paramref name="who"/> gains when <paramref name="other"/> hands it this.</summary>
@@ -40,7 +41,7 @@ public sealed class Haggle
         // A lesson costs nothing but the lead: more for a rival, and most when it brings the other close to the end.
         Ware.Lesson => _w.TechCost(other, s.N) * 14 / 10 * (Near(other) ? 140 : _w.Allied(who, other) ? 25 : 45) / 100,
         Ware.System => 330_000 + 350_000L * _w.Systems[s.N].Planets.Count(p => _w.Planets[p].Habitability >= _w.MinHabitability(who)),
-        Ware.War => _style(who).Peaceful || _w.Allied(who, s.N) || _navy[who] * 10 < _navy[s.N] * 7 ? Never : 200_000 + _navy[s.N] / 4 - _w.Regard(who, s.N) * 2_000L,
+        Ware.War => _style(who).Peaceful || Its(who).Gentle || _w.Allied(who, s.N) || _navy[who] * 10 < _navy[s.N] * 7 ? Never : 200_000 + _navy[s.N] / 4 - _w.Regard(who, s.N) * 2_000L + Its(who).Margin * 4_000L,
         Ware.Vote => _w.Moot.Motion < 0 ? 0 : _w.Moot.Target == who && s.N == 1 ? Never : Math.Max(15_000, -Stand(who, _w.Moot.Motion, _w.Moot.Target) * (s.N == 1 ? 1 : -1)),
         _ => -Tie(who, other, s.Ware),
     };
@@ -92,14 +93,14 @@ public sealed class Haggle
     {
         var w = _w; var e = w.Empires[who]; int percent = w.Content.Motions[motion].Amount; var style = _style(who); long threat = 0, all = 0; int alive = 0, techs = 0, most = 0;
         for (int o = 0; o < w.Empires.Count; o++) if (w.Empires[o].Alive) { alive++; all += w.Empires[o].Stock[0] + w.Empires[o].Stock[1]; techs += w.TechLevels(o); if (o != who) { most = Math.Max(most, w.TechLevels(o)); if (!w.Allied(who, o)) threat = Math.Max(threat, _navy[o]); } }
-        long gap = threat - _navy[who]; bool war = Array.IndexOf(e.AtWar, true) >= 0, hunter = !style.Peaceful && gap < 0;
+        long gap = threat - _navy[who]; bool war = Array.IndexOf(e.AtWar, true) >= 0, gentle = style.Peaceful || Its(who).Gentle, hunter = !gentle && gap < 0;
         long worth = (Motion)motion switch
         {
             Motion.OpenRoads => Trade(who) * 3 * percent / 100 * Horizon + (hunter ? 60_000 : 0) - Math.Clamp(gap, 0, 1_000_000) / 5 + 10_000,
             Motion.SharedArchives => (techs / alive - w.TechLevels(who)) * 25_000L + Plan(who).Value(Effect.Borrow, percent) * Horizon / 3,
             Motion.CommonChest => (all / alive - e.Stock[0] - e.Stock[1]) * percent / 1000 * Horizon / 2,
-            Motion.DearShips => gap / 4 + (style.Peaceful ? 150_000 : -60_000) - (war ? 150_000 : 0),
-            Motion.LongTruce => (hunter ? gap : gap / 3) + (style.Peaceful || w.Ruled(who, State.Round) ? 200_000 : 0) - (w.Ruled(who, State.Watch) ? 250_000 : 150_000),
+            Motion.DearShips => gap / 4 + (gentle ? 150_000 : -60_000) - (war ? 150_000 : 0),
+            Motion.LongTruce => (hunter ? gap : gap / 3) + (gentle || w.Ruled(who, State.Round) ? 200_000 : 0) - (w.Ruled(who, State.Watch) ? 250_000 : 150_000),
             Motion.Sanction => target == who ? -2_000_000 : w.Allied(who, target) ? -400_000 : Rival(who, target),
             Motion.SlowGate => w.Building(who) || w.TechLevels(who) > most ? -300_000 : (most - w.TechLevels(who)) * 20_000L + (w.Empires.Any(o => o.Alive && o.Work.Stage > e.Work.Stage) ? 200_000 : -20_000),
             _ => 150_000,
@@ -147,7 +148,7 @@ public sealed class Haggle
     // ---- offers --------------------------------------------------------------------------------------------------------------
 
     /// <summary>Percent of what it gives that <paramref name="who"/> wants back: friends get better prices.</summary>
-    public int Margin(int who, int other) => Math.Clamp(115 - _w.Regard(who, other) / 5, 100, 150);
+    public int Margin(int who, int other) => Math.Clamp(115 + Its(who).Margin - _w.Regard(who, other) / 5, 100, 170);
 
     /// <summary>How an offer looks to whoever receives it: 100 or more is a yes.</summary>
     /// <param name="give">What the other brings; <paramref name="ask"/> is what <paramref name="who"/> would have to give.</param>
@@ -176,7 +177,7 @@ public sealed class Haggle
     /// <summary>The best thing to propose to another empire, or null when there is nothing in it for both.</summary>
     public (Side Give, Side Ask, long Gain)? Best(int me, int other)
     {
-        var w = _w; (Side, Side, long)? best = null; long most = 80_000;
+        var w = _w; (Side, Side, long)? best = null; long most = Bot.Lacks(w, me) ? Math.Min(30_000, Its(me).Least) : Its(me).Least;
         List<Side> Wares(int from, int to)
         {
             var l = new List<Side>(); if (w.AtWar(from, to)) return l; int lesson = -1; long top = 0;

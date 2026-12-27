@@ -52,7 +52,7 @@ public partial class Main
     private void WriteDeal()
     {
         var v = _shown!; var p = _findPage; if (v.Me is not { Alive: true } || !v.Empires[_deal].Alive) { CloseFind(false); return; }
-        bool tall = Size.Y >= 760, away = Has(Duties.Diplomacy); int high = Size.Y >= 1000 ? 330 : tall ? 260 : 168; var e = v.Empires[_deal]; string who = Empire(v, _deal); p.Begin(); p.Title(T("deal.with", who), Gold);
+        bool tall = Size.Y >= 760, away = Has(Duties.Diplomacy); int high = Size.Y >= 1000 ? 330 : tall ? 260 : 168; var e = v.Empires[_deal]; string who = Empire(v, _deal); p.Begin(); p.Title(T("deal.with", who), Gold); if (_dealDone is null && e.Temper != Temper.None) p.Note($"{TemperTexts.Name(e.Temper)}. {T($"temper.{e.Temper}.text")}");
         if (_dealDone is { } done)
         {
             bool yes = done.Kind == EventKind.BargainStruck; var deal = v.Deals.LastOrDefault(); var (give, ask) = yes && deal.To == _deal ? (deal.Give, deal.Ask) : (_give, _ask); Scales(p, v, give, ask, yes ? 0 : -.8f, high);
@@ -63,7 +63,7 @@ public partial class Main
         if (!_drafting)
         {
             if (v.Offers.FirstOrDefault(o => o.With == _deal && !o.Mine) is not { } offer) { _drafting = true; WriteDeal(); return; }
-            Scales(p, v, offer.Ask, offer.Give, Math.Clamp((100 - offer.Advice) / 70f, -1, 1), high); p.Text(T("deal.asks", who, DealTexts.Name(v, offer.Give), DealTexts.Name(v, offer.Ask)), size: 18);
+            Scales(p, v, offer.Ask, offer.Give, Math.Clamp((100 - offer.Advice) / 70f, -1, 1), high); if (TemperTexts.Say(e, TemperTexts.Moment.Deal, v.Day) is { Length: > 0 } words) p.Text(words, Skin.Title); p.Text(T("deal.asks", who, DealTexts.Name(v, offer.Give), DealTexts.Name(v, offer.Ask)), size: 18);
             if (offer.Give.Ware != Ware.Nothing) p.Note(DealTexts.Tip(offer.Give)); if (offer.Ask.Ware != Ware.Nothing && offer.Ask.Ware != offer.Give.Ware && !(offer.Ask.IsStock && offer.Give.IsStock)) p.Note(DealTexts.Tip(offer.Ask));
             if (offer.No != Refusal.None) p.Text(T("deal.void", Lower(T("no.OfferBargain." + offer.No))), Bad); else p.Text(T(offer.Advice >= 100 ? "deal.advice.yes" : offer.Advice >= 75 ? "deal.advice.even" : "deal.advice.no"), offer.Advice >= 100 ? Good : offer.Advice >= 75 ? Warm : Bad);
             p.Note(T("deal.left", offer.DaysLeft)); int from = _deal; Act Answer(string text, int yes, string icon) { var a = Try(text, CommandKind.AnswerBargain, from, yes, icon: icon); return away ? a with { Enabled = false, Tip = T("locked") } : a with { Do = () => { Order(CommandKind.AnswerBargain, from, yes); CloseFind(true); if (yes == 1) Say(T("deal.done")); } }; }

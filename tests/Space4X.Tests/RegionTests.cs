@@ -124,7 +124,7 @@ public class RegionTests
     {
         var (w, r) = New(); var systems = w.SystemsOf(0, r); var colonies = w.ColoniesOf(0, r); int id = w.Empires.Count;
         Leave(w, r); var e = w.Empires[id]; Assert.Equal(0, e.Parent); Assert.Equal(r.Seat, e.Seat);
-        Assert.Contains(new WorldEvent(w.Day, EventKind.Seceded, id, r.Seat, 0), w.Events);
+        Assert.Contains(new WorldEvent(w.Day, EventKind.Seceded, id, r.Seat, 0), w.Events); for (int o = 0; o < id; o++) Assert.Equal(e.Met[o], w.Empires[o].Met[id]);
         Assert.All(systems, s => Assert.Equal(id, w.Systems[s].Owner)); Assert.All(colonies, c => Assert.Equal(id, c.Owner));
         int types = w.Content.Ships.Length;
         var navy = w.Fleets.Where(f => f.Owner == id && f.System == w.SystemOf(e.Capital));

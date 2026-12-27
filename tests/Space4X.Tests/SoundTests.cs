@@ -48,7 +48,7 @@ public class SoundTests
             var rival = new WorldEvent(1, kind, 1, 2, 2);
             if (kind is EventKind.Surveyed or EventKind.Claimed or EventKind.Colonized or EventKind.TechDone or EventKind.Signal or EventKind.Found or EventKind.Decided
                 or EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.PactOffered or EventKind.PactSigned or EventKind.PactEnded or EventKind.Joined
-                or EventKind.Battle or EventKind.SystemTaken or EventKind.WorkLost or EventKind.Seceded or EventKind.StarDark or EventKind.FlockSlain || kind.ToString().StartsWith("Region") || kind.ToString().StartsWith("Promise"))
+                or EventKind.Battle or EventKind.Met or EventKind.SystemTaken or EventKind.WorkLost or EventKind.Seceded or EventKind.StarDark or EventKind.FlockSlain || kind.ToString().StartsWith("Region") || kind.ToString().StartsWith("Promise"))
                 Assert.Null(Hearing.Of(rival, 0, false));
             string? heard = Hearing.Of(rival, -1, false);
             if (kind is EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.SystemTaken or EventKind.EmpireFell or EventKind.Victory)

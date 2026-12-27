@@ -119,7 +119,7 @@ public static class Art
             return new Craft(name, sun);
         }
         if (name is "rift" or "signal") { var here = new Node3D(); here.Put(new QuadMesh { Size = Vector2.One * 2 }, Shade(name)); return new Craft(name, here); }
-        if (!Scenes.TryGetValue(name, out var scene)) Scenes[name] = scene = GD.Load<PackedScene>($"res://models/{name}.glb");
+        var scene = Scene(name);
         var body = scene.Instantiate<Node3D>(); foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire);
         return new Craft(name, body);
     }
@@ -142,11 +142,14 @@ public static class Art
         float tall = .90f + .18f * Of(3), wide = .86f + .26f * Of(4); who.Scale = new Vector3(wide, tall, wide);
     }
 
+    /// <summary>A model from its file. It is kept: the engine fails when it loads something again just as the garbage collector takes the last one.</summary>
+    public static PackedScene Scene(string name) { if (!Scenes.TryGetValue(name, out var scene)) Scenes[name] = scene = GD.Load<PackedScene>($"res://models/{name}.glb"); return scene; }
+
     /// <summary>One mesh with its own materials, for many of the same that move by themselves: the shader of the duskwings beats their wings.</summary>
     public static ArrayMesh Herd(string name)
     {
         if (Far.TryGetValue((name, -9), out var mesh)) return mesh;
-        mesh = new ArrayMesh(); var body = GD.Load<PackedScene>($"res://models/{name}.glb").Instantiate<Node3D>();
+        mesh = new ArrayMesh(); var body = Scene(name).Instantiate<Node3D>();
         foreach (var part in Find<MeshInstance3D>(body)) for (int i = 0; i < part.Mesh.GetSurfaceCount(); i++) { mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, part.Mesh.SurfaceGetArrays(i)); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Metal(part.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0], -1)); }
         body.Free(); return Far[(name, -9)] = mesh;
     }
@@ -158,7 +161,7 @@ public static class Art
     public static ArrayMesh FarMesh(string name, int empire)
     {
         if (Far.TryGetValue((name, empire), out var mesh)) return mesh;
-        var body = GD.Load<PackedScene>($"res://models/{name}_far.glb").Instantiate<Node3D>(); mesh = (ArrayMesh)Find<MeshInstance3D>(body).First().Mesh.Duplicate(); body.Free();
+        var body = Scene(name + "_far").Instantiate<Node3D>(); mesh = (ArrayMesh)Find<MeshInstance3D>(body).First().Mesh.Duplicate(); body.Free();
         for (int i = 0; i < mesh.GetSurfaceCount(); i++) { string part = mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0]; mesh.SurfaceSetMaterial(i, part == "glow" ? Metal(part, empire) : Sign(empire, part == "paint" ? 1 : part == "hull" ? .45f : .2f)); }
         return Far[(name, empire)] = mesh;
     }

@@ -35,6 +35,7 @@ public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 
 public sealed class Bot(int me, Style style, Duties duties = Duties.All)
 {
     public Style Style => style;
+    private Nature Its(World w) => Nature.Of(w, me);
     private bool On(Duties d) => (duties & d) != 0;
 
     private const int Economy = 10, Strategy = 90;
@@ -47,7 +48,8 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.People)) Appoint(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Regions)) Hear(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
         if (turn % (3 * Economy) == 0 && w.SwarmUp && On(Duties.Diplomacy)) Shine(w);
         if (turn % Economy == 0 && On(Duties.Diplomacy)) { Answer(w); Meet(w); }
-        if (turn % Strategy == 0 && On(Duties.Diplomacy)) { Diplomacy(w); Propose(w); }
+        if (turn % Strategy == 0 && On(Duties.Diplomacy)) Diplomacy(w);
+        if (turn % (Lacks(w, me) ? Math.Min(90, Its(w).Talk) : Its(w).Talk) == 0 && On(Duties.Diplomacy)) Propose(w);
         if (style.Standing) { if (turn % (3 * Economy) == 0 && On(Duties.Fleets)) Banners(w); }
         else if (turn % 5 == 0 && On(Duties.Fleets)) Command(w);
     }
@@ -249,7 +251,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         var e = w.Empires[me];
         bool war = Array.IndexOf(e.AtWar, true) >= 0 || (w.SwarmUp && !Selfish(w));
         long room = w.Storage(me); bool full = e.Stock[(int)Res.Ore] > room / 2; // a full store is better spent on ships
-        long navy = Strength(w, me), wanted = (400_000L + colonies * 200_000L) * (war ? 2 : 1) * (full ? 2 : 1);
+        long navy = Strength(w, me), wanted = (400_000L + colonies * 200_000L) * (war ? 2 : 1) * (full ? 2 : 1) * Its(w).Navy / 100;
         if (w.Crews(me) is { Room: > 0 } crews) wanted = Math.Max(wanted, crews.Room * (long)w.Content.Ships[0].Cost / w.Content.Ships[0].Size); // ships that work at home pay for themselves
         long reserve = war ? 0 : 200_000;
         if (navy >= wanted || e.Income[(int)Res.Power] < 1500 || e.Stock[(int)Res.Power] < 40_000 || e.Stock[(int)Res.Ore] < reserve + w.Content.Ships[0].Cost) return;
@@ -274,23 +276,34 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
 
     private void Diplomacy(World w)
     {
-        var e = w.Empires[me]; long mine = Strength(w, me); bool war = false;
+        var e = w.Empires[me]; var its = Its(w); long mine = Strength(w, me); bool war = false;
         for (int o = 0; o < w.Empires.Count; o++)
         {
             if (!w.AtWar(me, o)) continue;
             war = true;
             int days = w.Day - e.Since[o];
-            if (style.Peaceful || (w.SwarmAwake && !Selfish(w)) || e.Parent == o || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > 1080) Do(w, CommandKind.OfferPeace, o);
+            if (style.Peaceful || (w.SwarmAwake && !Selfish(w)) || e.Parent == o || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > its.Weary) Do(w, CommandKind.OfferPeace, o);
         }
         if (style.Pacts) Partners(w, mine);
-        if (war || style.Peaceful || (w.SwarmAwake && !Selfish(w)) || mine < Threat || w.Day < 3600) return;
+        if (war || style.Peaceful || (w.SwarmAwake && !Selfish(w)) || mine < Threat || w.Day < 3600 || its.Edge == 0) return;
         int quiet = int.MaxValue; for (int o = 0; o < w.Empires.Count; o++) if (o != me) quiet = Math.Min(quiet, w.Day - Math.Max(0, e.Since[o]));
+        // Against whoever is about to win, every character needs the same advantage.
         // A clear advantage is worth a war; after decades of peace an even chance is enough.
-        int target = -1; long weakest = mine * 10 / Math.Max(9, (w.Ruled(me, State.Watch) ? 12 : 13) - quiet / 1800);
+        int largest = Largest(w), target = -1; long weakest = mine * 10 / Math.Max(9, its.Edge - (w.Ruled(me, State.Watch) ? 1 : 0) - quiet / its.Bored);
         for (int o = 0; o < w.Empires.Count; o++)
-            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Truce(me) && Touches(w, o) && !w.Allied(me, o) && (Close(w, o) ? Defence(w, o) * 6 / 10 : Defence(w, o)) * (100 + w.Regard(me, o) / 3) / 100 is var s && s < weakest) { target = o; weakest = s; }
+            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Truce(me) && Touches(w, o) && !w.Allied(me, o) && (!its.Wronged || w.Regard(me, o) < 0 || Close(w, o)) && (Close(w, o) ? Defence(w, o) * 8 / its.Edge : Defence(w, o)) * (100 + w.Regard(me, o) * its.Grudge / 300) / 100 * (Array.IndexOf(w.Empires[o].AtWar, true) >= 0 ? its.Prey : 100) / 100 * (o == largest ? its.Greed : 100) / 100 is var s && s < weakest) { target = o; weakest = s; }
         if (target >= 0) Do(w, CommandKind.DeclareWar, target);
     }
+
+    /// <summary>The empire with the most systems, or -1 while nobody has clearly more than its share.</summary>
+    internal static int Largest(World w)
+    {
+        int first = -1, most = 0, all = 0, alive = 0; for (int o = 0; o < w.Empires.Count; o++) if (w.Empires[o].Alive) { int n = w.Holds(o); all += n; alive++; if (n > most) (first, most) = (o, n); }
+        return most * alive * 10 > all * 12 ? first : -1;
+    }
+
+    /// <summary>Whether something runs out: then even those who like nobody talk business.</summary>
+    public static bool Lacks(World w, int empire) { var e = w.Empires[empire]; foreach (var r in new[] { Res.Power, Res.Ore, Res.Food }) if (e.Stock[(int)r] < 20_000 && e.Income[(int)r] < 0) return true; return false; }
 
     /// <summary>Two stages from the end of the Threshold.</summary>
     private static bool Close(World w, int empire) => w.Winner < 0 && w.Empires[empire].Work is { At: >= 0 } x && x.Stage >= w.Content.Rules.WorkStages - 2;
@@ -299,7 +312,6 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     private long Defence(World w, int empire) { long n = Strength(w, empire); for (int p = 0; p < w.Empires.Count; p++) if (p != me && w.Allied(empire, p)) n += Strength(w, p) * 3 / 10; return n; }
 
     private const long Threat = 500_000; // a navy that can start a war
-    private const int Loyal = 3600; // a signature is worth ten years, unless the partner is about to take the galaxy
 
     /// <summary>Says yes or no to everything that has been proposed to it.</summary>
     public void Answer(World w)
@@ -352,7 +364,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             if (o == me || !w.Empires[o].Alive || w.AtWar(me, o)) continue;
             bool big = w.Holds(o) * 100 > w.Systems.Count * 40 || (!style.Peaceful && Close(w, o)); // whoever is about to win has no friends
             bool want = !big && Seeks(w, me, o, feared, style);
-            if (w.Allied(me, o)) { if (!want && (big || w.Day - e.Pact[o] >= Loyal)) Do(w, CommandKind.LeavePact, o); }
+            if (w.Allied(me, o)) { if (!want && (big || w.Day - e.Pact[o] >= Its(w).Loyal)) Do(w, CommandKind.LeavePact, o); }
             else if (want && e.PactOffer[o] == 0) Do(w, CommandKind.OfferPact, o);
             else if (!want && e.PactOffer[o] == 1) Do(w, CommandKind.LeavePact, o);
         }
@@ -360,7 +372,12 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
 
     /// <summary>The strongest empire when it is far stronger than this one, or -1.</summary>
     internal static int Feared(int me, long[] navy) { int first = me; for (int o = 0; o < navy.Length; o++) if (navy[o] > navy[first]) first = o; return first != me && navy[first] >= Threat && navy[first] * 10 > navy[me] * 16 ? first : -1; }
-    internal static bool Seeks(World w, int me, int o, int feared, Style style) => style.Peaceful || w.Ruled(me, State.Round) || (feared >= 0 && o != feared);
+    internal static bool Seeks(World w, int me, int o, int feared, Style style) => style.Peaceful || Nature.Of(w, me).Bonds switch
+    {
+        Bonds.Always => w.Allied(me, o) || w.Pacts(me) < Nature.Of(w, me).Room,
+        Bonds.Useful => (feared >= 0 && o != feared) || Strength(w, o) * 10 > Strength(w, me) * 9, // as long as the other is worth more as a friend
+        _ => w.Ruled(me, State.Round) || (feared >= 0 && o != feared),
+    };
 
     private bool Touches(World w, int other)
     {

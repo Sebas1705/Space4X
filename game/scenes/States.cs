@@ -19,7 +19,7 @@ public partial class Main
 
     private void RulePart(Page p, Snapshot v, EmpireView me)
     {
-        var r = me.Rule; var gold = new Color("ffd27a"); p.Title(T("state.how")); p.Model(States.Model(r.State), 170, me.Id); p.Text(StateTexts.Name(r.State), gold, 19); p.Note(T($"state.{r.State}.text"));
+        var r = me.Rule; var gold = Skin.Gold; p.Title(T("state.how")); p.Model(States.Model(r.State), 170, me.Id); p.Text(StateTexts.Name(r.State), gold, 19); p.Note(T($"state.{r.State}.text"));
         p.Text(StateTexts.Rule(C, r.State)); p.Note(StateTexts.Also(C, r.State)); p.Text(StateTexts.Now(C, me), r.Change > 0 ? Warm : r.Peace == 0 ? Bad : Good);
         if (r.Wait > 0) { _reform = false; if (r.Change == 0) p.Note(T("state.wait", (r.Wait + SimHost.Year - 1) / SimHost.Year)); p.Line(); return; }
         p.Buttons(new Act(T(_reform ? "state.keep" : "state.change"), () => { _reform = !_reform; _reformTo = -1; WriteTexts(); }, On: _reform, Icon: "Advisors"));

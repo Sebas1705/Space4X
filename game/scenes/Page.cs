@@ -36,7 +36,7 @@ public partial class Page : VBoxContainer
 
     private T Next<T>() where T : Control, new()
     {
-        if (_at < GetChildCount() && GetChild(_at) is T t) { _at++; return t; }
+        if (_at < GetChildCount() && GetChild(_at) is T t && t.GetType() == typeof(T)) { _at++; return t; }
         t = new T(); AddChild(t); MoveChild(t, _at++); return t;
     }
 
@@ -44,11 +44,11 @@ public partial class Page : VBoxContainer
     {
         var l = Next<Label>(); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         if (l.Text != text) l.Text = text;
-        l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", color ?? new Color("dfe4ef"));
+        if (size >= 17) { l.AddThemeFontOverride("font", Skin.Head); size = size * 6 / 5; } else l.RemoveThemeFontOverride("font"); l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", color ?? Skin.Ivory);
     }
 
-    public void Title(string text, Color? color = null) => Text(text, color ?? new Color("9fc7ff"), 21);
-    public void Note(string text) => Text(text, new Color("a7b2ca"), 14);
+    public void Title(string text, Color? color = null) => Next<Heading>().Set(text, color ?? Skin.Title);
+    public void Note(string text) => Text(text, Skin.Mute, 14);
     public void Line() => Next<Rule>();
     public void Bar(string name, string text, double part, Color tint) => Next<Meter>().Set(name, text, (float)part, tint);
     public void Buttons(params Act[] acts) => Next<ButtonRow>().Set(acts);
@@ -89,7 +89,7 @@ public partial class ChoiceRow : HBoxContainer
     public ChoiceRow() { SizeFlagsHorizontal = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 16); }
     public void Set((Act Act, string Note)[] all)
     {
-        while (GetChildCount() < all.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1 }; c.AddChild(new ButtonRow()); var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(120, 0) }; l.AddThemeFontSizeOverride("font_size", 14); l.AddThemeColorOverride("font_color", new Color("a7b2ca")); c.AddChild(l); AddChild(c); }
+        while (GetChildCount() < all.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1 }; c.AddChild(new ButtonRow()); var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(120, 0) }; l.AddThemeFontSizeOverride("font_size", 14); l.AddThemeColorOverride("font_color", Skin.Mute); c.AddChild(l); AddChild(c); }
         for (int i = 0; i < GetChildCount(); i++) { var c = (Control)GetChild(i); c.Visible = i < all.Length; if (!c.Visible) continue; c.GetChild<ButtonRow>(0).Set(all[i].Act); c.GetChild<Label>(1).Text = all[i].Note; }
     }
 }
@@ -101,7 +101,7 @@ public partial class ShipRow : HBoxContainer
 
     public void Set(int empire, (string Model, string Name, string Role, Act[] Acts)[] ships)
     {
-        while (GetChildCount() < ships.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; c.AddChild(new Showcase()); c.AddChild(new Label { HorizontalAlignment = HorizontalAlignment.Center }); var l = new Label { HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsVertical = SizeFlags.ExpandFill }; l.AddThemeFontSizeOverride("font_size", 13); l.AddThemeColorOverride("font_color", new Color("a7b2ca")); c.AddChild(l); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center }); AddChild(c); }
+        while (GetChildCount() < ships.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; c.AddChild(new Showcase()); c.AddChild(new Label { HorizontalAlignment = HorizontalAlignment.Center }); var l = new Label { HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsVertical = SizeFlags.ExpandFill }; l.AddThemeFontSizeOverride("font_size", 13); l.AddThemeColorOverride("font_color", Skin.Mute); c.AddChild(l); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center }); AddChild(c); }
         for (int i = 0; i < ships.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(ships[i].Model, empire); c.GetChild<Label>(1).Text = ships[i].Name; c.GetChild<Label>(2).Text = ships[i].Role; c.GetChild<ButtonRow>(3).Set(ships[i].Acts); }
     }
 }
@@ -162,7 +162,7 @@ public partial class WingRow : HBoxContainer
 public partial class Rule : Control
 {
     public Rule() { CustomMinimumSize = new Vector2(0, 11); MouseFilter = MouseFilterEnum.Ignore; Resized += QueueRedraw; }
-    public override void _Draw() { var c = new Color(.45f, .65f, 1, .38f); var no = new Color(c, 0); DrawPolygon([new(0, 5), new(Size.X * .3f, 5), new(Size.X, 5), new(Size.X, 6), new(Size.X * .3f, 6), new(0, 6)], [c, c, no, no, c, c]); }
+    public override void _Draw() { var c = new Color(Skin.Brass, .75f); var no = new Color(c, 0); float m = Size.X / 2; foreach (int s in new[] { -1, 1 }) DrawPolygon([new(m + s * 9, 5), new(m + s * m, 5), new(m + s * m, 6), new(m + s * 9, 6)], [c, no, no, c]); DrawColoredPolygon([new(m - 5, 5.5f), new(m, 1.5f), new(m + 5, 5.5f), new(m, 9.5f)], c); }
 }
 
 public partial class ButtonRow : HFlowContainer
@@ -181,13 +181,13 @@ public partial class ActButton : Button
 {
     public Act? Act { get; private set; }
     private Action? _do, _held; private float _hover, _press; private string? _icon;
-    private static readonly System.Collections.Generic.Dictionary<string, StyleBoxFlat> Boxes = new[] { ("normal", "1d2a45", .62f, "3a5684"), ("hover", "2a4270", .80f, "6fa8ee"), ("pressed", "2763ad", .88f, "8cc3ff"), ("hover_pressed", "3276c8", .92f, "b3d8ff"), ("disabled", "141b2b", .45f, "232f49") }
-        .ToDictionary(x => x.Item1, x => { var b = new StyleBoxFlat { BgColor = new Color(x.Item2, x.Item3), BorderColor = new Color(x.Item4), ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4 }; b.SetCornerRadiusAll(6); b.SetBorderWidthAll(1); return b; });
+    private static readonly System.Collections.Generic.Dictionary<string, StyleBoxFlat> Boxes = new[] { ("normal", "1b2030", .72f, "6d5c40"), ("hover", "2b3046", .88f, "d8b26c"), ("pressed", "4a3714", .92f, "ffd27a"), ("hover_pressed", "5c4519", .95f, "ffe2a8"), ("disabled", "12151f", .50f, "2e2c2c") }
+        .ToDictionary(x => x.Item1, x => Skin.Plate(new Color(x.Item2, x.Item3), new Color(x.Item4)));
 
     public ActButton()
     {
         ToggleMode = true; FocusMode = FocusModeEnum.None; // the space bar belongs to the pause
-        CustomMinimumSize = new Vector2(0, 32); AddThemeFontSizeOverride("font_size", 14); AddThemeConstantOverride("icon_max_width", 18); AddThemeConstantOverride("h_separation", 7); foreach (var (state, box) in Boxes) AddThemeStyleboxOverride(state, box);
+        CustomMinimumSize = new Vector2(0, 32); AddThemeFontSizeOverride("font_size", 17); foreach (string c in new[] { "font_color", "font_hover_color" }) AddThemeColorOverride(c, Skin.Ivory); foreach (string c in new[] { "font_pressed_color", "font_hover_pressed_color" }) AddThemeColorOverride(c, new Color("ffe2a8")); AddThemeConstantOverride("icon_max_width", 18); AddThemeConstantOverride("h_separation", 7); foreach (var (state, box) in Boxes) AddThemeStyleboxOverride(state, box);
         AddThemeColorOverride("icon_disabled_color", new Color(1, 1, 1, .35f));
         // The action is the one on the button when the mouse went down, even if the page changes before it goes up.
         ButtonDown += () => { _held = _do; _press = 1; Audio.Now?.Press("ui.click"); }; Pressed += () => { SetPressedNoSignal(!ButtonPressed); _held?.Invoke(); };
@@ -210,7 +210,7 @@ public partial class ActButton : Button
     {
         float on = Mathf.Max(_hover, ButtonPressed ? .75f + .12f * Mathf.Sin(Time.GetTicksMsec() * .003f) : 0); if (on > .01f)
         {
-            float w = (Size.X - 12) * .5f * on, y = Size.Y - 2, m = Size.X / 2; var c = new Color(.62f, .85f, 1, .95f * on); var no = new Color(c, 0); DrawPolygon([new(m - w, y), new(m, y), new(m + w, y), new(m + w, y + 2), new(m, y + 2), new(m - w, y + 2)], [no, c, no, no, c, no]);
+            float w = (Size.X - 12) * .5f * on, y = Size.Y - 2, m = Size.X / 2; var c = new Color(1, .84f, .52f, .95f * on); var no = new Color(c, 0); DrawPolygon([new(m - w, y), new(m, y), new(m + w, y), new(m + w, y + 2), new(m, y + 2), new(m - w, y + 2)], [no, c, no, no, c, no]);
             DrawPolygon([new(m - w, y), new(m + w, y), new(m + w * .7f, y - 12), new(m - w * .7f, y - 12)], [new Color(c, .20f * on), new Color(c, .20f * on), no, no]);
         }
         if (_press > .01f) DrawRect(new Rect2(1, 1, Size.X - 2, Size.Y - 2), new Color(.8f, .92f, 1, .35f * _press));

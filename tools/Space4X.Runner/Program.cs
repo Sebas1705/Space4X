@@ -25,7 +25,7 @@ public static class Program
             case "banners": return BannerTest();
             case "ships": return ShipTest();
             case "finds": return Finds();
-            case "peace": return Peace();
+            case "peace": return Peace(); case "seat": return Peace(false);
             case "research": return Research();
             case "schools": return Schools();
             case "regions": return Regions();
@@ -36,6 +36,7 @@ public static class Program
             case "people": return Table.Report(seed, games, years, systems, empires, threads, content);
             case "states": return Ruling.Report(seed, games, years, systems, empires, threads, content);
             case "bargains": return Dealing.Report(seed, games, years, systems, empires, threads, content);
+            case "tempers": return Dispositions.Report(seed, games, years, systems, empires, threads, content);
             case "guide": return Following.Report(seed, games, years, systems, empires, threads);
             case "sounds": return Listening.Report(args.SkipWhile(a => a != "--out").Skip(1).FirstOrDefault(), seed, games);
             default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, ships, finds, peace, research, schools, regions, species, bench, sounds, guide, leaders, glow, people, states, bargains. Options: --games --years --systems --empires --seed --threads"); return 2;
@@ -62,7 +63,7 @@ public static class Program
                         if (x.Day % Year != 0) return;
                         problems.AddRange(x.Problems().Select(p => $"day {x.Day}: {p}"));
                         // Blocked: no ore, no ore income and nothing under way.
-                        for (int i = 0; i < x.Empires.Count; i++) { var e = x.Empires[i]; if (!(e.Alive && e.Stock[(int)Res.Ore] < 1000 && e.Income[(int)Res.Ore] <= 0)) dry.Remove(i); else if (!dry.Add(i)) stuck++; } // twice in a row: it does not come out by itself
+                        for (int i = 0; i < x.Empires.Count; i++) { var e = x.Empires[i]; if (!(e.Alive && e.Stock[(int)Res.Ore] < 1000 && e.Income[(int)Res.Ore] <= 0)) dry.Remove(i); else if (!dry.Add(i)) { stuck++; if (Environment.GetEnvironmentVariable("WHY") is not null) Console.WriteLine($"seed {seed + g} year {x.Day / Year} empire {i} {(Temper)e.Temper} species {e.Species} parent {e.Parent} stock {string.Join("/", e.Stock)} income {string.Join("/", e.Income)} systems {x.Systems.Count(s => s.Owner == i)} colonies {x.Colonies.Count(c => c.Owner == i)} fleets {x.Fleets.Where(f => f.Owner == i).Sum(x.FleetSize)} wars {e.AtWar.Count(a => a)}"); } } // twice in a row: it does not come out by itself
                     });
                 }
                 catch (Exception e) { problems.Add($"day {w?.Day}: {e.GetType().Name}: {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"); }
@@ -125,7 +126,7 @@ public static class Program
             Parallel.For(0, games * 2, many, g =>
             {
                 int side = g % 2, start = 40 * Year; var ways = new[] { new Style(Peaceful: true, Pacts: false, Standing: side == 0), new Style(Peaceful: true, Pacts: false, Standing: side == 1) };
-                var w = new World(content, new Setup((ulong)(seed + g / 2), systems, 2)); Game.Play(w, [new Bot(0, ways[0]), new Bot(1, ways[1])], start);
+                var w = new World(content, new Setup((ulong)(seed + g / 2), systems, 2)); foreach (var e in w.Empires) e.Temper = 0; /* two ways for a player to give orders, and a player has no character */ Game.Play(w, [new Bot(0, ways[0]), new Bot(1, ways[1])], start);
                 int Lead() => w.Systems.Count(s => s.Owner == side) - w.Systems.Count(s => s.Owner == 1 - side);
                 bool Naval(CommandKind k) => k is CommandKind.BuildShip or CommandKind.Move or CommandKind.Merge or CommandKind.Split or CommandKind.RaiseBanner or CommandKind.PlanBanner or CommandKind.OrderBanner or CommandKind.DropBanner;
                 int before = Lead(); Interlocked.Add(ref value, Bot.Strength(w, side)); Interlocked.Add(ref other, Bot.Strength(w, 1 - side));
@@ -226,13 +227,13 @@ public static class Program
         }
 
         // One empire that never declares a war, among empires that do.
-        int Peace()
+        int Peace(bool calm = true)
         {
             int marks = years / 50; var led = new int[marks]; var alive = new int[marks]; var share = new long[marks]; var ended = new int[games]; int own = 0;
             Parallel.For(0, games, many, g =>
             {
-                int me = g % empires; var w = new World(content, new Setup((ulong)(seed + g), systems, empires));
-                var bots = Game.Bots(empires); bots[me] = new Bot(me, new Style(Peaceful: true));
+                int me = g % empires; var w = new World(content, new Setup((ulong)(seed + g), systems, empires, Player: me));
+                var bots = Game.Bots(empires); if (calm) bots[me] = new Bot(me, new Style(Peaceful: true));
                 Game.Play(w, bots, marks * 50 * Year, x =>
                 {
                     if (ended[g] == 0 && x.Winner >= 0) { ended[g] = x.Day / Year; if (x.Winner == me) Interlocked.Increment(ref own); }

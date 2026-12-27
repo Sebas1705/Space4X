@@ -16,9 +16,9 @@ public partial class Main
     private void BuildGuide()
     {
         var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; words.AddThemeConstantOverride("separation", 5); foreach (var l in new[] { _saying, _why }) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(250, 0); words.AddChild(l); }
-        _saying.AddThemeFontSizeOverride("font_size", 17); _saying.AddThemeColorOverride("font_color", new Color("ffe2a8")); _why.AddThemeFontSizeOverride("font_size", 14); _why.AddThemeColorOverride("font_color", new Color("c3cde2")); words.AddChild(_progress); words.AddChild(_adviceButtons);
+        _saying.AddThemeFontOverride("font", Skin.Head); _saying.AddThemeFontSizeOverride("font_size", 20); _saying.AddThemeColorOverride("font_color", new Color("ffe2a8")); _why.AddThemeFontSizeOverride("font_size", 14); _why.AddThemeColorOverride("font_color", new Color("c3cde2")); words.AddChild(_progress); words.AddChild(_adviceButtons);
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10); _speaker.CustomMinimumSize = new Vector2(84, 96); _speaker.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; _speaker.SizeFlagsVertical = SizeFlags.ShrinkCenter; row.AddChild(_speaker); row.AddChild(words);
-        _advice = new Glass(row, 12, new Color("ffd27a"), .78f) { Visible = false }; AddChild(_advice); AddChild(_beacon); Resized += PlaceGuide; _advice.Resized += PlaceGuide;
+        _advice = new Glass(row, 12, Skin.Gold, .78f) { Visible = false }; AddChild(_advice); AddChild(_beacon); Resized += PlaceGuide; _advice.Resized += PlaceGuide;
     }
 
     /// <summary>At the bottom right of the map, or above when it would lie over what it speaks about.</summary>
@@ -39,8 +39,8 @@ public partial class Main
         if (!same && !done && _hint is { Ask: not Ask.Wait } && next is not null && _sinceHint < 1.2 && _host.Speed > 0) next = _hint; else if (!same) { _sinceHint = 0; if (_above) { _above = false; PlaceGuide(); } if (done && _hint!.Ask != Ask.Clock) { _speaker.React(Good); _audio.Press("ui.step"); } if (done || next is null || next.Ask != Ask.Order) _given = null; }
         if (_hint is null && next is not null && !_spoke) { _spoke = true; _audio.Say("voice." + C.Species[v.Me!.Species].Id, .6); }
         _hint = next; _advice.Visible = room && next is not null; if (!_advice.Visible) { _beacon.Rest(); PlaceGuide(); return; }
-        _speaker.Meet(C.Species[v.Me!.Species].Id, v.Human); bool waits = next!.Ask == Ask.Wait; _saying.Text = T("guide." + next.Id, next.Args); _saying.AddThemeFontSizeOverride("font_size", waits ? 14 : 17); _why.Visible = !waits; if (!waits) _why.Text = T("guide." + next.Id + ".text");
-        _speaker.CustomMinimumSize = waits ? new Vector2(52, 58) : new Vector2(84, 96); _progress.Visible = next.Part >= 0; if (next.Part >= 0) _progress.Set("", "", (float)next.Part, new Color("ffd27a"));
+        _speaker.Meet(C.Species[v.Me!.Species].Id, v.Human); bool waits = next!.Ask == Ask.Wait; _saying.Text = T("guide." + next.Id, next.Args); _saying.AddThemeFontSizeOverride("font_size", waits ? 17 : 20); _why.Visible = !waits; if (!waits) _why.Text = T("guide." + next.Id + ".text");
+        _speaker.CustomMinimumSize = waits ? new Vector2(52, 58) : new Vector2(84, 96); _progress.Visible = next.Part >= 0; if (next.Part >= 0) _progress.Set("", "", (float)next.Part, Skin.Gold);
         var hide = new Act(T("guide.hide"), () => { SetGuide(false); Say(T("guide.hidden")); }, Icon: "close", Short: true); if (waits) _adviceButtons.Set(hide); else if (next.Ask == Ask.Clock) _adviceButtons.Set(new Act(T("guide.show"), () => { _host.Speed = 2; WriteSpeeds(); }, On: true), hide); else _adviceButtons.Set(new Act(T("guide.show"), () => Lead(next), On: true), new Act(T("guide.later"), () => { _later[next.Id] = _shown!.Day + Postponed; WriteTexts(); }), hide);
         var size = _advice.Size; Callable.From(() => { _advice.ResetSize(); if (_advice.Size != size) PlaceGuide(); }).CallDeferred();
     }
@@ -96,7 +96,7 @@ public partial class Main
         if (v.Me is { Alive: true })
         {
             p.Note(T("guide.about")); p.Buttons(new Act((_guide ? "✓ " : "") + T("guide.on"), () => SetGuide(!_guide), On: _guide)); p.Line(); p.Text(T("guide.learnt"), Colors.White, 17);
-            foreach (string lesson in Guide.Lessons) { bool done = Guide.Learnt(v, C, lesson); p.Text((done ? "✓  " : "○  ") + T("lesson." + lesson), done ? Good : new Color("a7b2ca")); } p.Line();
+            foreach (string lesson in Guide.Lessons) { bool done = Guide.Learnt(v, C, lesson); p.Text((done ? "✓  " : "○  ") + T("lesson." + lesson), done ? Good : Skin.Mute); } p.Line();
         }
         p.Text(T("help", v.Me?.Life.Least ?? C.Rules.MinHabitability, C.Rules.CommandWidth));
     }

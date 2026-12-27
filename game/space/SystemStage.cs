@@ -214,10 +214,10 @@ public partial class SystemStage : Node3D
             if (id == _reign)
             {
                 float big = main is null ? 1 : main.Radius * .36f; craft.Position = (main?.Root.Position ?? Vector3.Zero) + Vector3.Up * ((main?.Radius ?? 5) * 1.06f + big * 2 + .06f * Mathf.Sin((float)_time * .5f)); // over the pole, where nothing else flies
-                craft.Rotation = new Vector3(.05f * Mathf.Sin((float)_time * .3f), (float)_time * .06f, 0); craft.Scale = Vector3.One * big * Mathf.SmoothStep(0, 1, grown); if (grown < 1 && GD.Randf() < .06f) Burst(craft.Position + new Vector3(GD.Randf() - .5f, GD.Randf() * 2 - 1, GD.Randf() - .5f) * big * 2.4f, big * .3f, .35f, 0, new Color("ffd27a")); continue;
+                craft.Rotation = new Vector3(.05f * Mathf.Sin((float)_time * .3f), (float)_time * .06f, 0); craft.Scale = Vector3.One * big * Mathf.SmoothStep(0, 1, grown); if (grown < 1 && GD.Randf() < .06f) Burst(craft.Position + new Vector3(GD.Randf() - .5f, GD.Randf() * 2 - 1, GD.Randf() - .5f) * big * 2.4f, big * .3f, .35f, 0, Skin.Gold); continue;
             }
             float a = (float)_clock * .035f + Mathf.Tau * n++ / all, r = main is null ? 12.5f : main.Radius * 1.75f + 2.6f; var at = (main?.Root.Position ?? Vector3.Zero) + new Vector3(Mathf.Cos(a) * r, 1.1f + .9f * Mathf.Sin(a * 2 + n), Mathf.Sin(a) * r);
-            if (grown < 1 && GD.Randf() < .12f) Burst(at, .8f, .6f, 0, new Color("ffd27a")); craft.Position = at; craft.Rotation = new Vector3(.12f * Mathf.Sin((float)_time * .3f + n), -a, .06f); craft.Scale = Vector3.One * (main is null ? .85f : .4f) * Mathf.SmoothStep(0, 1, grown);
+            if (grown < 1 && GD.Randf() < .12f) Burst(at, .8f, .6f, 0, Skin.Gold); craft.Position = at; craft.Rotation = new Vector3(.12f * Mathf.Sin((float)_time * .3f + n), -a, .06f); craft.Scale = Vector3.One * (main is null ? .85f : .4f) * Mathf.SmoothStep(0, 1, grown);
         }
     }
 
@@ -231,7 +231,7 @@ public partial class SystemStage : Node3D
     private void Find(Snapshot v, bool fresh)
     {
         var f = !_known ? null : v.Empires.Where(e => e.Alive && (v.Human < 0 || e.Id == v.Human)).SelectMany(e => e.Finds).FirstOrDefault(f => f.System == _system); var def = f is null ? null : _content.Finds[f.Def]; string? look = f is null ? null : f.Open ? def!.Look : "signal";
-        if (look == _look) return; if (_thing is not null) { Burst(Place(), look is null ? 7 : 4, 1.4f, look is null ? 0 : 1, new Color("ffd27a")); _thing.QueueFree(); _thing = null; } _look = look; _found = f is { Open: true } ? def : null; if (look is null) return;
+        if (look == _look) return; if (_thing is not null) { Burst(Place(), look is null ? 7 : 4, 1.4f, look is null ? 0 : 1, Skin.Gold); _thing.QueueFree(); _thing = null; } _look = look; _found = f is { Open: true } ? def : null; if (look is null) return;
         _beside = def!.World ? _globes.MaxBy(g => v.Planets[g.Planet].Habitability) : null; _all.AddChild(_thing = Art.Model(look, -1)); _grown = fresh ? 1 : 0;
     }
 

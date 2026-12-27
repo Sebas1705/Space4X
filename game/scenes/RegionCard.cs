@@ -44,7 +44,7 @@ public partial class Main
 
     private void WriteRegion()
     {
-        var v = _shown!; var p = _findPage; int at = _regionAt; string place = SystemNameOf(at); var gold = new Color("ffd27a"); var r = RegionAt(at);
+        var v = _shown!; var p = _findPage; int at = _regionAt; string place = SystemNameOf(at); var gold = Skin.Gold; var r = RegionAt(at);
         if (_regionDone is { } done)
         {
             var def = C.Demands[done.B / 100]; var a = def.Answers[done.B % 100]; string key = $"demand.{def.Id}"; p.Begin(); var others = v.Me!.Regions.Where(o => o.Seat != at && o.Systems.Length > 1).ToArray(); if (others.Length > 0) p.Rumour(v.Human, others.Select(o => o.Tension / 100f).ToArray(), a.Precedent / 40f, Low ? 150 : 210); else p.Model(DemandLooks[(int)def.Id], Low ? 120 : 170, v.Human); p.Title(T(key), gold); p.Note($"{T("region", place)} · {T($"{key}.{a.Id}")}");
@@ -65,7 +65,7 @@ public partial class Main
     private void RegionBlock(Page p, Snapshot v, RegionView r, bool here)
     {
         string name = T("region", SystemNameOf(r.Seat));
-        if (here) p.Text(name, new Color("ffd27a"), 18); else p.Hero(StarSight(v, r.Seat), name, T("region.line", r.Systems.Length, Short(r.Population), r.ShareOfOutput), size: 52, press: () => { Choose(r.Seat); _map.Centre(r.Seat); }, tip: T("look"));
+        if (here) p.Text(name, Skin.Gold, 18); else p.Hero(StarSight(v, r.Seat), name, T("region.line", r.Systems.Length, Short(r.Population), r.ShareOfOutput), size: 52, press: () => { Choose(r.Seat); _map.Centre(r.Seat); }, tip: T("look"));
         TensionBar(p, r); p.Note(Reasons(v, r)); if (r.Withheld > 0) p.Text(T("region.withheld", r.Withheld), Bad);
         if (r.Kept > 0) p.Note(r.KeptDays > 0 ? T("region.keeps", r.Kept, (r.KeptDays + SimHost.Year - 1) / SimHost.Year) : T("region.keeps.ever", r.Kept)); if (r.Council > 0) p.Note(T("region.council", r.Council));
         if (r.Promise == Promise.Works) p.Bar(T("region.owed.Works", r.Have, r.Left, r.PromiseDays), "", r.Have / (double)Math.Max(1, r.Left), Warm); else if (r.Promise == Promise.Guard) p.Bar(T("region.owed.Guard", C.Rules.RegionGuard, r.Left, r.PromiseDays), "", 1 - r.Left / (double)World.GuardMonths, Warm);

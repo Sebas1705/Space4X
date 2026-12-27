@@ -15,7 +15,7 @@ public class StateTests
     {
         int[] Others(ulong seed, State first)
         {
-            var w = new World(Env.Content, new Setup(seed, 60, 6, FirstState: (int)first));
+            var w = new World(Env.Content, new Setup(seed, 60, 6, FirstState: (int)first, Player: 0));
             Assert.True(w.Ruled(0, first));
             return w.Empires.Skip(1).Select(e => e.State).ToArray();
         }

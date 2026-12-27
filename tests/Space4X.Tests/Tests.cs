@@ -11,7 +11,7 @@ public static class Env
     /// <summary>A world where every empire is a Ledger, the state that touches the fewest rules, so that a test of something else measures only that.</summary>
     public static World New(ulong seed = 1, int systems = 40, int empires = 2) => Alike(new(Content, new Setup(seed, systems, empires)));
     /// <summary>All empires ruled in the same way.</summary>
-    public static World Alike(this World w, State state = State.Ledger) { foreach (var e in w.Empires) e.State = (int)state; return w; }
+    public static World Alike(this World w, State state = State.Ledger) { foreach (var e in w.Empires) { e.State = (int)state; e.Temper = 0; } return w; }
     public static World Played(int days, ulong seed = 1, int systems = 60, int empires = 3) => Game.Play(new World(Content, new Setup(seed, systems, empires)), Game.Bots(empires), days);
     public static void Steps(this World w, int days) { for (int i = 0; i < days; i++) w.Step(); }
     public static int CapitalSystem(this World w, int e) => w.SystemOf(w.Empires[e].Capital);
@@ -28,7 +28,7 @@ public static class Env
 public class DeterminismTests
 {
     // The same number must come out on Windows and Linux. Update it only when a change of rules or content is intended.
-    private const ulong Golden = 0xB603D47C6C49D804;
+    private const ulong Golden = 0xAD81E58B85EDE546;
 
     [Fact] public void Golden_game_has_the_expected_checksum() => Assert.Equal(Golden.ToString("X16"), Env.Played(60 * 360, 12345, 100, 4).Checksum().ToString("X16"));
 
@@ -445,7 +445,7 @@ public class HostTests
         {
             using var h = new Host.SimHost(new Setup(3, 60, 3), 0, Duties.All) { AutoPause = false };
             h.Speed = 4; Wait(() => h.Current.Day > 12000); h.Speed = 0; h.Save(path); Wait(() => File.Exists(path));
-            var w = Inside(path); Assert.Equal(Env.Played(w.Day, 3).Checksum(), w.Checksum());
+            var w = Inside(path); Assert.Equal(Game.Play(new World(Env.Content, new Setup(3, 60, 3, Player: 0)), Game.Bots(3), w.Day).Checksum(), w.Checksum());
         }
         finally { File.Delete(path); }
     }

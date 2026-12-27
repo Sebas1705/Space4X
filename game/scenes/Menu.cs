@@ -53,7 +53,7 @@ public partial class Menu : Glass
         p.Title(Texts.Get("choose"));
         p.Beings([.. _content.Species.Select(x => (x.Id, Texts.Get("being." + x.Id)))], _species, i => { _species = i; Refresh(); });
         var s = _content.Species[_species]; static string Sign(int v) => (v - 100).ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture) + " %";
-        p.Text(Texts.Get("rule." + s.Trait), new Color("ffd27a"), 17); p.Note(Texts.Get($"being.{s.Id}.text")); p.Text(SpeciesTexts.Rule(_content, _species));
+        p.Text(Texts.Get("rule." + s.Trait), Skin.Gold, 17); p.Note(Texts.Get($"being.{s.Id}.text")); p.Text(SpeciesTexts.Rule(_content, _species));
         p.Note(Texts.Get("traits", Sign(s.Growth), Sign(s.Food), Sign(s.Ore), Sign(s.Power), Sign(s.Insight)));
         p.Title(Texts.Get("state.choose")); p.Cards(0, [.. _content.States.Select((x, i) => (States.Model(x.Id), StateTexts.Name(x.Id), Texts.Get($"state.{x.Id}.text"), new[] { new Act(Texts.Get("state.take"), () => { _state = i; Refresh(); }, On: _state == i) }))]);
         p.Text(StateTexts.Rule(_content, (State)_state)); p.Note(StateTexts.Also(_content, (State)_state));

@@ -228,7 +228,7 @@ public partial class SpaceView : Control
         foreach (var f in chosen.Take(40)) { var from = PositionOf(f); foreach (int next in f.Path) { var to = PositionOf(next); DrawDashedLine(from, to, new Color(1, 1, 1, .7f), 1.8f, 7); from = to; } }
         foreach (var f in _stars.Fleets) if (f.Size >= 12) Label(Screen(f.At) + new Vector2(12, -6), f.Size.ToString(System.Globalization.CultureInfo.InvariantCulture), 12, Looks.Of(f.Owner).Lightened(.35f));
         bool all = _now.Distance < _stars.Unit * 7; if (v.Swarm is { Stage: not Space4X.Sim.SwarmStage.Over } swarm) Label(PositionOf(swarm.Nest) + new Vector2(0, -30), Texts.Get("swarm.nest"), 13, new Color("c9b6ff"), true);
-        if (v.Moot is { Seat: >= 0, Stage: not Space4X.Sim.MootStage.Closed } moot) Label(PositionOf(moot.Seat) + new Vector2(0, -58), Texts.Get("moot"), 14, new Color("ffd27a"), true);
+        if (v.Moot is { Seat: >= 0, Stage: not Space4X.Sim.MootStage.Closed } moot) Label(PositionOf(moot.Seat) + new Vector2(0, -58), Texts.Get("moot"), 14, Skin.Gold, true);
         for (int i = 0; i < v.Systems.Length; i++)
         {
             int o = v.Systems[i].Owner; bool capital = o >= 0 && v.Empires[o].Capital == i; var voice = o >= 0 && o == v.Human ? v.Empires[o].Regions.FirstOrDefault(r => r.Seat == i && r.Systems.Length > 1) : null; if (!capital && voice is null && !all && i != Selected && i != _hover) continue; var p = PositionOf(i); if (p.X < -50 || p.X > Size.X + 50 || p.Y < -50 || p.Y > Size.Y + 50) continue;
@@ -247,9 +247,9 @@ public partial class SpaceView : Control
             var at = _near.At(g); var p = Screen(at); float r = g.Radius / Tan / Mathf.Max(1, _camera.GlobalPosition.DistanceTo(at)) * GetViewportRect().Size.Y / 2; if (r > Size.Y * .4f) continue; var w = v.Planets[g.Planet]; int o = v.Systems[Inside].Owner;
             Label(p + new Vector2(0, r + 18), WorldName(v, g.Planet), 14, w.Colony >= 0 ? Looks.Of(o).Lightened(.4f) : new Color("aab4ca"), true); if (w.Colony >= 0) Label(p + new Vector2(0, r + 34), Texts.Short(v.Colonies[w.Colony].Population), 12, new Color("98a2ba"), true);
         }
-        if (_near.Thing is { } thing) Label(Screen(thing) + new Vector2(0, 40), _near.ThingName is { } id ? Texts.Get("find." + id) : Texts.Get("signal"), 14, new Color("ffd27a"), true);
-        if (_near.HallAt is { } hall) Label(Screen(hall) + new Vector2(0, 14 + .5f * 2 / Tan / _camera.GlobalPosition.DistanceTo(hall) * GetViewportRect().Size.Y / 2), Texts.Get("region", Texts.SystemName(v.Seed, Inside)), 13, new Color("ffd27a"), true);
-        if (_near.AssemblyAt is { } moot) Label(Screen(moot) + new Vector2(0, 16 + 2.6f / Tan / _camera.GlobalPosition.DistanceTo(moot) * GetViewportRect().Size.Y / 2), Texts.Get("moot"), 15, new Color("ffd27a"), true);
+        if (_near.Thing is { } thing) Label(Screen(thing) + new Vector2(0, 40), _near.ThingName is { } id ? Texts.Get("find." + id) : Texts.Get("signal"), 14, Skin.Gold, true);
+        if (_near.HallAt is { } hall) Label(Screen(hall) + new Vector2(0, 14 + .5f * 2 / Tan / _camera.GlobalPosition.DistanceTo(hall) * GetViewportRect().Size.Y / 2), Texts.Get("region", Texts.SystemName(v.Seed, Inside)), 13, Skin.Gold, true);
+        if (_near.AssemblyAt is { } moot) Label(Screen(moot) + new Vector2(0, 16 + 2.6f / Tan / _camera.GlobalPosition.DistanceTo(moot) * GetViewportRect().Size.Y / 2), Texts.Get("moot"), 15, Skin.Gold, true);
         if (_near.HasRing && v.Empires.FirstOrDefault(e => e.Work.At == Inside) is { } maker) Label(Screen(new Vector3(Mathf.Sin(_now.Yaw), 0, Mathf.Cos(_now.Yaw)) * Halo.Radius) + new Vector2(0, 14 + 1.9f / Tan / _now.Distance * GetViewportRect().Size.Y / 2), Texts.Get("work.label", maker.Work.Stage, _content.Rules.WorkStages), 15, Looks.Of(maker.Id).Lightened(.45f), true);
         foreach (var (s, at) in _near.Gates) Label(Screen(at) + new Vector2(0, 26), "→ " + Texts.SystemName(v.Seed, s), s == _hover ? 14 : 12, Looks.Of(v.Systems[s].Owner).Lightened(s == _hover ? .6f : .25f), true);
         if (v.Swarm is { } swarm && _near.SwarmMiddle is { } moths) Label(_near.HasNest ? Screen(new Vector3(0, -15, 0)) : Screen(moths) + new Vector2(0, 40), Texts.Get(_near.HasNest ? "swarm.nest" : "swarm.flock"), 14, new Color("c9b6ff"), true);

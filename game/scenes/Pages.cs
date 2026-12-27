@@ -89,7 +89,7 @@ public partial class Main
         if (me is { Alive: true }) foreach (var x in me.Projects) if (x.Kind != ProjectKind.Colonize && x.Target == id) p.Bar(T("proj." + x.Kind, x.DaysLeft), "", 1 - x.DaysLeft / (double)Math.Max(1, x.Days), Good);
         if (me is { Alive: true } && FindAt(id) is { } find)
         {
-            var def = C.Finds[find.Def]; p.Line(); p.Model(find.Open ? def.Look : "signal", 110); p.Text(T(find.Open ? "find." + def.Id : "signal"), new Color("ffd27a"), 19); p.Note(find.Open ? T("find.at", SystemName(v.Seed, id), find.DaysLeft) : T("signal.text", find.DaysLeft));
+            var def = C.Finds[find.Def]; p.Line(); p.Model(find.Open ? def.Look : "signal", 110); p.Text(T(find.Open ? "find." + def.Id : "signal"), Skin.Gold, 19); p.Note(find.Open ? T("find.at", SystemName(v.Seed, id), find.DaysLeft) : T("signal.text", find.DaysLeft));
             var see = new Act(T("find.look"), () => _map.VisitFind(id), Icon: "enter");
             if (find.Open) p.Buttons(new Act(T("find.decide"), () => OpenFind(id), On: true, Icon: "find"), see); else if (me.Projects.Any(x => x.Kind == ProjectKind.Study && x.Target == id)) p.Buttons(see); else p.Buttons(Try(T("do.study", v.Terms!.StudyDays), CommandKind.Study, id, icon: "survey"), see);
         }
@@ -176,9 +176,7 @@ public partial class Main
     private void SetUpTree()
     {
         _tree.Columns = 4; _tree.ColumnTitlesVisible = true; _tree.HideRoot = true; _tree.SelectMode = Tree.SelectModeEnum.Row; _tree.CustomMinimumSize = new Vector2(0, 420); _tree.FocusMode = FocusModeEnum.None;
-        for (int i = 1; i < 4; i++) { _tree.SetColumnExpandRatio(i, 1); } _tree.SetColumnExpandRatio(0, 2); _tree.AddThemeFontSizeOverride("font_size", 14); _tree.AddThemeFontSizeOverride("title_button_font_size", 13);
-        _tree.AddThemeStyleboxOverride("panel", new StyleBoxEmpty()); foreach (string part in new[] { "title_button_normal", "title_button_hover", "title_button_pressed" }) _tree.AddThemeStyleboxOverride(part, new StyleBoxFlat { BgColor = new Color("1d2a45", part.EndsWith("normal") ? .5f : .9f), BorderColor = new Color("3a5684"), BorderWidthBottom = 1, ContentMarginLeft = 6, ContentMarginTop = 5, ContentMarginBottom = 5 });
-        foreach (string part in new[] { "selected", "selected_focus", "hovered", "hovered_selected", "hovered_selected_focus" }) _tree.AddThemeStyleboxOverride(part, new StyleBoxFlat { BgColor = new Color("3276c8", part == "hovered" ? .25f : .5f) }); _tree.AddThemeColorOverride("guide_color", new Color(.4f, .6f, 1, .12f));
+        for (int i = 1; i < 4; i++) { _tree.SetColumnExpandRatio(i, 1); } _tree.SetColumnExpandRatio(0, 2); _tree.AddThemeFontSizeOverride("font_size", 14);
         _tree.ColumnTitleClicked += (column, _) => { if (_sort == column) _down = !_down; else { _sort = (int)column; _down = column != 0; } _treeKey = ""; WriteTexts(); };
         _tree.ItemSelected += () => { int colony = _tree.GetSelected().GetMetadata(0).AsInt32(); Choose(_shown!.Colonies[colony].System); };
     }
@@ -275,7 +273,7 @@ public partial class Main
     /// <summary>The ring as it stands, and what the player can do about it.</summary>
     private void WorkBlock(Page p, Snapshot v, EmpireView e, bool look)
     {
-        var w = e.Work; int stages = C.Rules.WorkStages; bool mine = e.Id == v.Human, whole = w.Stage >= stages; var gold = new Color("ffd27a");
+        var w = e.Work; int stages = C.Rules.WorkStages; bool mine = e.Id == v.Human, whole = w.Stage >= stages; var gold = Skin.Gold;
         if (w.At < 0)
         {
             p.Text(T("work"), gold, 19); p.Note(T("work.text")); int have = e.TechLevels.Sum(), need = C.Rules.WorkTechs; if (have < need) { p.Bar(T("work.levels"), T("m.of", have, need), have / (double)need, Calm); p.Note(T("work.need", need, have)); } else p.Buttons(Begin(v, e, e.Capital)); return;
@@ -309,16 +307,16 @@ public partial class Main
         if (level == t.Levels) p.Text(T("done"), Good);
         else
         {
-            bool now = v.Terms!.Practised[i]; p.Text(T(now ? "practice.now" : "practice", C.Rules.PracticePercent, T("practice." + t.Practice)), now ? Good : new Color("a7b2ca"), 14); if (v.Terms.Known[i]) p.Note(T("tech.known"));
+            bool now = v.Terms!.Practised[i]; p.Text(T(now ? "practice.now" : "practice", C.Rules.PracticePercent, T("practice." + t.Practice)), now ? Good : Skin.Mute, 14); if (v.Terms.Known[i]) p.Note(T("tech.known"));
             if (missing.Length > 0) p.Text(T("needs", string.Join(", ", missing)), Warm); else p.Buttons(Try(T("research", Amount(v.Terms.Techs[i])), CommandKind.Research, i, icon: "Research") with { On = me.Research == i });
         }
         var schools = Enumerable.Range(0, C.Techs.Length).Where(s => C.SchoolOf[s] == i).ToArray(); if (schools.Length == 0) return;
-        int mine = Array.Find([.. schools, -1], s => s < 0 || me.TechLevels[s] > 0); var gold = new Color("ffd27a"); p.Line();
+        int mine = Array.Find([.. schools, -1], s => s < 0 || me.TechLevels[s] > 0); var gold = Skin.Gold; p.Line();
         if (mine >= 0)
         {
             p.Model(C.Techs[mine].Id, 170, me.Id); p.Text($"{T("school.mine")}: {T("tech." + C.Techs[mine].Id)}", gold, 17); p.Text(About(C, mine)); p.Note(T("school.closed", T("tech." + C.Techs[C.Rival[mine]].Id))); return;
         }
-        bool open = level >= C.Rules.SchoolLevel; p.Text(open ? T("school.two") : T("school.later", C.Rules.SchoolLevel), open ? gold : new Color("a7b2ca"), open ? 16 : 14);
+        bool open = level >= C.Rules.SchoolLevel; p.Text(open ? T("school.two") : T("school.later", C.Rules.SchoolLevel), open ? gold : Skin.Mute, open ? 16 : 14);
         p.Cards(me.Id, [.. schools.Select(s => (C.Techs[s].Id, T("tech." + C.Techs[s].Id), About(C, s), open ? new[] { Try(T("school.take", Amount(v.Terms!.Techs[s])), CommandKind.Research, s, icon: "Research") with { On = me.Research == s } } : []))]);
     }
 
@@ -337,24 +335,25 @@ public partial class Main
 
     private void EmpiresPage(Page p, Snapshot v)
     {
-        p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Text(T("ways"), Colors.White, 17); p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); p.Bar(T("work"), me0.Work.At < 0 ? T("m.of", me0.Techs, C.Rules.WorkTechs) : T("m.of", me0.Work.Stage, C.Rules.WorkStages), me0.Work.At < 0 ? 0 : (me0.Work.Stage + me0.Work.Percent / 100.0) / C.Rules.WorkStages, new Color("ffd27a")); p.Note(me0.Work.At < 0 ? T("work.need", C.Rules.WorkTechs, me0.Techs) : T("work.text")); }
+        p.Title(T("tab.Empires")); if (v.Me is { Alive: true } me0) { p.Text(T("ways"), Colors.White, 17); p.Bar(T("m.domination"), $"{me0.Systems * 100 / v.Systems.Length} %", me0.Systems / (double)v.Systems.Length, Calm); p.Note(v.Winner >= 0 ? T("won") : T("goal", me0.Systems * 100 / v.Systems.Length, C.Rules.DominationPercent)); p.Bar(T("work"), me0.Work.At < 0 ? T("m.of", me0.Techs, C.Rules.WorkTechs) : T("m.of", me0.Work.Stage, C.Rules.WorkStages), me0.Work.At < 0 ? 0 : (me0.Work.Stage + me0.Work.Percent / 100.0) / C.Rules.WorkStages, Skin.Gold); p.Note(me0.Work.At < 0 ? T("work.need", C.Rules.WorkTechs, me0.Techs) : T("work.text")); }
         MootPart(p, v);
         foreach (var e in v.Empires)
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
             if (e.Alive && v.Swarm is not null && e.Light.Glow != Glow.Steady) p.Text(T("glow.is." + (int)e.Light.Glow), GlowInk[(int)e.Light.Glow]); if (e.Parent >= 0) p.Note(T("free.was", Empire(v, e.Parent)));
             if (!e.Alive) continue; var kin = C.Species[e.Species]; bool own = e.Id == v.Human;
-            p.Being(kin.Id, e.Id, own ? 170 : 110); p.Text(T("rule." + kin.Trait), new Color("ffd27a"), own ? 17 : 15); if (own) { p.Note(SpeciesTexts.Rule(C, e.Species)); RuleNow(p, v, e); }
-            p.Text(T("state.ruled", StateTexts.Name(e.Rule.State)), new Color("ffd27a"), own ? 17 : 15); p.Note(own ? StateTexts.Now(C, e) : StateTexts.Rule(C, e.Rule.State));
+            p.Being(kin.Id, e.Id, own ? 170 : 110); p.Text(T("rule." + kin.Trait), Skin.Gold, own ? 17 : 15); if (own) { p.Note(SpeciesTexts.Rule(C, e.Species)); RuleNow(p, v, e); }
+            if (!own && e.Temper != Temper.None) { p.Text(T("temper.is", TemperTexts.Name(e.Temper)), Skin.Gold); p.Note(T($"temper.{e.Temper}.text")); }
+            p.Text(T("state.ruled", StateTexts.Name(e.Rule.State)), Skin.Gold, own ? 17 : 15); p.Note(own ? StateTexts.Now(C, e) : StateTexts.Rule(C, e.Rule.State));
             var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));
-            if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : new Color("ffd27a")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
+            if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : Skin.Gold); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
             if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (v.Me is null && e.Pacts.Length > 0) p.Note(T("pacts", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With))))); if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }
             Regarded(p, e); { int to = e.Id; bool asks0 = v.Offers.Any(o => o.With == to && !o.Mine); if (asks0) p.Text(T("warn.deal", Empire(v, to)), Good); p.Buttons(new Act(T("deal"), () => OpenDeal(to), !Has(Duties.Diplomacy), asks0, Has(Duties.Diplomacy) ? T("locked") : T("deal.tip"), "deal")); }
             var others = e.Pacts.Where(x => x.With != v.Human).Select(x => Empire(v, x.With)).ToArray(); if (others.Length > 0) p.Note(T(others.Length < e.Pacts.Length ? "pacts.also" : "pacts", string.Join(", ", others)));
             bool war = me.Enemies.Contains(e.Id); int since = v.Day - me.Since[e.Id], truce = me.Rule.Truce - since;
             if (me.Pacts.FirstOrDefault(x => x.With == e.Id) is { } pact)
             {
-                p.Text(pact.Days < SimHost.Year ? T("rel.pact.new") : T("rel.pact", pact.Days / SimHost.Year), Good); p.Bar(T("m.trust"), pact.Trust + " %", pact.Trust / 100.0, new Color("ffd27a"));
+                p.Text(pact.Days < SimHost.Year ? T("rel.pact.new") : T("rel.pact", pact.Days / SimHost.Year), Good); p.Bar(T("m.trust"), pact.Trust + " %", pact.Trust / 100.0, Skin.Gold);
                 if (pact.Trade > 0) p.Note(T("pact.trade", Texts.Fine(pact.Trade))); else p.Text(T("pact.cut"), Bad);
                 var look = new Act(T("show"), () => { Choose(e.Capital); _map.Centre(e.Capital); }, Icon: "enter");
                 if (_askLeave == e.Id) p.Buttons(Try(T("pact.leave.sure"), CommandKind.LeavePact, e.Id) with { On = true, Do = () => { _askLeave = -1; Order(CommandKind.LeavePact, e.Id); } }, look); else p.Buttons(new Act(T("pact.leave"), () => { _askLeave = e.Id; WriteTexts(); }, Icon: "pact"), look);
