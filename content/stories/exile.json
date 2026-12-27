@@ -1,0 +1,63 @@
+{
+  "id": "exile", "look": "freighter",
+  "name": { "en": "The guest", "es": "La huésped" },
+  "chapters": [
+    { "id": "door", "other": true,
+      "name": { "en": "A knock at the border", "es": "Llaman a la frontera" },
+      "text": { "en": "A freighter with its lights off carries a single passenger: Oriane Vash, who until last week commanded the harbours of {0}. She brings one suitcase and asks for a chair by a window.", "es": "Un carguero con las luces apagadas trae una sola pasajera: Oriane Vash, que hasta la semana pasada mandaba en los puertos de {0}. Trae una maleta y pide una silla junto a una ventana." },
+      "answers": [
+        { "id": "hide", "label": { "en": "Take her in, and tell nobody", "es": "Acogerla sin decírselo a nadie" }, "good": { "insight": 70000, "mark": "vash_hidden", "next": "suitcase" }, "goodText": { "en": "She gets a house with a window over the sea, and a gardener who is not a gardener.", "es": "Recibe una casa con una ventana al mar y un jardinero que no es jardinero." } },
+        { "id": "open", "label": { "en": "Take her in, and say so", "es": "Acogerla y decirlo en público" }, "good": { "effect": "stability", "percent": 4, "days": 1800, "regard": -20, "mark": "vash_public", "next": "suitcase" }, "goodText": { "en": "Her first speech lasts two minutes. In {0} they turn off the screens after one.", "es": "Su primer discurso dura dos minutos. En {0} apagan las pantallas al primero." } },
+        { "id": "return", "label": { "en": "Send her back", "es": "Devolverla" }, "good": { "ore": 90000, "regard": 25, "mark": "vash_returned", "next": "thanks" }, "goodText": { "en": "She folds her coat, thanks you for the tea, and walks back to the ship by herself.", "es": "Dobla el abrigo, agradece el té y vuelve sola a la nave." } }
+      ] },
+    { "id": "suitcase", "from": 4, "to": 6, "other": true, "at": "home",
+      "name": { "en": "What was in the suitcase", "es": "Lo que había en la maleta" },
+      "text": { "en": "She has not opened it in years. Today she puts it on your table. Inside are the plans of every harbour of {0}, drawn by hand, and a pair of child's shoes.", "es": "No la había abierto en años. Hoy la pone sobre vuestra mesa. Dentro están los planos de todos los puertos de {0}, dibujados a mano, y unos zapatos de niño." },
+      "answers": [
+        { "id": "plans", "label": { "en": "Take the plans", "es": "Quedarse con los planos" }, "good": { "effect": "attack", "percent": 6, "days": 3600, "mark": "vash_used", "next": "letter" }, "goodText": { "en": "Our captains learn the names of streets they have never walked. She closes the suitcase, lighter.", "es": "Nuestros capitanes aprenden nombres de calles que nunca han pisado. Ella cierra la maleta, más ligera." } },
+        { "id": "shoes", "label": { "en": "Ask about the shoes", "es": "Preguntar por los zapatos" }, "good": { "effect": "stability", "percent": 3, "days": 2160, "mark": "vash_son", "next": "letter" }, "goodText": { "en": "They belong to a son who stayed behind. He must be twenty by now. She talks until it gets light.", "es": "Son de un hijo que se quedó allí. Ya tendrá veinte años. Habla hasta que amanece." } },
+        { "id": "burn", "label": { "en": "Burn it all in front of her", "es": "Quemarlo todo delante de ella" }, "good": { "power": 40000, "effect": "stability", "percent": 5, "days": 1440, "mark": "vash_clean", "next": "letter" }, "goodText": { "en": "She looks at the fire for a long time. Then she asks whether you need somebody who knows about harbours.", "es": "Mira el fuego mucho rato. Después pregunta si necesitáis a alguien que entienda de puertos." } }
+      ] },
+    { "id": "thanks", "from": 5, "to": 8, "other": true, "at": "home", "look": "relic",
+      "name": { "en": "A gift from {0}", "es": "Un regalo de {0}" },
+      "text": { "en": "A box, with the best regards of {0}. Inside, on velvet, there is a chair by a window, made to the size of a hand. There is nobody in the chair.", "es": "Una caja, con los mejores saludos de {0}. Dentro, sobre terciopelo, hay una silla junto a una ventana, del tamaño de una mano. En la silla no hay nadie." },
+      "answers": [
+        { "id": "keep", "label": { "en": "Say thank you", "es": "Dar las gracias" }, "good": { "ore": 130000, "regard": 15, "mark": "vash_accomplice", "next": "son" }, "goodText": { "en": "The box goes to the cellar. The people who clean there ask for another floor.", "es": "La caja acaba en el sótano. Quienes limpian allí piden otra planta." } },
+        { "id": "show", "label": { "en": "Show it to everybody", "es": "Enseñársela a todo el mundo" }, "good": { "effect": "stability", "percent": 6, "days": 2160, "regard": -25, "mark": "vash_shame", "next": "son" }, "goodText": { "en": "It stands in the largest square, with a small sign: We did this.", "es": "Está en la plaza más grande, con un cartel pequeño: Esto lo hicimos nosotros." } }
+      ] },
+    { "id": "letter", "from": 7, "to": 11, "other": true, "at": "home",
+      "name": { "en": "They know where she lives", "es": "Saben dónde vive" },
+      "text": { "en": "A letter without a stamp lies on her breakfast table. {0} offers a very round sum for an old woman whom nobody would miss.", "es": "Una carta sin sello aparece en su mesa del desayuno. {0} ofrece una suma muy redonda por una anciana a la que nadie echaría de menos." },
+      "recall": [
+        { "mark": "vash_public", "en": "Everybody misses her: she has a radio programme on Sundays.", "es": "La echaría de menos todo el mundo: tiene un programa de radio los domingos." },
+        { "mark": "vash_hidden", "en": "Only four people knew the address. One of them was the gardener.", "es": "Solo cuatro personas sabían la dirección. Una era el jardinero." } ],
+      "answers": [
+        { "id": "guard", "label": { "en": "Double the guard and answer nothing", "es": "Doblar la guardia y no responder" }, "cost": 40000, "good": { "effect": "hull", "percent": 5, "days": 2880, "regard": -10, "mark": "vash_guarded", "next": "son" }, "goodText": { "en": "Two more letters come. She uses them to light the stove.", "es": "Llegan dos cartas más. Las usa para encender la cocina." } },
+        { "id": "trap", "label": { "en": "Say yes, and wait for whoever comes", "es": "Decir que sí y esperar a quien venga" }, "odds": 60, "good": { "insight": 150000, "ore": 60000, "regard": -15, "mark": "vash_guarded", "next": "son" }, "goodText": { "en": "Six agents walk in and none walks out. One of them cries when he sees her: she had taught him to sail.", "es": "Entran seis agentes y no sale ninguno. Uno llora al verla: ella le enseñó a navegar." }, "bad": { "unrest": 6, "mark": "vash_dead", "next": "son" }, "badText": { "en": "They came a day early. The chair by the window is still warm.", "es": "Vinieron un día antes. La silla junto a la ventana aún está caliente." } },
+        { "id": "sell", "label": { "en": "Accept the sum", "es": "Aceptar la suma" }, "good": { "ore": 260000, "unrest": 5, "regard": 20, "mark": "vash_dead", "next": "son" }, "goodText": { "en": "It was a very round sum. It is spent within the year, and nobody remembers on what.", "es": "Era una suma muy redonda. Se gasta en un año, y nadie recuerda en qué." } }
+      ] },
+    { "id": "son", "from": 12, "to": 18, "other": true,
+      "name": { "en": "The man with the small shoes", "es": "El hombre de los zapatos pequeños" },
+      "text": { "en": "The new master of the harbours of {0} asks to meet you, alone, on neutral ground. He is young. He puts a pair of child's shoes on the table and says his surname: Vash.", "es": "El nuevo jefe de los puertos de {0} pide veros a solas, en terreno neutral. Es joven. Pone sobre la mesa unos zapatos de niño y dice su apellido: Vash." },
+      "recall": [
+        { "mark": "vash_dead", "en": "He already knows. He only wants to hear you say it.", "es": "Ya lo sabe. Solo quiere oíroslo decir." },
+        { "mark": "vash_returned", "en": "He was in the harbour on the day that you sent her back. He carried her suitcase.", "es": "Estaba en el puerto el día que la devolvisteis. Le llevó la maleta." },
+        { "mark": "vash_guarded", "en": "You make a sign, and a door opens. It is the first time that anybody sees Oriane Vash run.", "es": "Hacéis una seña y se abre una puerta. Es la primera vez que alguien ve correr a Oriane Vash." } ],
+      "answers": [
+        { "id": "peace", "needs": "vash_guarded", "label": { "en": "Let the two of them write the treaty", "es": "Que el tratado lo escriban los dos" }, "good": { "regard": 60, "effect": "power", "percent": 8, "mark": "vash_treaty", "next": "window" }, "goodText": { "en": "It has nine lines and three spelling mistakes. It is the best treaty in the archive.", "es": "Tiene nueve líneas y tres faltas de ortografía. Es el mejor tratado del archivo." } },
+        { "id": "truth", "label": { "en": "Tell him everything", "es": "Contárselo todo" }, "good": { "regard": 20, "insight": 120000, "next": "window" }, "goodText": { "en": "He listens to the end. He leaves the shoes on the table, and does not slam the door.", "es": "Escucha hasta el final. Deja los zapatos sobre la mesa y no da un portazo." } },
+        { "id": "lie", "label": { "en": "Say that you know nothing", "es": "Decir que no sabéis nada" }, "good": { "ore": 120000, "regard": -20, "next": "window" }, "goodText": { "en": "He nods, as one nods to a door that is closed. From that day the prices in his harbours go up.", "es": "Asiente, como se asiente ante una puerta cerrada. Desde ese día suben los precios en sus puertos." } }
+      ] },
+    { "id": "window", "from": 10, "to": 15, "at": "home", "look": "relic",
+      "name": { "en": "A chair by a window", "es": "Una silla junto a una ventana" },
+      "text": { "en": "The house by the sea is empty and has to be given to somebody. In the garden they have found a hundred and twelve letters that were never sent, tied with a harbour rope.", "es": "La casa junto al mar está vacía y hay que dársela a alguien. En el jardín han aparecido ciento doce cartas que nadie envió, atadas con un cabo de puerto." },
+      "recall": [
+        { "mark": "vash_treaty", "en": "The last one is for you, and says: thank you for the chair.", "es": "La última es para vosotros y dice: gracias por la silla." },
+        { "mark": "vash_returned", "en": "She only lived there one night. She wrote them all in that night.", "es": "Solo vivió allí una noche. Las escribió todas esa noche." } ],
+      "answers": [
+        { "id": "school", "label": { "en": "Make it a school of harbours", "es": "Hacer una escuela de puertos" }, "cost": 100000, "good": { "effect": "speed", "percent": 10 }, "goodText": { "en": "In the first lesson nobody touches a ship. They look out of the window until they can say what the tide will do.", "es": "En la primera clase nadie toca una nave. Miran por la ventana hasta saber decir qué hará la marea." } },
+        { "id": "asylum", "label": { "en": "Keep it for whoever knocks next", "es": "Guardarla para quien llame después" }, "good": { "effect": "growth", "percent": 6, "people": 3000 }, "goodText": { "en": "It is never empty for long.", "es": "Nunca pasa mucho tiempo vacía." } },
+        { "id": "send", "label": { "en": "Send the letters", "es": "Enviar las cartas" }, "good": { "insight": 240000 }, "goodText": { "en": "Eighty answers arrive. Some of them say how to repair things that we thought impossible.", "es": "Llegan ochenta respuestas. Algunas explican cómo arreglar cosas que creíamos imposibles." } }
+      ] }
+  ]
+}

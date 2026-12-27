@@ -1,0 +1,65 @@
+{
+  "id": "lighthouse", "look": "lighthouse",
+  "name": { "en": "The best seats", "es": "Las mejores localidades" },
+  "chapters": [
+    { "id": "count",
+      "name": { "en": "Thirty-one", "es": "Treinta y uno" },
+      "text": { "en": "Far from any route a lighthouse flashes thirty-one. Last year it was thirty-two. A woman in an apron dusted with flour comes out to wipe the glass. We ask what happens at zero. She wants to know how tall we are.", "es": "Lejos de toda ruta, un faro da treinta y un destellos. El año pasado daba treinta y dos. Sale a limpiar el cristal una mujer con el delantal lleno de harina. Le preguntamos qué pasará al llegar a cero. Quiere saber cuánto medimos." },
+      "answers": [
+        { "id": "board", "label": { "en": "Go in and stand back to back with her", "es": "Entrar y medirse con ella espalda con espalda" }, "good": { "food": 80000, "mark": "lighthouse_measured", "next": "steps" }, "goodText": { "en": "She wins by a hair. We get a bun each and a brass disc with a row and a seat on it.", "es": "Nos gana por un pelo. Nos da a cada cual un bollo y una ficha de latón con fila y asiento." } },
+        { "id": "beam", "label": { "en": "Follow the beam", "es": "Seguir el haz" }, "good": { "reveal": 3, "mark": "lighthouse_beam", "next": "river" }, "goodText": { "en": "It sweeps a very narrow strip of sky. Our pilot could cover it with the cut on his lip.", "es": "Barre una franja de cielo tan estrecha que el piloto la tapa con la rajita que tiene en el labio." } }
+      ] },
+    { "id": "steps", "from": 10, "to": 10,
+      "name": { "en": "The slope of the floor", "es": "La pendiente del suelo" },
+      "text": { "en": "Behind the lamp there are nine hundred seats, each a little higher than the one in front. The keeper has spent six years moving a tall man from row three. Each time she turns her back he books again under his wife's name.", "es": "Detrás de la lámpara hay novecientas butacas en cuesta. La farera lleva seis años intentando sacar de la tercera fila a un hombre muy alto. En cuanto se descuida, él vuelve a reservar a nombre de su mujer." },
+      "answers": [
+        { "id": "dig", "label": { "en": "Lower the floor under his feet", "es": "Rebajar el suelo bajo sus pies" }, "good": { "ore": 130000, "mark": "lighthouse_pit", "next": "works" }, "goodText": { "en": "Under the floor we find river gravel. The man tries out his seat and asks for a little more room for his knees.", "es": "Bajo el suelo sale grava de río. El hombre prueba la butaca y pide un poco más de sitio para las rodillas." } },
+        { "id": "perch", "label": { "en": "Offer him the projection booth", "es": "Ofrecerle la cabina de proyección" }, "good": { "insight": 100000, "mark": "lighthouse_booth", "next": "focus" }, "goodText": { "en": "He accepts on condition that his wife can come. She turns out to be considerably taller.", "es": "Acepta si puede venir su mujer. Ella le saca más de una cabeza." } }
+      ] },
+    { "id": "river", "from": 10, "to": 10, "at": "away", "world": true,
+      "name": { "en": "A lake with straight sides", "es": "Un lago de orillas rectas" },
+      "text": { "en": "At the other end of the beam is a reservoir. The ferry still stops in the middle of it. An old fare board gives the depth of the water over each village.", "es": "Al otro extremo del haz hay un embalse. El transbordador aún hace parada en mitad del lago. Donde antes ponía el precio del billete figura a cuántos metros de profundidad queda cada pueblo." },
+      "answers": [
+        { "id": "dive", "label": { "en": "Dive for the ferry landing", "es": "Bucear hasta el embarcadero" }, "odds": 65, "good": { "ore": 160000, "insight": 60000, "mark": "lighthouse_bell", "next": "works" }, "goodText": { "en": "We bring up the landing bell. It rings on deck and the ferryman puts out the gangplank out of habit.", "es": "Subimos la campana del embarcadero. Suena en cubierta y el barquero tiende la pasarela por costumbre." }, "bad": { "ore": 50000, "unrest": 3, "next": "works" }, "badText": { "en": "Our cable catches on the sluice. A great deal of good drinking water goes to sea.", "es": "El cable se engancha en la compuerta. Se nos va al mar un buen trago de agua potable." } },
+        { "id": "sail", "label": { "en": "Take the ferry", "es": "Subir al transbordador" }, "good": { "power": 110000, "mark": "lighthouse_ferry", "next": "focus" }, "goodText": { "en": "The fare includes a running account of what we are sailing over. For an extra coin the ferryman will leave out the tannery.", "es": "El pasaje incluye una explicación de todo lo que queda debajo. Por una moneda más, el barquero se salta la curtiduría." } }
+      ] },
+    { "id": "works", "from": 10, "to": 10, "at": "away",
+      "name": { "en": "Who paid for the lamp", "es": "Quién pagó el faro" },
+      "text": { "en": "The people who built the dam built the lighthouse out of their overtime pay. They came from the villages that went under. On the day the sluices shut they were all down in the works, even the photographer.", "es": "Quienes levantaron la presa pagaron el faro con las horas extras. Eran de los pueblos que quedaron bajo el agua. El día que cerraron las compuertas estaban de turno en las galerías. Hasta el fotógrafo." },
+      "recall": [ { "mark": "lighthouse_pit", "en": "That gravel came out of their trouser cuffs.", "es": "La grava se les caía de las vueltas del pantalón." },
+        { "mark": "lighthouse_bell", "en": "The keeper recognises the bell by the lump of solder. Her first job.", "es": "La farera reconoce el pegote de estaño de la campana. Fue su primer encargo." } ],
+      "answers": [
+        { "id": "shift", "label": { "en": "Find the whole shift", "es": "Localizar a todo el turno" }, "good": { "people": 4000, "mark": "lighthouse_shift", "next": "show" }, "goodText": { "en": "Most of them live within a few stops of one another. On different lines, unfortunately.", "es": "Casi todos viven a pocas paradas unos de otros. La pega es que son de líneas distintas." } },
+        { "id": "lens", "label": { "en": "Polish the great lens", "es": "Pulir la lente grande" }, "good": { "insight": 150000, "mark": "lighthouse_clear", "next": "show" }, "goodText": { "en": "The keeper lends us her apron. There is a pocket for each grade of grit.", "es": "La farera nos presta el delantal. Lleva un bolsillo para cada grosor de esmeril." } }
+      ] },
+    { "id": "focus", "from": 10, "to": 10, "at": "away",
+      "name": { "en": "The light on its way", "es": "La luz que viene de camino" },
+      "text": { "en": "The keeper brings the valley into focus. Two villages, a river and some men driving in stakes. The very men who will flood the valley took a shortcut here and built this lighthouse, thirty-one light years out, to see their last afternoon at home.", "es": "La farera enfoca el valle. Dos pueblos, un río y unos hombres clavando estacas. Los mismos que van a inundar el valle vinieron por un atajo y levantaron aquí el faro, a treinta y un años luz, para ver su última tarde en casa." },
+      "recall": [ { "mark": "lighthouse_booth", "en": "From up here even the people in the back row look short.", "es": "Desde la cabina hasta los de la última fila parecen bajitos." },
+        { "mark": "lighthouse_ferry", "en": "We recognise the tannery by the blue reach of river below it.", "es": "Reconocemos la curtiduría por el trecho de río azul que hay aguas abajo." } ],
+      "answers": [
+        { "id": "track", "label": { "en": "Fit a motor to follow the river", "es": "Poner un motor para seguir el río" }, "good": { "effect": "speed", "percent": 6, "days": 2880, "mark": "lighthouse_clear", "next": "show" }, "goodText": { "en": "The lens can now follow a single cork all the way down to the sea.", "es": "Ahora la lente sigue un corcho hasta la desembocadura sin perderlo ni una vez." } },
+        { "id": "fetch", "label": { "en": "Bring the workers in our ships", "es": "Traer a la cuadrilla en nuestras naves" }, "good": { "people": 3500, "mark": "lighthouse_shift", "next": "show" }, "goodText": { "en": "The fare was the one expense they had got badly wrong. They had allowed for half fares for their children.", "es": "Solo se les fue de las manos el viaje. Habían contado con que sus hijos pagarían medio billete." } }
+      ] },
+    { "id": "show", "from": 11, "to": 11,
+      "name": { "en": "Zero", "es": "Cero" },
+      "text": { "en": "At zero the lamp goes out. The light of the last afternoon before the flood has reached us. Nine hundred people lean forward. In the yard of the end house a woman is taking in a very long line of washing. The water is up to her ankles.", "es": "Al llegar a cero se apaga el faro. Nos llega la luz de la última tarde antes de la inundación. Novecientas personas se inclinan a la vez. En el patio de la última casa una mujer recoge una colada larguísima. El agua le llega a los tobillos." },
+      "recall": [ { "mark": "lighthouse_measured", "en": "Your seats are excellent. Somebody has had to sit on a bun.", "es": "Desde vuestras butacas se ve de maravilla. Alguien se ha sentado encima de un bollo." },
+        { "mark": "lighthouse_beam", "en": "The pilot runs his tongue over the little scar.", "es": "El piloto se pasa la lengua por la cicatriz." } ],
+      "answers": [
+        { "id": "close", "needs": "lighthouse_clear", "label": { "en": "Bring the yard up close", "es": "Acercar la imagen del patio" }, "good": { "insight": 190000, "power": 80000, "mark": "lighthouse_yard", "next": "line" }, "goodText": { "en": "The keeper grips the rail. \"That's my mother. I told her I'd done it.\"", "es": "La farera se agarra a la barandilla. «Es mi madre. Le dije que ya la había recogido yo.»" } },
+        { "id": "wide", "label": { "en": "Show the whole valley", "es": "Ver el valle entero" }, "good": { "reveal": 5, "mark": "lighthouse_wide", "next": "line" }, "goodText": { "en": "From this high up we can see the exact moment the river takes the short way home across the bend.", "es": "Desde tan arriba se ve el momento justo en que el río ataja por mitad del meandro." } },
+        { "id": "crowd", "label": { "en": "Turn the lens over to the audience", "es": "Dejar la lente en manos del público" }, "good": { "effect": "stability", "percent": 6, "days": 2880, "mark": "lighthouse_crowd", "next": "line" }, "goodText": { "en": "For the last half hour we follow a man trying to get a reluctant pig into a boat. The pig gets a round of applause.", "es": "La última media hora la pasamos viendo a un hombre que quiere meter un cerdo en una barca. El público ovaciona al cerdo." } }
+      ] },
+    { "id": "line", "from": 6, "to": 9,
+      "name": { "en": "A little farther out", "es": "Un poco más allá" },
+      "text": { "en": "The keeper has put a price on the lighthouse. She has been offered a tow of ten light years. That would give her another look at that afternoon. She asks how much farther she could get for the seats.", "es": "La farera ha puesto el faro a la venta. Le ofrecen remolcarlo diez años luz. Así podría volver a ver aquella tarde. Quiere saber hasta dónde llegaría si vendiera también las butacas." },
+      "recall": [ { "mark": "lighthouse_shift", "en": "The old crew have already taken up the carpet and rolled it tight.", "es": "La cuadrilla ya ha levantado la moqueta y la tiene bien enrollada." },
+        { "mark": "lighthouse_yard", "en": "She wants to see whether her mother was cross.", "es": "Quiere fijarse en si su madre estaba enfadada." } ],
+      "answers": [
+        { "id": "club", "needs": "lighthouse_shift", "label": { "en": "Put the crew on the payroll again", "es": "Volver a contratar a la cuadrilla" }, "good": { "effect": "build", "percent": 7, "insight": 100000 }, "goodText": { "en": "They build another lighthouse farther out. This time they get paid for travelling, too.", "es": "Levantan otro faro más lejos. Esta vez también cobran los desplazamientos." } },
+        { "id": "tow", "label": { "en": "Tow her as far as she likes", "es": "Remolcarla hasta donde quiera" }, "cost": 85000, "good": { "effect": "speed", "percent": 10 }, "goodText": { "en": "She stops us in the middle of a week when her mother was teaching her to swim. We have to back up twice.", "es": "Nos para a mitad de una semana en que su madre le enseñaba a nadar. Hay que dar marcha atrás dos veces." } },
+        { "id": "buy", "label": { "en": "Buy the seats for our ships", "es": "Comprar las butacas para las naves" }, "good": { "effect": "supply", "percent": 6 }, "goodText": { "en": "They fold up small. Under nearly every one there is a good wad of the gum they used to make down in the valley.", "es": "Plegadas ocupan muy poco. Debajo de casi todas hay un buen pegote del chicle que se hacía en el valle." } }
+      ] }
+  ]
+}

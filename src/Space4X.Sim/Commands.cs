@@ -171,6 +171,7 @@ public sealed partial class World
             case CommandKind.Decide:
             {
                 if (FindAt(me, c.A) is not { Open: true } f || c.B < 0 || c.B >= Content.Finds[f.Def].Choices.Length) return Refusal.BadTarget;
+                if (!CanAnswer(me, Content.Finds[f.Def].Choices[c.B])) return Refusal.NotAllowed;
                 if (!Pay(e, FindCost(me, Content.Finds[f.Def].Choices[c.B]), dry)) return Refusal.NoFunds;
                 if (!dry) Decide(me, f, c.B);
                 return Refusal.None;

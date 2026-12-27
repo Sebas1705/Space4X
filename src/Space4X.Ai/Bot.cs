@@ -128,7 +128,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             if (!f.Open) continue; var choices = w.Content.Finds[f.Def].Choices; int best = choices.Length - 1; long most = long.MinValue;
             if (style.Finds != Answers.Last) for (int c = 0; c < choices.Length; c++)
             {
-                var x = choices[c]; long cost = w.FindCost(me, x); if (cost > e.Stock[(int)Res.Ore]) continue;
+                var x = choices[c]; if (!w.CanAnswer(me, x)) continue; long cost = w.FindCost(me, x); if (cost > e.Stock[(int)Res.Ore]) continue;
                 long worth = random ? Rng.Range(w.Seed, Rng.Flow.Ai, f.System * 8L + c, f.Def, 0, 1000) : (Worth(w, x.Good) * x.Odds + (x.Bad is null ? 0 : Worth(w, x.Bad) * (100 - x.Odds))) / 100 - cost;
                 if (worth > most) { best = c; most = worth; }
             }
@@ -147,7 +147,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         }
         if (o.Effect is { } effect) n += new Appraisal(w, me, style).Value(effect, o.Percent) * (o.Days == 0 ? 150 : Math.Min(150, o.Days / 30));
         if (o.Ships > 0) n += Math.Max(1, o.Ships * scale / 100) * (long)w.Content.Ships.First(s => s.Id == o.Ship).Cost * (war ? 3 : 2) / 2;
-        return n + o.Habitability * 3000L + o.Reveal * 12_000L + (long)o.People * scale / 100 * 25 - o.Unrest * 1500L * scale / 100 + (o.Next.Length > 0 ? 110_000L * scale / 100 : 0);
+        return n + o.Habitability * 3000L + o.Reveal * 12_000L + (long)o.People * scale / 100 * 25 - o.Unrest * 1500L * scale / 100 + (o.Next.Length > 0 ? 110_000L * scale / 100 : 0) + o.Regard * 1500L * scale / 100;
     }
 
     /// <summary>Weighs what a region costs against what it is worth. Some governments are more patient than others.</summary>

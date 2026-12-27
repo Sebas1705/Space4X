@@ -273,7 +273,7 @@ public partial class Main : Control
         }
         foreach (var f in me.Finds)
         {
-            if (f.Open) yield return new(Texts.Get("warn.find", Texts.Get("find." + C.Finds[f.Def].Id)), () => OpenFind(f.System), Icon: "find", Order: new(CommandKind.Decide, v.Human, f.System));
+            if (f.Open) yield return new(Texts.Get("warn.find", StoryTexts.Say(v, me, f.Def)), () => OpenFind(f.System), Icon: "find", Order: new(CommandKind.Decide, v.Human, f.System));
             else if (!me.Projects.Any(p => p.Kind == ProjectKind.Study && p.Target == f.System)) yield return new(Texts.Get("warn.signal", Texts.SystemName(v.Seed, f.System)), () => { Choose(f.System); if (_map.Inside < 0) _map.Centre(f.System); }, Icon: "find");
         }
         foreach (var r in me.Regions)

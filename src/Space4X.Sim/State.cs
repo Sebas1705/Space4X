@@ -78,7 +78,7 @@ public sealed class Empire : ISynced
     public int[] Stake = [], Lost = [], Helping = []; // for each war: systems when it began, systems lost to that enemy, and 1 + the partner it is fought for
     public Work Work = new();
     public bool[] Seen = []; // kinds of finds
-    public List<Project> Projects = []; public List<Find> Finds = []; public List<Boon> Boons = []; public List<Region> Regions = []; public List<Banner> Banners = [];
+    public List<Project> Projects = []; public List<Find> Finds = []; public List<Boon> Boons = []; public List<Tale> Tales = []; public List<Region> Regions = []; public List<Banner> Banners = [];
     public int Glow, GlowSince; public long Deed; // how it shows itself to the duskwings, since when, and the damage it has done to them
     public List<Person> People = [], Hopefuls = []; public int[] Vacant = []; public Quarrel Quarrel = new(); public int State, Settled; // who runs it, who would like to, and since when each chair is empty; how it is ruled, and from which day
     public int[] Regard = []; public List<Bargain> Bargains = []; public int Taught, Vote; public bool Pledged; // what it thinks of each empire, what it has proposed, the day of its last lesson, and its vote in the Moot
@@ -92,7 +92,7 @@ public sealed class Empire : ISynced
         a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping); Work.Sync(a);
         a.Sync(Regions); a.Sync(ref Parent); a.Sync(ref Seat); a.Sync(Banners); a.Sync(ref Glow); a.Sync(ref GlowSince); a.Sync(ref Deed);
         a.Sync(People); a.Sync(Hopefuls); a.Sync(ref Vacant); Quarrel.Sync(a); a.Sync(ref State); a.Sync(ref Settled);
-        a.Sync(ref Regard); a.Sync(Bargains); a.Sync(ref Taught); a.Sync(ref Vote); a.Sync(ref Pledged); a.Sync(ref Precedent); a.Sync(ref Temper); a.Sync(ref Met);
+        a.Sync(ref Regard); a.Sync(Bargains); a.Sync(ref Taught); a.Sync(ref Vote); a.Sync(ref Pledged); a.Sync(ref Precedent); a.Sync(ref Temper); a.Sync(ref Met); a.Sync(Tales);
     }
 }
 

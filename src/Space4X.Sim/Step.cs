@@ -207,7 +207,7 @@ public sealed partial class World
         int best = -1;
         for (int i = 0; i < Colonies.Count; i++) if (Colonies[i].Owner == empire && (best < 0 || Colonies[i].Population > Colonies[best].Population)) best = i;
         if (best >= 0) { e.Capital = best; _fromCapital[empire] = Jumps(SystemOf(best)); return; }
-        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Regions.Clear(); e.Banners.Clear(); e.People.Clear(); e.Hopefuls.Clear(); e.Quarrel = new(); e.Bargains.Clear(); e.Vote = 0; e.Pledged = false; e.Research = -1; DropWork(empire);
+        e.Alive = false; e.Projects.Clear(); e.Finds.Clear(); e.Tales.Clear(); e.Regions.Clear(); e.Banners.Clear(); e.People.Clear(); e.Hopefuls.Clear(); e.Quarrel = new(); e.Bargains.Clear(); e.Vote = 0; e.Pledged = false; e.Research = -1; DropWork(empire);
         foreach (var s in Systems) if (s.Owner == empire) { s.Owner = -1; s.Siege = 0; s.SiegeBy = -1; }
         Fleets.RemoveAll(f => f.Owner == empire);
         for (int o = 0; o < Empires.Count; o++) { if (e.AtWar[o]) SetWar(empire, o, false); if (e.Pact[o] > 0) SetPact(empire, o, false); Empires[o].PactOffer[empire] = 0; }

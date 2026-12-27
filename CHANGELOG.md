@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0 - 2026-12-27
+
+- Stories that last the whole game: 16 of them, with 99 chapters in English and Spanish. A chapter opens years after the one before, sometimes decades.
+- They remember. A chapter tells what became of your answers, and some answers are only there because of something you did long ago. The card says what and when.
+- A game tells 11 of the 16 stories and 11 of the 20 finds that stand alone, and no find comes twice. Until year 120 new cards never stop, and less than half of what a second game shows is known.
+- The card of a story has a thread with a stud for each chapter. The page News keeps every story, to read it again.
+- Some stories are about another empire, and change what it thinks of you.
+- Seven new sights in space: a cradle of ice and a line of them, a wandering rock, a fort, a lighthouse, a caravan and a tree that grows in the vacuum.
+- Tall things are no longer cut off in the cards.
+- Saves of earlier versions cannot be opened.
+
 ## 0.20.0 - 2026-12-27
 
 - Your rivals have a character: hunters, traders, oathkeepers, schemers, recluses and reckoners. Each chooses its wars, partners and bargains in its own way, and nobody gets a bonus for it.

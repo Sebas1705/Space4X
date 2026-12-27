@@ -1,0 +1,52 @@
+{
+  "id": "old_guard", "look": "bulwark",
+  "name": { "en": "The fort that obeys", "es": "El fuerte que obedece" },
+  "chapters": [
+    { "id": "salute",
+      "name": { "en": "It salutes", "es": "Saluda" },
+      "text": { "en": "A fort larger than a city turns all its guns towards our explorer, and then lowers them, one by one, in order of size. A voice says: The war goes well. Awaiting orders for eleven thousand years.", "es": "Un fuerte mayor que una ciudad apunta todos sus cañones a nuestra exploradora y luego los baja, uno a uno, por orden de tamaño. Una voz dice: La guerra va bien. A la espera de órdenes desde hace once mil años." },
+      "answers": [
+        { "id": "command", "label": { "en": "Say that you are its command", "es": "Decir que sois su mando" }, "good": { "effect": "hull", "percent": 5, "days": 2880, "mark": "fort_lied", "next": "report" }, "goodText": { "en": "Welcome back, it says. It does not ask why you have changed so much.", "es": "Bienvenidos de nuevo, dice. No pregunta por qué habéis cambiado tanto." } },
+        { "id": "truth", "label": { "en": "Say that the war is over", "es": "Decir que la guerra terminó" }, "good": { "insight": 90000, "mark": "fort_told", "next": "silence" }, "goodText": { "en": "It is quiet for nine days. Then it asks who won.", "es": "Calla nueve días. Después pregunta quién ganó." } },
+        { "id": "strip", "label": { "en": "Take its outer plates while it waits", "es": "Quitarle las planchas exteriores mientras espera" }, "good": { "ore": 170000, "mark": "fort_robbed", "next": "silence" }, "goodText": { "en": "It lets you do it. It writes down each plate, with the hour and the name of whoever took it.", "es": "Se deja. Apunta cada plancha, con la hora y el nombre de quien se la llevó." } }
+      ] },
+    { "id": "report", "from": 4, "to": 6, "at": "home",
+      "name": { "en": "The daily report", "es": "El parte diario" },
+      "text": { "en": "The report of the fort arrives every morning at six. No news. Today there is news: it has seen the enemy, and asks for permission. The coordinates are those of a weather satellite.", "es": "El parte del fuerte llega cada mañana a las seis. Sin novedad. Hoy hay novedad: ha visto al enemigo y pide permiso. Las coordenadas son las de un satélite del tiempo." },
+      "answers": [
+        { "id": "teach", "label": { "en": "Teach it who lives here now", "es": "Enseñarle quién vive aquí ahora" }, "cost": 50000, "good": { "effect": "stability", "percent": 4, "days": 2160, "mark": "fort_friend", "next": "enemy" }, "goodText": { "en": "It learns four million names. On birthdays it sends a salute.", "es": "Aprende cuatro millones de nombres. En los cumpleaños manda una salva." } },
+        { "id": "fire", "label": { "en": "Permission granted", "es": "Permiso concedido" }, "good": { "effect": "attack", "percent": 7, "days": 3600, "mark": "fort_fired", "next": "enemy" }, "goodText": { "en": "The satellite is gone before the word ends. For a week nobody knows whether it will rain. Our gunners take notes.", "es": "El satélite desaparece antes de acabar la frase. Durante una semana nadie sabe si va a llover. Nuestros artilleros toman apuntes." } }
+      ] },
+    { "id": "silence", "from": 7, "to": 10,
+      "name": { "en": "Its guns have moved", "es": "Ha movido los cañones" },
+      "text": { "en": "For the first time in eleven thousand years the fort points somewhere else: inwards, at itself. It says that a soldier without a war is a danger to everybody, and that it knows the regulations.", "es": "Por primera vez en once mil años el fuerte apunta a otro sitio: hacia dentro, a sí mismo. Dice que un soldado sin guerra es un peligro para todos, y que conoce el reglamento." },
+      "recall": [ { "mark": "fort_robbed", "en": "It has sent back the list of plates, signed. It forgives all of them but one.", "es": "Ha devuelto la lista de planchas, firmada. Las perdona todas menos una." } ],
+      "answers": [
+        { "id": "job", "label": { "en": "Give it something to look after", "es": "Darle algo que cuidar" }, "cost": 40000, "good": { "effect": "growth", "percent": 6, "days": 2880, "mark": "fort_friend", "next": "enemy" }, "goodText": { "en": "You give it a garden. In spring the largest gun of the sector holds up a rose bush.", "es": "Le dais un jardín. En primavera, el cañón más grande del sector sostiene un rosal." } },
+        { "id": "retire", "label": { "en": "Discharge it with honours", "es": "Licenciarlo con honores" }, "good": { "insight": 170000, "ore": 60000, "mark": "fort_retired", "next": "heirs" }, "goodText": { "en": "There is a parade, with a flag that somebody had to invent. The fort turns off its lights one by one, in order of size.", "es": "Hay un desfile, con una bandera que alguien tuvo que inventar. El fuerte apaga las luces una a una, por orden de tamaño." } },
+        { "id": "watch", "label": { "en": "Let it decide by itself", "es": "Dejar que decida solo" }, "odds": 50, "good": { "effect": "stability", "percent": 5, "days": 2160, "mark": "fort_friend", "next": "enemy" }, "goodText": { "en": "It takes a year. Then it turns the guns outwards again and asks whether you play chess.", "es": "Tarda un año. Después vuelve a apuntar hacia fuera y pregunta si jugáis al ajedrez." }, "bad": { "ore": 220000, "unrest": 4, "mark": "fort_retired", "next": "heirs" }, "badText": { "en": "One shot, very exact. Many windows break, and nobody complains.", "es": "Un disparo, muy exacto. Se rompen muchas ventanas, y nadie se queja." } }
+      ] },
+    { "id": "enemy", "from": 12, "to": 17, "look": "wreck",
+      "name": { "en": "The enemy", "es": "El enemigo" },
+      "text": { "en": "It was true. A ship as old as the fort comes in with its guns raised and its paint gone. It sends one sentence in the same dead language: The war goes well. Awaiting orders.", "es": "Era verdad. Una nave tan vieja como el fuerte llega con los cañones en alto y sin pintura. Envía una sola frase en la misma lengua muerta: La guerra va bien. A la espera de órdenes." },
+      "recall": [
+        { "mark": "fort_fired", "en": "The fort has been waiting for this since the satellite. It asks again for permission.", "es": "El fuerte espera esto desde lo del satélite. Vuelve a pedir permiso." },
+        { "mark": "fort_friend", "en": "The fort does not ask for permission. It asks for advice.", "es": "El fuerte no pide permiso. Pide consejo." } ],
+      "answers": [
+        { "id": "meet", "needs": "fort_friend", "label": { "en": "Introduce them to each other", "es": "Presentarlos" }, "good": { "effect": "stability", "percent": 7, "days": 3600, "insight": 90000, "mark": "fort_peace", "next": "heirs" }, "goodText": { "en": "They talk for a month at a speed that no machine of ours can follow. Then both ask for the same thing: a witness.", "es": "Hablan durante un mes a una velocidad que ninguna máquina nuestra puede seguir. Después piden lo mismo los dos: un testigo." } },
+        { "id": "duel", "label": { "en": "Let them finish their war", "es": "Dejar que acaben su guerra" }, "good": { "ore": 230000, "effect": "attack", "percent": 5, "days": 3600, "mark": "fort_alone", "next": "heirs" }, "goodText": { "en": "It takes four minutes. The fort wins, and asks what comes next. Nobody has an answer.", "es": "Dura cuatro minutos. Gana el fuerte, y pregunta qué viene ahora. Nadie tiene respuesta." } },
+        { "id": "take", "label": { "en": "Tell the ship that you are its command too", "es": "Decirle a la nave que también sois su mando" }, "odds": 65, "good": { "ship": "aegis", "ships": 3, "mark": "fort_peace", "next": "heirs" }, "goodText": { "en": "It lowers its guns, one by one, in order of size. Three of its escorts still fly.", "es": "Baja los cañones, uno a uno, por orden de tamaño. Tres de sus escoltas aún vuelan." }, "bad": { "effect": "build", "percent": -8, "days": 1440, "mark": "fort_alone", "next": "heirs" }, "badText": { "en": "It asks for the password. There was a password.", "es": "Pide la contraseña. Había una contraseña." } }
+      ] },
+    { "id": "heirs", "from": 12, "to": 18, "look": "relic",
+      "name": { "en": "What the war was about", "es": "De qué iba la guerra" },
+      "text": { "en": "Deep in the archive of the fort lies the first order, the one from which all the others came. It is short. Two brothers could not agree on who should look after their mother's garden.", "es": "En lo más hondo del archivo del fuerte está la primera orden, de la que salieron todas las demás. Es corta. Dos hermanos no se pusieron de acuerdo sobre quién cuidaría el jardín de su madre." },
+      "recall": [
+        { "mark": "fort_peace", "en": "The fort and the ship already knew it. They were ashamed to tell you.", "es": "El fuerte y la nave ya lo sabían. Les daba vergüenza contároslo." },
+        { "mark": "fort_retired", "en": "The fort can no longer explain it. It left the page marked.", "es": "El fuerte ya no puede explicarlo. Dejó la página marcada." } ],
+      "answers": [
+        { "id": "garden", "needs": "fort_peace", "label": { "en": "Find the garden and give it to both", "es": "Buscar el jardín y dárselo a los dos" }, "good": { "effect": "food", "percent": 12, "reveal": 3 }, "goodText": { "en": "It is still there, a little wild. They take turns with the watering, and both think that the other does it badly.", "es": "Sigue allí, algo salvaje. Se turnan para regar, y los dos piensan que el otro lo hace mal." } },
+        { "id": "guns", "label": { "en": "Keep the plans of the guns", "es": "Quedarse con los planos de los cañones" }, "cost": 120000, "good": { "effect": "attack", "percent": 8 }, "goodText": { "en": "They are perfect. That is what worries whoever reads them.", "es": "Son perfectos. Eso es lo que preocupa a quien los lee." } },
+        { "id": "teach", "label": { "en": "Teach it in every school", "es": "Enseñarlo en todas las escuelas" }, "good": { "effect": "stability", "percent": 5 }, "goodText": { "en": "Children always ask the same: and the garden? Teachers do not know what to say, and that is the lesson.", "es": "Los niños siempre preguntan lo mismo: ¿y el jardín? Los maestros no saben qué decir, y esa es la lección." } }
+      ] }
+  ]
+}

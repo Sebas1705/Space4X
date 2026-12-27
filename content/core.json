@@ -119,7 +119,7 @@
     "systemUpkeep": 800, "colonyBaseOre": 3000, "storageBase": 1000000, "storagePerColony": 150000, "foodPerPop": 1000, "growthPerMille": 6, "minHabitability": 40, "techCostPerColonyPercent": 6,
     "commandWidth": 40, "firePercent": 25, "coverPercent": 25, "systemSupply": 40, "supplyDays": 120, "siegeBase": 30000, "truceDays": 3600, "maxWarDays": 1800, "defenderPercent": 125, "hungerPerMille": 3,
     "dominationPercent": 60,
-    "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13,
+    "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13, "findDeck": 11, "storyDeck": 11, "storiesAtOnce": 3, "storyYear": 6, "storyPercent": 60,
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
     "workTechs": 34, "workStages": 5, "workInsight": 72000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35,
     "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30, "precedentWeight": 40, "precedentMonths": 200, "precedentLevy": 25,

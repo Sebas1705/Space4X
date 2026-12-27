@@ -119,6 +119,19 @@ public static class Art
             return new Craft(name, sun);
         }
         if (name is "rift" or "signal") { var here = new Node3D(); here.Put(new QuadMesh { Size = Vector2.One * 2 }, Shade(name)); return new Craft(name, here); }
+        if (name == "cradles")
+        {
+            // One behind another in a long curve, until they are only lights.
+            const int All = 46; var line = new Node3D(); var many = line.Many(Herd("cradle"), null, All, false); var rng = new RandomNumberGenerator { Seed = 7 };
+            Vector3 Way(float t) => new(Mathf.Cos(t * 4.4f) * (2.0f - 1.1f * t), .75f - 1.5f * t, Mathf.Sin(t * 4.4f) * (2.0f - 1.1f * t));
+            for (int i = 0; i < All; i++)
+            {
+                float t = Mathf.Pow(i / (float)All, .8f); var at = Way(t); var turn = Basis.LookingAt(Way(t - .01f) - Way(t + .01f)) * Basis.FromEuler(new Vector3(0, 0, rng.RandfRange(-.4f, .4f)));
+                many.Multimesh.SetInstanceTransform(i, new Transform3D(turn.Scaled(Vector3.One * Mathf.Lerp(.24f, .035f, t)), at));
+            }
+            many.Multimesh.VisibleInstanceCount = All; line.Put(new SphereMesh { Radius = 1.35f, Height = 2.7f }).Visible = false; // the size for the camera
+            return new Craft(name, line);
+        }
         var scene = Scene(name);
         var body = scene.Instantiate<Node3D>(); foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire);
         return new Craft(name, body);

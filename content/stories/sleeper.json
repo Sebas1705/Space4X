@@ -1,0 +1,74 @@
+{
+  "id": "sleeper", "look": "cradle",
+  "name": { "en": "The one who slept", "es": "Quien dormía" },
+  "chapters": [
+    { "id": "cradle",
+      "name": { "en": "A cradle of ice", "es": "Una cuna de hielo" },
+      "text": { "en": "Under two metres of clear ice a child of no people we know is asleep. The heart beats once an hour. On the lid somebody has scratched a word with a fingernail: Nemi.", "es": "Bajo dos metros de hielo transparente duerme una niña de ningún pueblo conocido. El corazón le late una vez cada hora. En la tapa alguien ha grabado una palabra con la uña: Nemi." },
+      "answers": [
+        { "id": "wake", "label": { "en": "Wake her", "es": "Despertarla" }, "cost": 20000, "good": { "effect": "stability", "percent": 3, "days": 1440, "mark": "nemi_woken", "next": "school" }, "goodText": { "en": "She opens her eyes, looks at the doctors one by one, and asks something. Nobody understands it. Everybody remembers it.", "es": "Abre los ojos, mira a los médicos uno a uno y pregunta algo. Nadie lo entiende. Nadie lo olvida." } },
+        { "id": "study", "label": { "en": "Study her without waking her", "es": "Estudiarla sin despertarla" }, "good": { "insight": 140000, "mark": "nemi_studied", "next": "night" }, "goodText": { "en": "The ice teaches us a cold that we did not know. The heart still beats, once an hour, in a room without windows.", "es": "El hielo nos enseña un frío que no conocíamos. El corazón sigue latiendo, una vez cada hora, en una sala sin ventanas." } },
+        { "id": "leave", "label": { "en": "Let the cradle go on", "es": "Dejar que la cuna siga su viaje" }, "good": { "power": 60000, "mark": "nemi_left", "next": "empty" }, "goodText": { "en": "It leaves with our lamps fixed to its sides, so that somebody sees it sooner. It gives back more light than we gave it.", "es": "Se marcha con nuestras lámparas en los costados, para que alguien la vea antes. Devuelve más luz de la que le dimos." } }
+      ] },
+    { "id": "school", "from": 4, "to": 6, "at": "home",
+      "name": { "en": "Nemi wants to learn", "es": "Nemi quiere aprender" },
+      "text": { "en": "Nemi already speaks like anybody else in the capital, and nobody can beat her at hiding. She has asked for one teacher, only one. All of them would say yes.", "es": "Nemi ya habla como cualquiera en la capital, y nadie la gana al escondite. Ha pedido un maestro, solo uno. Todos dirían que sí." },
+      "answers": [
+        { "id": "pilot", "label": { "en": "A pilot", "es": "Una piloto" }, "good": { "effect": "speed", "percent": 4, "days": 2880, "mark": "nemi_pilot", "next": "order" }, "goodText": { "en": "Within a year she lands ships with her eyes closed. The pilots stop laughing, and start to copy her.", "es": "Al cabo de un año aterriza con los ojos cerrados. Los pilotos dejan de reírse y empiezan a copiarla." } },
+        { "id": "librarian", "label": { "en": "A librarian", "es": "Un bibliotecario" }, "good": { "insight": 110000, "mark": "nemi_scholar", "next": "map" }, "goodText": { "en": "She reads the whole archive and complains about the ending.", "es": "Se lee el archivo entero y se queja del final." } }
+      ] },
+    { "id": "night", "from": 4, "to": 6, "at": "home",
+      "name": { "en": "The room without windows", "es": "La sala sin ventanas" },
+      "text": { "en": "The guards say that somebody has written numbers on the inside of the ice. The next morning there are more. They count down, and the hand that wrote them is a small one.", "es": "Los guardias dicen que alguien ha escrito números en la cara interior del hielo. A la mañana siguiente hay más. Van hacia atrás, y la mano que los escribió es pequeña." },
+      "answers": [
+        { "id": "sorry", "label": { "en": "Open it and say sorry", "es": "Abrirla y pedir perdón" }, "good": { "effect": "stability", "percent": 4, "days": 1800, "mark": "nemi_forgave", "next": "map" }, "goodText": { "en": "She had been awake for three years. She listens to the whole apology, asks for a blanket, and then for a map.", "es": "Llevaba tres años despierta. Escucha la disculpa entera, pide una manta y después un mapa." } },
+        { "id": "record", "label": { "en": "Write the numbers down and keep quiet", "es": "Anotar los números y callar" }, "odds": 60, "good": { "insight": 200000, "mark": "nemi_kept", "next": "fleet" }, "goodText": { "en": "They are the dates of eclipses, thousands of them, none yet to come here. Our astronomers do not sleep for a month.", "es": "Son fechas de eclipses, miles, y aquí aún no ha ocurrido ninguno. Nuestros astrónomos no duermen en un mes." }, "bad": { "unrest": 8, "insight": 60000, "mark": "nemi_kept", "next": "fleet" }, "badText": { "en": "A guard tells his children, and his children tell everybody. There are candles at the door of the building, and nobody puts them out.", "es": "Un guardia se lo cuenta a sus hijos, y sus hijos a todo el mundo. Hay velas ante la puerta del edificio y nadie las apaga." } }
+      ] },
+    { "id": "empty", "from": 9, "to": 12, "at": "away",
+      "name": { "en": "The cradle comes back", "es": "La cuna vuelve" },
+      "text": { "en": "It is the same cradle: our lamps still burn on its sides. The ice is gone and the lid is open. Inside there is a drawing of our capital, seen from very near, and signed with the word that we already knew.", "es": "Es la misma cuna: nuestras lámparas aún brillan en los costados. Ya no hay hielo y la tapa está abierta. Dentro hay un dibujo de nuestra capital, vista desde muy cerca, firmado con la palabra que ya conocíamos." },
+      "answers": [
+        { "id": "trace", "label": { "en": "Trace where it came from", "es": "Seguir su rastro hacia atrás" }, "cost": 40000, "good": { "reveal": 4, "insight": 80000, "next": "fleet" }, "goodText": { "en": "It has stopped at eleven stars. In each of them somebody had oiled the hinge.", "es": "Se ha detenido en once estrellas. En todas ellas alguien había engrasado la bisagra." } },
+        { "id": "answer", "label": { "en": "Draw something back", "es": "Responder con otro dibujo" }, "good": { "effect": "growth", "percent": 5, "days": 2160, "mark": "nemi_drawn", "next": "fleet" }, "goodText": { "en": "Half a million children send one. The one that leaves in the cradle is of a dog.", "es": "Medio millón de niños envían el suyo. El que se va en la cuna es de un perro." } }
+      ] },
+    { "id": "order", "from": 8, "to": 12, "at": "away",
+      "name": { "en": "Captain Nemi says no", "es": "La capitana Nemi dice que no" },
+      "text": { "en": "A freighter without papers did not stop, and the order was to fire. Captain Nemi turned off her own guns, read the order aloud on an open channel, and waited. There were ninety families aboard.", "es": "Un carguero sin papeles no se detuvo, y la orden era disparar. La capitana Nemi apagó sus propios cañones, leyó la orden en voz alta por un canal abierto y esperó. A bordo iban noventa familias." },
+      "answers": [
+        { "id": "back", "label": { "en": "She was right", "es": "Hizo bien" }, "good": { "people": 4000, "effect": "stability", "percent": 4, "days": 2160, "mark": "nemi_trusts", "next": "fleet" }, "goodText": { "en": "The families stay. The order is written again, and shorter.", "es": "Las familias se quedan. La orden se vuelve a escribir, y más corta." } },
+        { "id": "punish", "label": { "en": "Orders are orders", "es": "Una orden es una orden" }, "good": { "effect": "attack", "percent": 6, "days": 2880, "mark": "nemi_hurt", "next": "fleet" }, "goodText": { "en": "She hands in her cap without a word. The other captains obey faster from that day, and talk less.", "es": "Entrega la gorra sin decir palabra. Los demás capitanes obedecen más deprisa desde ese día, y hablan menos." } }
+      ] },
+    { "id": "map", "from": 8, "to": 12, "at": "home",
+      "name": { "en": "Nemi draws a map", "es": "Nemi dibuja un mapa" },
+      "text": { "en": "It took her years, and it covers the floor of a hall. She has marked four hundred points. \"I was not the only one\", she says. \"I was the one who fell out.\"", "es": "Le ha llevado años y cubre el suelo de una sala. Ha marcado cuatrocientos puntos. «Yo no era la única», dice. «Era la que se cayó.»" },
+      "recall": [ { "mark": "nemi_forgave", "en": "She draws with the blanket of that night over her shoulders.", "es": "Dibuja con la manta de aquella noche sobre los hombros." } ],
+      "answers": [
+        { "id": "ships", "label": { "en": "Give her ships to look for them", "es": "Darle naves para buscarlos" }, "cost": 70000, "good": { "reveal": 6, "mark": "nemi_trusts", "next": "fleet" }, "goodText": { "en": "She leaves on a Tuesday with forty volunteers and the good telescope.", "es": "Se marcha un martes con cuarenta voluntarios y el telescopio bueno." } },
+        { "id": "print", "label": { "en": "Publish the map", "es": "Publicar el mapa" }, "good": { "insight": 150000, "next": "fleet" }, "goodText": { "en": "Now the whole galaxy looks up at the same four hundred points.", "es": "Ahora toda la galaxia mira hacia los mismos cuatrocientos puntos." } }
+      ] },
+    { "id": "fleet", "from": 14, "to": 20, "at": "away", "look": "cradles",
+      "name": { "en": "Four hundred cradles", "es": "Cuatrocientas cunas" },
+      "text": { "en": "They come in a line, one behind another, with the ice almost melted. They will not reach the next star. In each of them a heart beats once an hour.", "es": "Llegan en fila, una detrás de otra, con el hielo casi deshecho. No alcanzarán la siguiente estrella. En cada una late un corazón, una vez cada hora." },
+      "recall": [
+        { "mark": "nemi_trusts", "en": "Nemi is on the first ship that reaches them. She does not call to ask: she calls to say how many blankets.", "es": "Nemi va en la primera nave que las alcanza. No llama para preguntar: llama para decir cuántas mantas." },
+        { "mark": "nemi_hurt", "en": "Nemi left the fleet years ago. Tonight she stands at the harbour, without a cap, and looks at you.", "es": "Nemi dejó la flota hace años. Esta noche está en el puerto, sin gorra, y os mira." },
+        { "mark": "nemi_kept", "en": "The last number in the room without windows was today's date.", "es": "El último número de la sala sin ventanas era la fecha de hoy." },
+        { "mark": "nemi_drawn", "en": "The first cradle carries a drawing of a dog, worn by many hands.", "es": "La primera cuna lleva el dibujo de un perro, gastado por muchas manos." } ],
+      "answers": [
+        { "id": "nemi", "needs": "nemi_trusts", "label": { "en": "Do as Nemi says", "es": "Hacer lo que diga Nemi" }, "good": { "people": 14000, "effect": "growth", "percent": 8, "days": 3600, "mark": "sleepers_home", "next": "morning" }, "goodText": { "en": "They wake one by one, and the first thing that each of them sees is somebody who was once in their place.", "es": "Despiertan uno a uno, y lo primero que ve cada cual es a alguien que estuvo en su lugar." } },
+        { "id": "land", "label": { "en": "Wake them all here", "es": "Despertarlos a todos aquí" }, "cost": 90000, "good": { "people": 10000, "unrest": 6, "mark": "sleepers_home", "next": "morning" }, "goodText": { "en": "Four hundred thousand questions in one night, and not enough soup.", "es": "Cuatrocientas mil preguntas en una noche, y no hay sopa para todos." } },
+        { "id": "cool", "label": { "en": "Freeze them again and send them on", "es": "Volver a helarlos y dejarlos seguir" }, "good": { "insight": 160000, "power": 80000, "mark": "sleepers_gone", "next": "morning" }, "goodText": { "en": "It is done well and quickly. Nobody in the crews talks on the way back.", "es": "Se hace bien y deprisa. En el viaje de vuelta nadie habla." } }
+      ] },
+    { "id": "morning", "from": 9, "to": 14, "at": "home",
+      "name": { "en": "The morning after the ice", "es": "La mañana después del hielo" },
+      "text": { "en": "Somebody has finally read the word that was on every lid. It is not a name. It means: whoever finds this one.", "es": "Alguien ha leído por fin la palabra que había en todas las tapas. No es un nombre. Significa: quien encuentre a esta." },
+      "recall": [
+        { "mark": "sleepers_home", "en": "The sleepers have a street in the capital, and it is the only one where the lamps are left on all night.", "es": "Los durmientes tienen una calle en la capital, y es la única donde las farolas quedan encendidas toda la noche." },
+        { "mark": "sleepers_gone", "en": "The line of cradles can still be seen on clear nights, very thin, going away.", "es": "En las noches claras aún se ve la fila de cunas, muy fina, alejándose." } ],
+      "answers": [
+        { "id": "feast", "needs": "sleepers_home", "label": { "en": "Make it a holiday", "es": "Convertirlo en fiesta" }, "good": { "effect": "stability", "percent": 6 }, "goodText": { "en": "Every year, for one hour, the whole empire is silent. Then somebody laughs, and it begins.", "es": "Cada año, durante una hora, todo el imperio calla. Después alguien se ríe, y empieza." } },
+        { "id": "learn", "label": { "en": "Build ships that can sleep", "es": "Construir naves que sepan dormir" }, "cost": 110000, "good": { "effect": "supply", "percent": 15 }, "goodText": { "en": "Our crews go further than anybody, and come back younger than their children.", "es": "Nuestras tripulaciones llegan más lejos que nadie, y vuelven más jóvenes que sus hijos." } },
+        { "id": "write", "label": { "en": "Write the whole story down", "es": "Escribir la historia entera" }, "good": { "insight": 260000 }, "goodText": { "en": "It is the most borrowed book in the galaxy. The last page is blank, on purpose.", "es": "Es el libro más prestado de la galaxia. La última página está en blanco, a propósito." } }
+      ] }
+  ]
+}

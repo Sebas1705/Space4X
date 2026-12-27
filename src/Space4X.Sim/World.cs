@@ -192,7 +192,7 @@ public sealed partial class World
             if (e.Stock.Any(s => s < 0)) p.Add($"empire {i} has a negative stock");
             if (e.Alive && Colonies[e.Capital].Owner != i) p.Add($"empire {i} does not own its capital");
             if (!e.Alive && (Systems.Any(s => s.Owner == i) || Fleets.Any(f => f.Owner == i))) p.Add($"fallen empire {i} still owns something");
-            if (e.Finds.Count > MaxFinds || e.Finds.Select(f => f.System).Distinct().Count() < e.Finds.Count) p.Add($"empire {i} has too many finds");
+            if (Loose(e) > MaxFinds || e.Tales.Count(t => t.Next >= 0) > R.StoriesAtOnce || e.Tales.Select(t => t.Story).Distinct().Count() < e.Tales.Count || e.Finds.Select(f => f.System).Distinct().Count() < e.Finds.Count) p.Add($"empire {i} has too many finds");
             for (int t = 0; t < e.Techs.Length; t++) if (e.Techs[t] > 0 && Content.Rival[t] is >= 0 and var r && e.Techs[r] > 0) p.Add($"empire {i} follows two rival schools");
             if (e.Work.At >= 0 && Systems[e.Work.At].Owner != i) p.Add($"empire {i} builds in a system of another");
             if (e.Research == WorkResearch && !e.Work.Paid) p.Add($"empire {i} works on nothing");

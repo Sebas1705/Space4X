@@ -1,0 +1,66 @@
+{
+  "id": "census", "look": "probe",
+  "name": { "en": "One over", "es": "Sobra uno" },
+  "chapters": [
+    { "id": "total",
+      "name": { "en": "The exact figure", "es": "La cifra exacta" },
+      "text": { "en": "A machine counts every one of us, even those out between the stars. It catches a birth on a lift between floors and a death in a boat between banks. Its total is ours plus one. We do it again. Again one over. It asks us who it is, in the space provided for the answer.", "es": "Una máquina nos cuenta a todos, hasta a los que están de viaje entre las estrellas. Le constan un parto en un ascensor entre dos pisos y una muerte en una barca entre dos orillas. Le sale uno más que a nosotros. Repetimos. Sigue sobrando uno. En la casilla de la respuesta nos pregunta quién es." },
+      "answers": [
+        { "id": "place", "label": { "en": "Ask where the extra one lives", "es": "Preguntar dónde vive quien sobra" }, "good": { "reveal": 2, "mark": "census_place", "next": "stairs" }, "goodText": { "en": "The machine gives a perfectly good address in the capital, down to the floor. For the flat it gives a fraction.", "es": "Da una dirección de la capital con calle, número y piso. Para la letra del piso da una fracción." } },
+        { "id": "call", "label": { "en": "Ask to speak to them", "es": "Pedir que os pasen con esa persona" }, "good": { "power": 70000, "mark": "census_call", "next": "line" }, "goodText": { "en": "We get through at once. Somebody is rubbing the mouthpiece on a sleeve.", "es": "Nos ponen enseguida. Alguien frota el micro con la manga." } }
+      ] },
+    { "id": "stairs", "from": 4, "to": 6, "at": "home", "world": true,
+      "name": { "en": "Half a landing", "es": "El descansillo" },
+      "text": { "en": "The address is halfway up a flight of stairs in the telephone exchange. Under the stairs there is a stool, a tin of pastilles and a jack for a headset. The stool has a good deep dent in it.", "es": "La dirección cae a mitad de un tramo de escalera de la centralita. Debajo hay un taburete, una lata de pastillas para la garganta y una toma de auriculares. El taburete tiene un buen hoyo en el asiento." },
+      "answers": [
+        { "id": "plug", "label": { "en": "Plug in a headset", "es": "Conectar unos auriculares" }, "good": { "insight": 110000, "mark": "census_ear", "next": "queue" }, "goodText": { "en": "A woman is asking what it costs to move a telephone three doors down. She would like to know before she takes the flat.", "es": "Una mujer pregunta cuánto cuesta trasladar el teléfono tres portales más allá. Le corre prisa saberlo para dar la señal del piso." } },
+        { "id": "rent", "label": { "en": "Rent out the space", "es": "Alquilar el hueco" }, "good": { "ore": 125000, "mark": "census_shop", "next": "trade" }, "goodText": { "en": "A cobbler fits his bench in sideways. All day long he has the feeling that somebody wants him to hurry up.", "es": "Un zapatero mete el banco de lado. Se pasa el día con la sensación de que le están metiendo prisa." } }
+      ] },
+    { "id": "line", "from": 4, "to": 6, "at": "home", "world": true,
+      "name": { "en": "Please hold", "es": "Un momento, por favor" },
+      "text": { "en": "The line has been open for years. In the background a woman dictates the same two addresses to a succession of people, each a little further away. We now want very badly to know who she is.", "es": "Llevamos años al teléfono. Al fondo se oye a una mujer dictar las mismas dos direcciones a una serie de personas, cada vez más lejos. A estas alturas tenemos verdadero empeño en saber quién es." },
+      "answers": [
+        { "id": "join", "label": { "en": "Put an operator on the line", "es": "Poner a una telefonista al aparato" }, "good": { "effect": "stability", "percent": 4, "days": 2520, "mark": "census_ear", "next": "queue" }, "goodText": { "en": "She gets as far as the woman's first name, Elna, before they are both put on hold.", "es": "Consigue averiguar que se llama Elna antes de que las pongan a las dos en espera." } },
+        { "id": "meter", "label": { "en": "Find out who pays for the call", "es": "Averiguar quién paga la llamada" }, "good": { "power": 120000, "mark": "census_meter", "next": "trade" }, "goodText": { "en": "We do, by the minute. We have been getting a very decent discount since the second year.", "es": "Nosotros, por minutos. Desde el segundo año nos hacen un precio estupendo." } }
+      ] },
+    { "id": "queue", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": { "en": "First in the queue", "es": "La primera de la cola" },
+      "text": { "en": "Elna wanted her telephone moved. We find her at the new address. She has had a telephone there for thirty years. She would be glad to hang up the old one if we could tell her where it is.", "es": "Elna quería trasladar el teléfono. Damos con ella en el piso nuevo. Hace treinta años que tiene teléfono allí. Por ella, encantada de colgar el antiguo en cuanto le digamos dónde está." },
+      "answers": [
+        { "id": "trace", "odds": 70, "label": { "en": "Follow the call through every exchange", "es": "Seguir la llamada de central en central" }, "good": { "insight": 190000, "mark": "census_trace", "next": "shift" }, "goodText": { "en": "We find a coil of it in a repeater. On the way round we hear Elna, much younger, changing a three to a five.", "es": "Encontramos un trozo de llamada enrollado en un repetidor. Al dar la vuelta se oye a Elna, mucho más joven, rectificar un tres por un cinco." }, "bad": { "power": 65000, "unrest": 4, "mark": "census_cross", "next": "shift" }, "badText": { "en": "For an afternoon all calls go to Elna. She takes a few messages and then goes out.", "es": "Durante una tarde todas las llamadas van a casa de Elna. Recoge unos cuantos recados y se va a dar una vuelta." } },
+        { "id": "visit", "label": { "en": "Send someone round to keep her company", "es": "Mandar a alguien a hacerle compañía" }, "good": { "effect": "growth", "percent": 5, "days": 2880, "mark": "census_visit", "next": "shift" }, "goodText": { "en": "She gets on very well with the young man. He moves in upstairs and brings down his washing on Fridays.", "es": "Hace buenas migas con el muchacho. Él se instala en el piso de arriba y los viernes le baja la colada." } }
+      ] },
+    { "id": "trade", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": { "en": "A place for sale", "es": "Se vende la vez" },
+      "text": { "en": "People sell their places in the telephone queue. The dearest belongs to Elna, who asked for a transfer long ago and has since moved twice more. An offer for her place would buy the whole building.", "es": "Se vende la vez para que os atiendan en la centralita. La más cara es la de Elna, que pidió un traslado hace años y ya se ha mudado otras dos veces. Con lo que le ofrecen se compra la finca entera." },
+      "answers": [
+        { "id": "buy", "cost": 60000, "label": { "en": "Buy her place for the public hospitals", "es": "Comprar su vez para la sanidad pública" }, "good": { "effect": "growth", "percent": 6, "days": 3240, "mark": "census_ward", "next": "shift" }, "goodText": { "en": "The hospitals take turns being first. Elna has the lift put in at last.", "es": "Los hospitales se turnan para ser los primeros. Elna por fin pone ascensor." } },
+        { "id": "tax", "label": { "en": "Take a penny on each sale", "es": "Cobrar un céntimo por traspaso" }, "good": { "ore": 165000, "mark": "census_penny", "next": "shift" }, "goodText": { "en": "The same place changes hands all morning. By lunch we can afford another exchange.", "es": "La misma vez cambia de manos toda la mañana. A la hora de comer ya nos llega para otra centralita." } }
+      ] },
+    { "id": "shift", "from": 10, "to": 14, "at": "home", "world": true,
+      "name": { "en": "Who is holding?", "es": "¿Quién sigue a la espera?" },
+      "text": { "en": "We can hear both ends now. When Elna went to fetch a tape measure, the exchange made a copy of her to hold the line. It still does that for anyone who has to pop out. There is only room for one copy. It works in shifts.", "es": "Ya oímos los dos extremos. Cuando Elna fue a por el metro, la centralita hizo una copia de ella para que no perdiera la vez. Aún lo hace con quien tiene que salir un momento. Solo cabe una copia. Se turnan." },
+      "recall": [
+        { "mark": "census_trace", "en": "We know just where to listen for the change of voice.", "es": "Sabemos en qué punto se oye el cambio de voz." },
+        { "mark": "census_ward", "en": "Sometimes the extra person is a whole maternity ward in a very great hurry.", "es": "A veces la persona de más es toda una planta de maternidad con muchísima prisa." },
+        { "mark": "census_shop", "en": "The cobbler has been letting them use his stool on Sundays.", "es": "Los domingos el zapatero les deja el taburete." } ],
+      "answers": [
+        { "id": "hear", "needs": "census_ear", "label": { "en": "Let each copy finish speaking", "es": "Dejar que cada copia acabe de hablar" }, "good": { "insight": 200000, "effect": "stability", "percent": 4, "days": 2160, "mark": "census_voice", "next": "name" }, "goodText": { "en": "The youngest wants to know if the tooth will come out by itself. We can put him through to himself at fifty. It did.", "es": "El más pequeño quiere saber si el diente se le caerá solo. Podemos pasarle con él mismo a los cincuenta. Se le cayó." } },
+        { "id": "expand", "cost": 80000, "label": { "en": "Put in more lines", "es": "Ampliar la centralita" }, "good": { "effect": "build", "percent": 7, "days": 3240, "mark": "census_lines", "next": "name" }, "goodText": { "en": "There is room to stretch now. Several callers discover that they have elbows.", "es": "Ya hay sitio para estirarse. Varias personas descubren que tienen codos." } },
+        { "id": "ask", "label": { "en": "Ask who is on duty today", "es": "Preguntar a quién le toca hoy" }, "good": { "power": 185000, "mark": "census_today", "next": "name" }, "goodText": { "en": "A baker. He has been up since four, twice.", "es": "Un panadero. Hoy ya van dos veces que se levanta a las cuatro." } }
+      ] },
+    { "id": "name", "from": 9, "to": 12, "at": "home", "world": true,
+      "name": { "en": "A name for the extra one", "es": "Cómo se llama quien sobra" },
+      "text": { "en": "The machine has added a question. Who shall we put down for tomorrow? There is a little bustle on the line. For once somebody has asked to stay on. It is the copy of Elna. She has measured something and wants to tell us how wide it is.", "es": "La máquina añade una pregunta. ¿A quién apuntamos para mañana? Hay cierto revuelo en la línea. Por una vez alguien pide repetir turno. Es la copia de Elna. Ha medido algo y quiere decirnos cuánto mide de ancho." },
+      "recall": [
+        { "mark": "census_visit", "en": "Upstairs they still do a dark wash and a light one on Fridays.", "es": "Arriba siguen poniendo los viernes una lavadora de blanco y otra de color." },
+        { "mark": "census_voice", "en": "We know her now by the little breath she takes before a number.", "es": "La reconocemos por el poquito de aire que coge antes de decir una cifra." },
+        { "mark": "census_lines", "en": "Every line is busy passing the news along.", "es": "Todas las líneas están ocupadas pasando la noticia." } ],
+      "answers": [
+        { "id": "flat", "needs": "census_place", "label": { "en": "Give her the half landing", "es": "Adjudicarle el descansillo" }, "good": { "effect": "housing", "percent": 9 }, "goodText": { "en": "Seventy centimetres. We get a bath in by taking the feet off. The first call from the new flat is a complaint about the draught round the ankles.", "es": "Setenta centímetros. Quitándole las patas entra hasta una bañera. La primera llamada del piso nuevo es para quejarse de la corriente en los tobillos." } },
+        { "id": "marry", "needs": "census_visit", "label": { "en": "Give the two Elnas a number each", "es": "Dar un número a cada Elna" }, "good": { "effect": "growth", "percent": 8, "people": 3000 }, "goodText": { "en": "They ring each other on Fridays, about the washing. Neither will be the first to hang up, so the line has been open since.", "es": "Se llaman los viernes, por lo de la colada. Ninguna quiere ser la primera en colgar, así que la línea sigue abierta." } },
+        { "id": "count", "label": { "en": "Write the total as ours plus Elna", "es": "Apuntar: nosotros más Elna" }, "good": { "effect": "stability", "percent": 7 }, "goodText": { "en": "The machine closes the form, opens it again and corrects a comma. For the first time the sum is right.", "es": "La máquina cierra el impreso, lo vuelve a abrir y corrige una coma. Por primera vez cuadra la suma." } },
+        { "id": "hold", "label": { "en": "Take the next shift ourselves", "es": "Hacer nosotros el turno siguiente" }, "good": { "insight": 250000 }, "goodText": { "en": "Our copy is very patient. It asks us to be quick all the same, and to bring pastilles.", "es": "Nuestra copia tiene muchísima paciencia. Aun así pide que no tardemos y que traigamos pastillas." } }
+      ] }
+  ]
+}

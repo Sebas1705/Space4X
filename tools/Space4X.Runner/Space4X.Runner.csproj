@@ -5,5 +5,6 @@
     <ProjectReference Include="..\..\src\Space4X.Host\Space4X.Host.csproj" />
     <ProjectReference Include="..\..\src\Space4X.Sound\Space4X.Sound.csproj" />
     <None Include="..\..\content\core.json" Link="content\core.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\content\stories\*.json" LinkBase="content\stories" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -66,11 +66,19 @@ public class FindTests
         Refused(f.System, w.Content.Finds[f.Def].Choices.Length, Refusal.BadTarget); Refused(f.System, 0, Refusal.NoFunds);
     }
 
+    /// <summary>Gives the first empire a story in which it did what leaves a mark.</summary>
+    private static void Mark(World w, string mark)
+    {
+        for (int d = 0; d < w.Content.Finds.Length; d++) for (int c = 0; c < w.Content.Finds[d].Choices.Length; c++)
+            { var x = w.Content.Finds[d].Choices[c]; int how = x.Good.Mark == mark ? 0 : x.Bad?.Mark == mark ? 1 : -1; if (how < 0) continue; w.Empires[0].Tales.Add(new Tale { Story = w.Content.Finds[d].Story, Next = -1, Past = [d, c * 2 + how, 0] }); return; }
+        Assert.Fail(mark);
+    }
+
     [Fact] public void Every_answer_to_every_find_leaves_a_sound_world()
     {
         foreach (var d in Env.Content.Finds) for (int i = 0; i < d.Choices.Length; i++)
         {
-            var w = Env.New(); var f = Add(w, d.Id); w.Empires[0].Stock[(int)Res.Ore] = d.Choices[i].Cost;
+            var w = Env.New(); var f = Add(w, d.Id); w.Empires[0].Stock[(int)Res.Ore] = d.Choices[i].Cost; if (d.Choices[i].Needs.TrimStart('!') is { Length: > 0 } mark) Mark(w, mark);
             Assert.Equal(Refusal.None, w.Submit(new(CommandKind.Decide, 0, f.System, i)));
             Assert.Null(w.FindAt(0, f.System)); Assert.Empty(w.Problems());
         }
@@ -127,21 +135,21 @@ public class FindTests
             taken.Clear();
             foreach (var e in w.Empires)
             {
-                Assert.InRange(e.Finds.Count, 0, World.MaxFinds);
+                Assert.InRange(e.Finds.Count(f => Env.Content.Finds[f.Def].Story < 0), 0, World.MaxFinds);
                 foreach (var f in e.Finds) Assert.True(taken.Add(f.System));
             }
         });
     }
 
-    [Fact] public void An_empire_sees_every_kind_that_fits_before_any_repeats()
+    [Fact] public void An_empire_sees_every_kind_that_was_dealt_once_and_none_twice()
     {
         var w = Env.New(empires: 1); var e = w.Empires[0]; Array.Clear(e.Surveyed); e.Surveyed[w.CapitalSystem(0)] = true;
-        var unseen = Env.Content.Finds.Where(d => !d.Chain).Select(d => d.Id).ToHashSet();
+        var unseen = Env.Content.Finds.Where(d => !d.Chain && d.Story < 0 && !e.Seen[Array.IndexOf(Env.Content.Finds, d)]).Select(d => d.Id).ToHashSet(); Assert.Equal(Env.Content.Rules.FindDeck, unseen.Count);
         while (unseen.Count > 0 && w.Day < 200 * 360)
         {
             w.Steps(30);
-            foreach (var f in e.Finds) Assert.True(unseen.Remove(w.Content.Finds[f.Def].Id));
-            e.Finds.Clear();
+            foreach (var f in e.Finds) if (Env.Content.Finds[f.Def].Story < 0) Assert.True(unseen.Remove(w.Content.Finds[f.Def].Id));
+            e.Finds.Clear(); e.Tales.Clear();
         }
         Assert.Empty(unseen);
     }

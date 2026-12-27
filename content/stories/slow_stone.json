@@ -1,0 +1,59 @@
+{
+  "id": "slow_stone", "look": "drifter",
+  "name": { "en": "The slow stone", "es": "La piedra lenta" },
+  "chapters": [
+    { "id": "seen", "world": true,
+      "name": { "en": "Sixty years to go", "es": "Faltan sesenta años" },
+      "text": { "en": "A moon without a planet comes towards us, slowly, as somebody comes who knows the way. The calculation has been done four times. It will hit this world in some sixty years.", "es": "Una luna sin planeta viene hacia nosotros, despacio, como quien conoce el camino. Se ha hecho el cálculo cuatro veces. Chocará con este mundo dentro de unos sesenta años." },
+      "answers": [
+        { "id": "tell", "label": { "en": "Tell everybody today", "es": "Decírselo hoy a todo el mundo" }, "good": { "insight": 90000, "unrest": 4, "mark": "stone_told", "next": "camp" }, "goodText": { "en": "For a week nobody works. The week after, eleven thousand people volunteer.", "es": "Durante una semana nadie trabaja. A la siguiente se presentan once mil voluntarios." } },
+        { "id": "hide", "label": { "en": "Keep it secret and work quietly", "es": "Guardar el secreto y trabajar en silencio" }, "good": { "insight": 60000, "effect": "stability", "percent": 4, "days": 2160, "mark": "stone_secret", "next": "leak" }, "goodText": { "en": "Nineteen people know it. All of them start to go home later.", "es": "Lo saben diecinueve personas. Todas empiezan a volver más tarde a casa." } },
+        { "id": "later", "label": { "en": "Sixty years is a long time", "es": "Sesenta años es mucho tiempo" }, "good": { "power": 90000, "mark": "stone_ignored", "next": "tide" }, "goodText": { "en": "The report goes into a drawer. It is a good drawer: nothing that enters it is ever seen again.", "es": "El informe va a un cajón. Es un buen cajón: lo que entra en él no vuelve a verse." } }
+      ] },
+    { "id": "camp", "from": 9, "to": 12,
+      "name": { "en": "People live on it", "es": "Hay gente viviendo en ella" },
+      "text": { "en": "The volunteers landed to put engines on the stone. They have been there for ten years: they have a school, a brass band and a football team that always loses. The engines are half ready.", "es": "Los voluntarios aterrizaron para ponerle motores a la piedra. Llevan diez años allí: tienen una escuela, una banda de música y un equipo de fútbol que siempre pierde. Los motores van por la mitad." },
+      "answers": [
+        { "id": "push", "label": { "en": "Send all that they ask for", "es": "Enviarles todo lo que piden" }, "cost": 90000, "good": { "effect": "build", "percent": 6, "days": 2880, "mark": "stone_engines", "next": "turn" }, "goodText": { "en": "They had also asked for a goalkeeper.", "es": "También habían pedido un portero." } },
+        { "id": "mine", "label": { "en": "Let them pay for it with its ore", "es": "Que lo paguen con su mineral" }, "good": { "ore": 200000, "mark": "stone_mined", "next": "turn" }, "goodText": { "en": "The stone gets lighter, which helps. It also gets holes, which does not.", "es": "La piedra pesa menos, y eso ayuda. También se llena de agujeros, y eso no." } }
+      ] },
+    { "id": "leak", "from": 9, "to": 12, "at": "home",
+      "name": { "en": "Twenty people know it", "es": "Lo saben veinte" },
+      "text": { "en": "The twentieth is a girl of nine who likes telescopes. She has written to you, in pencil, with the right date and the right hour. She wants to know whether somebody is doing something.", "es": "La vigésima es una niña de nueve años a la que le gustan los telescopios. Os ha escrito, a lápiz, con la fecha y la hora exactas. Quiere saber si alguien está haciendo algo." },
+      "answers": [
+        { "id": "read", "label": { "en": "Read her letter aloud, in public", "es": "Leer su carta en público" }, "good": { "effect": "insight", "percent": 6, "days": 2880, "mark": "stone_told", "next": "turn" }, "goodText": { "en": "Nobody is angry for long with somebody who reads a letter written in pencil.", "es": "Nadie se enfada mucho tiempo con quien lee una carta escrita a lápiz." } },
+        { "id": "hire", "label": { "en": "Invite her to the secret office", "es": "Invitarla al despacho secreto" }, "good": { "insight": 150000, "mark": "stone_girl", "next": "turn" }, "goodText": { "en": "She finds an error in the third calculation. There are fifty-one years left, not fifty-three.", "es": "Encuentra un error en el tercer cálculo. Quedan cincuenta y un años, no cincuenta y tres." } }
+      ] },
+    { "id": "tide", "from": 18, "to": 24, "world": true,
+      "name": { "en": "The tides are wrong", "es": "Las mareas van mal" },
+      "text": { "en": "The sea of this world comes in twice in a morning. Children draw the sky with two moons. Somebody has found a very old report in a drawer.", "es": "El mar de este mundo sube dos veces en una mañana. Los niños dibujan el cielo con dos lunas. Alguien ha encontrado un informe muy viejo en un cajón." },
+      "answers": [
+        { "id": "rush", "label": { "en": "Do in ten years what needed sixty", "es": "Hacer en diez años lo que pedía sesenta" }, "cost": 180000, "good": { "effect": "build", "percent": 8, "days": 3600, "mark": "stone_engines", "next": "turn" }, "goodText": { "en": "It is possible. It is also the most expensive drawer in history.", "es": "Es posible. También es el cajón más caro de la historia." } },
+        { "id": "leave", "label": { "en": "Prepare to leave this world", "es": "Preparar la marcha de este mundo" }, "good": { "people": 5000, "habitability": -10, "mark": "stone_fled", "next": "turn" }, "goodText": { "en": "They take the doors with them. Nobody knows who began it, but there is not one house left with a door.", "es": "Se llevan las puertas. Nadie sabe quién empezó, pero no queda ni una casa con puerta." } }
+      ] },
+    { "id": "turn", "from": 12, "to": 17, "world": true,
+      "name": { "en": "The day of the engines", "es": "El día de los motores" },
+      "text": { "en": "Everything is ready, or as ready as it will ever be. There is only one chance to light the engines, and it lasts eleven minutes. Every screen in the empire shows the same grey stone.", "es": "Todo está listo, o tan listo como llegará a estar. Solo hay una ocasión de encender los motores, y dura once minutos. En todas las pantallas del imperio se ve la misma piedra gris." },
+      "recall": [
+        { "mark": "stone_girl", "en": "The one who gives the order once wrote to you in pencil.", "es": "Quien da la orden os escribió una vez a lápiz." },
+        { "mark": "stone_engines", "en": "The band plays while they wait. It has got no better.", "es": "La banda toca mientras esperan. No ha mejorado." },
+        { "mark": "stone_mined", "en": "The holes whistle when the engines warm up.", "es": "Los agujeros silban cuando los motores se calientan." } ],
+      "answers": [
+        { "id": "catch", "needs": "stone_engines", "label": { "en": "Do not push it away: catch it", "es": "No apartarla: atraparla" }, "cost": 60000, "good": { "habitability": 20, "effect": "stability", "percent": 6, "days": 3600, "mark": "stone_caught", "next": "moon" }, "goodText": { "en": "It slows down, it leans, it stays. That night, for the first time, this world has a moon.", "es": "Frena, se inclina, se queda. Esa noche, por primera vez, este mundo tiene luna." } },
+        { "id": "girl", "needs": "stone_girl", "label": { "en": "Trust her numbers", "es": "Fiarse de sus números" }, "good": { "habitability": 15, "insight": 160000, "mark": "stone_caught", "next": "moon" }, "goodText": { "en": "Eleven minutes, four seconds and one pencil. The stone stays as a moon, exactly where she drew it.", "es": "Once minutos, cuatro segundos y un lápiz. La piedra se queda como luna, justo donde ella la dibujó." } },
+        { "id": "push", "label": { "en": "Push it aside", "es": "Apartarla de un empujón" }, "odds": 70, "good": { "effect": "stability", "percent": 7, "days": 2880, "mark": "stone_away", "next": "moon" }, "goodText": { "en": "It passes so near that people wave at it.", "es": "Pasa tan cerca que la gente la saluda con la mano." }, "bad": { "habitability": -15, "ore": 150000, "mark": "stone_hit", "next": "moon" }, "badText": { "en": "It breaks. The large half goes by. The small half does not.", "es": "Se rompe. La mitad grande pasa de largo. La pequeña, no." } },
+        { "id": "blow", "label": { "en": "Blow it up and sweep up the pieces", "es": "Volarla y recoger los trozos" }, "good": { "ore": 240000, "habitability": -5, "mark": "stone_away", "next": "moon" }, "goodText": { "en": "It rains ore for a month. The roofs are thick by now.", "es": "Llueve mineral durante un mes. Por suerte, los tejados ya son gruesos." } }
+      ] },
+    { "id": "moon", "from": 9, "to": 14, "world": true,
+      "name": { "en": "What came inside", "es": "Lo que venía dentro" },
+      "text": { "en": "When the dust settles they find a door in the oldest rock, and behind it one room, clean, with sixty places at a table. The stone was not lost. Somebody had sent it.", "es": "Cuando se posa el polvo encuentran una puerta en la roca más antigua, y detrás una sala limpia con sesenta sitios a la mesa. La piedra no se había perdido. Alguien la envió." },
+      "recall": [
+        { "mark": "stone_caught", "en": "One place has a name on it. The name is that of this world.", "es": "Un sitio tiene un nombre puesto. Es el de este mundo." },
+        { "mark": "stone_hit", "en": "Half of the table is missing. It fell on us.", "es": "Falta media mesa. Nos cayó encima." } ],
+      "answers": [
+        { "id": "sit", "needs": "stone_caught", "label": { "en": "Sit down at the table", "es": "Sentarse a la mesa" }, "good": { "effect": "housing", "percent": 10, "insight": 120000 }, "goodText": { "en": "The lights come on, one for each guest. The walls show how to build cities inside stones.", "es": "Se encienden las luces, una por invitado. Las paredes enseñan a construir ciudades dentro de las piedras." } },
+        { "id": "copy", "label": { "en": "Copy the engines that brought it", "es": "Copiar los motores que la trajeron" }, "cost": 120000, "good": { "effect": "power", "percent": 9 }, "goodText": { "en": "They have been burning for nine thousand years on less than a lamp needs.", "es": "Llevan nueve mil años ardiendo con menos de lo que gasta una lámpara." } },
+        { "id": "seal", "label": { "en": "Lay sixty plates and close the door", "es": "Poner sesenta platos y cerrar la puerta" }, "good": { "effect": "stability", "percent": 5 }, "goodText": { "en": "Whoever comes will find the table laid. People like to know that.", "es": "Quien venga encontrará la mesa puesta. A la gente le gusta saberlo." } }
+      ] }
+  ]
+}

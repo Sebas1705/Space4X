@@ -34,6 +34,9 @@ public partial class Page : VBoxContainer
 
     public void Slide(string name, float value, Action<float> set) => Next<Slide>().Set(name, value, set);
 
+    /// <summary>The chapters of a story in a line.</summary>
+    public void Thread((string Year, string Tip, bool Good)[] past, bool now, bool over) => Next<Thread>().Set(past, now, over);
+
     private T Next<T>() where T : Control, new()
     {
         if (_at < GetChildCount() && GetChild(_at) is T t && t.GetType() == typeof(T)) { _at++; return t; }
@@ -79,7 +82,9 @@ public partial class Page : VBoxContainer
     public void Wing(int[] have, int[] plan, int empire, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Fly(have, plan, empire); }
     /// <summary>Formations to choose from.</summary>
     public void Wings(int empire, (int[] Plan, string Name)[] all, int chosen, Action<int> choose) => Next<WingRow>().Set(empire, all, chosen, choose);
-    public void Choices(params (Act Act, string Note)[] all) => Next<ChoiceRow>().Set(all);
+    public void Choices(params (Act Act, string Note)[] all) => Next<ChoiceRow>().Set([.. all.Select(x => (x.Act, "", x.Note))]);
+    /// <param name="all">Why says in gold what gave the right to it.</param>
+    public void Choices((Act Act, string Why, string Note)[] all) => Next<ChoiceRow>().Set(all);
     public void Ships(int empire, params (string Model, string Name, string Role, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
 }
 
@@ -87,10 +92,10 @@ public partial class Page : VBoxContainer
 public partial class ChoiceRow : HBoxContainer
 {
     public ChoiceRow() { SizeFlagsHorizontal = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 16); }
-    public void Set((Act Act, string Note)[] all)
+    public void Set((Act Act, string Why, string Note)[] all)
     {
-        while (GetChildCount() < all.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1 }; c.AddChild(new ButtonRow()); var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(120, 0) }; l.AddThemeFontSizeOverride("font_size", 14); l.AddThemeColorOverride("font_color", Skin.Mute); c.AddChild(l); AddChild(c); }
-        for (int i = 0; i < GetChildCount(); i++) { var c = (Control)GetChild(i); c.Visible = i < all.Length; if (!c.Visible) continue; c.GetChild<ButtonRow>(0).Set(all[i].Act); c.GetChild<Label>(1).Text = all[i].Note; }
+        while (GetChildCount() < all.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1 }; c.AddChild(new ButtonRow()); foreach (var ink in new[] { Skin.Title, Skin.Mute }) { var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(120, 0) }; l.AddThemeFontSizeOverride("font_size", 14); l.AddThemeColorOverride("font_color", ink); c.AddChild(l); } AddChild(c); }
+        for (int i = 0; i < GetChildCount(); i++) { var c = (Control)GetChild(i); c.Visible = i < all.Length; if (!c.Visible) continue; c.GetChild<ButtonRow>(0).Set(all[i].Act); var why = c.GetChild<Label>(1); why.Text = all[i].Why; why.Visible = all[i].Why.Length > 0; c.GetChild<Label>(2).Text = all[i].Note; }
     }
 }
 

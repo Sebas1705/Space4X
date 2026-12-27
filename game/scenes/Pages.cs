@@ -89,7 +89,7 @@ public partial class Main
         if (me is { Alive: true }) foreach (var x in me.Projects) if (x.Kind != ProjectKind.Colonize && x.Target == id) p.Bar(T("proj." + x.Kind, x.DaysLeft), "", 1 - x.DaysLeft / (double)Math.Max(1, x.Days), Good);
         if (me is { Alive: true } && FindAt(id) is { } find)
         {
-            var def = C.Finds[find.Def]; p.Line(); p.Model(find.Open ? def.Look : "signal", 110); p.Text(T(find.Open ? "find." + def.Id : "signal"), Skin.Gold, 19); p.Note(find.Open ? T("find.at", SystemName(v.Seed, id), find.DaysLeft) : T("signal.text", find.DaysLeft));
+            var def = C.Finds[find.Def]; p.Line(); p.Model(find.Open ? def.Look : "signal", 110); p.Text(find.Open ? StoryTexts.Say(v, me, find.Def) : T("signal"), Skin.Gold, 19); p.Note(find.Open ? T("find.at", SystemName(v.Seed, id), find.DaysLeft) : T("signal.text", find.DaysLeft));
             var see = new Act(T("find.look"), () => _map.VisitFind(id), Icon: "enter");
             if (find.Open) p.Buttons(new Act(T("find.decide"), () => OpenFind(id), On: true, Icon: "find"), see); else if (me.Projects.Any(x => x.Kind == ProjectKind.Study && x.Target == id)) p.Buttons(see); else p.Buttons(Try(T("do.study", v.Terms!.StudyDays), CommandKind.Study, id, icon: "survey"), see);
         }
@@ -372,9 +372,30 @@ public partial class Main
         }
     }
 
-    private static void NewsPage(Page p, Snapshot v)
+    private void NewsPage(Page p, Snapshot v)
     {
-        p.Title(T("news")); var lines = v.News.Reverse().Select(n => (n, text: News(v, n))).Where(x => x.text is not null).Take(40).Select(x => $"{x.n.Day / 360 + 1}: {x.text}").ToArray();
+        Stories(p, v); p.Title(T("news")); var lines = v.News.Reverse().Select(n => (n, text: News(v, n))).Where(x => x.text is not null).Take(40).Select(x => $"{x.n.Day / 360 + 1}: {x.text}").ToArray();
         p.Text(lines.Length == 0 ? T("nonews") : string.Join("\n", lines));
+    }
+
+    private int _told = -1; // the story that is open to be read again
+
+    /// <summary>The stories of the empire: how far each has come, and all that was said when it is open.</summary>
+    private void Stories(Page p, Snapshot v)
+    {
+        if (v.Me is not { Alive: true } me) return; p.Title(T("stories")); var all = me.Tales.Where(t => t.Heard).OrderBy(t => t.Over).ThenByDescending(t => t.Past.LastOrDefault()?.Day ?? 0).ToArray(); if (all.Length == 0) p.Note(T("stories.none"));
+        foreach (var t in all)
+        {
+            var s = C.Stories[t.Story]; var open = me.Finds.FirstOrDefault(f => f.Open && C.Finds[f.Def].Story == t.Story); bool read = _told == t.Story; if (!t.Over && !Low) p.Model(open is null ? s.Look : C.Finds[open.Def].Look, 96);
+            p.Text(T("story." + s.Id), Skin.Gold, 17); p.Thread([.. t.Past.Select(x => Knot(v, x))], open is not null, t.Over);
+            var again = new Act(T(read ? "stories.close" : "stories.read"), () => { _told = read ? -1 : t.Story; WriteTexts(); }, t.Past.Length > 0, read);
+            if (open is null) { p.Note(T(t.Over ? "stories.over" : "stories.goes")); p.Buttons(again); } else p.Buttons(new Act(T("find.decide"), () => OpenFind(open.System), On: true, Icon: "find"), again);
+            if (read) foreach (var x in t.Past)
+            {
+                string answer = "." + C.Finds[x.Def].Choices[x.Answer].Id; p.Text(T("stories.year", x.Day / SimHost.Year + 1, StoryTexts.Say(v, me, x.Def)), Skin.Title, 15); p.Note(StoryTexts.Say(v, me, x.Def, ".text"));
+                p.Text(StoryTexts.Say(v, me, x.Def, answer) + ". " + StoryTexts.Say(v, me, x.Def, answer + (x.Good ? ".good" : ".bad")));
+            }
+            p.Line();
+        }
     }
 }

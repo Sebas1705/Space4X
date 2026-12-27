@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Space4X.Sim;
 
 /// <summary>What an answer brings. Resources, ships and people grow with the empire (<see cref="World.FindScale"/>); an effect without days lasts for ever.</summary>
@@ -5,19 +7,29 @@ namespace Space4X.Sim;
 /// <param name="Reveal">Unknown systems nearest to the capital that become known.</param>
 /// <param name="People">People who join the capital.</param>
 /// <param name="Unrest">Percent of the loyal people of the capital who turn autonomist.</param>
-/// <param name="Next">Another find, whose signal appears elsewhere.</param>
+/// <param name="Next">Another find, whose signal appears elsewhere, or the next chapter of a story.</param>
+/// <param name="Mark">What a story remembers of it (see Stories.cs).</param>
+/// <param name="Regard">What the other empire of the story thinks of it.</param>
 public sealed record Outcome(int Power = 0, int Ore = 0, int Food = 0, int Insight = 0, Effect? Effect = null, int Percent = 0, int Days = 0, int Habitability = 0,
-    string Ship = "", int Ships = 0, int Reveal = 0, int People = 0, int Unrest = 0, string Next = "")
+    string Ship = "", int Ships = 0, int Reveal = 0, int People = 0, int Unrest = 0, string Next = "", string Mark = "", int Regard = 0)
 {
     public int Of(Res r) => r switch { Res.Power => Power, Res.Ore => Ore, Res.Food => Food, _ => Insight };
 }
 /// <param name="Cost">Ore, paid at once; it grows with the empire too.</param>
 /// <param name="Odds">Percent chance of <paramref name="Good"/>; otherwise <paramref name="Bad"/> happens.</param>
-public sealed record ChoiceDef(string Id, Outcome Good, Outcome? Bad = null, int Odds = 100, int Cost = 0);
+public sealed record ChoiceDef(string Id, Outcome Good, Outcome? Bad = null, int Odds = 100, int Cost = 0, string Needs = "");
 /// <param name="Look">The object that the player sees.</param>
 /// <param name="World">Only in systems with a world.</param>
 /// <param name="Chain">Only appears as the next step of another find.</param>
-public sealed record FindDef(string Id, string Look, ChoiceDef[] Choices, bool World = false, bool Chain = false);
+public sealed record FindDef(string Id, string Look, ChoiceDef[] Choices, bool World = false, bool Chain = false)
+{
+    /// <summary>The story of which it is a chapter, or -1; and for a chapter, when, where and with whom it comes.</summary>
+    [JsonIgnore] public int Story { get; internal init; } = -1;
+    [JsonIgnore] public int From { get; internal init; }
+    [JsonIgnore] public int To { get; internal init; }
+    [JsonIgnore] public bool Other { get; internal init; }
+    [JsonIgnore] public Place At { get; internal init; }
+}
 
 /// <summary>Something an empire has found in a system: first only a signal, and open once somebody has looked at it.</summary>
 public sealed class Find : ISynced
@@ -51,21 +63,30 @@ public sealed partial class World
 
     private bool Taken(int system) { foreach (var e in Empires) foreach (var f in e.Finds) if (f.System == system) return true; return false; }
 
-    /// <summary>A kind of find that this empire has not seen, or any once it has seen them all.</summary>
+    /// <summary>A kind of find that this empire has not seen, or -1: nothing is found twice.</summary>
     private int Pick(int id, int system)
     {
-        var e = Empires[id]; List<int> fresh = [], all = [];
+        var e = Empires[id]; List<int> fresh = [];
         for (int d = 0; d < Content.Finds.Length; d++)
         {
-            if (Content.Finds[d].Chain || (Content.Finds[d].World && Systems[system].Planets.Count == 0)) continue;
-            all.Add(d); if (!e.Seen[d]) fresh.Add(d);
+            if (Content.Finds[d].Chain || Content.Finds[d].Story >= 0 || (Content.Finds[d].World && Systems[system].Planets.Count == 0)) continue;
+            if (!e.Seen[d]) fresh.Add(d);
         }
-        var from = fresh.Count > 0 ? fresh : all; return from.Count == 0 ? -1 : from[Rng.Range(Seed, Rng.Flow.Find, system * 16L + id, Day, 0, from.Count - 1)];
+        return fresh.Count == 0 ? -1 : fresh[Rng.Range(Seed, Rng.Flow.Find, system * 16L + id, Day, 0, fresh.Count - 1)];
     }
 
     private void Discover(int id, int system, int def, bool open)
     {
-        var e = Empires[id]; if (def < 0 || e.Finds.Count >= MaxFinds || Taken(system)) return;
+        var e = Empires[id]; if (def < 0 || Loose(e) >= MaxFinds || Taken(system)) return;
+        Open(id, system, def, open);
+    }
+
+    /// <summary>Finds that belong to no story.</summary>
+    private int Loose(Empire e) { int n = 0; foreach (var f in e.Finds) if (Content.Finds[f.Def].Story < 0) n++; return n; }
+
+    private void Open(int id, int system, int def, bool open)
+    {
+        var e = Empires[id];
         e.Seen[def] = true; e.Finds.Add(new Find { System = system, Def = def, Open = open, Until = Day + (open ? 1 : 2) * R.FindDays });
         Events.Add(new(Day, open ? EventKind.Found : EventKind.Signal, id, system, def));
     }
@@ -85,13 +106,11 @@ public sealed partial class World
         foreach (var f in e.Finds.ToArray())
         {
             if (Day < f.Until || Has(e, ProjectKind.Study, f.System)) continue;
-            if (f.Open) Decide(id, f, Content.Finds[f.Def].Choices.Length - 1); else e.Finds.Remove(f);
+            if (f.Open) Decide(id, f, Content.Finds[f.Def].Choices.Length - 1); else { e.Finds.Remove(f); e.Tales.RemoveAll(t => t.Next == f.Def); } // a story that nobody heard can begin another day
         }
+        TellStories(id);
         if (Rng.Range(Seed, Rng.Flow.Find, 1_000_000L + id, Day, 1, 1200) > R.SignalPercent) return; // a percentage for each year, rolled every month
-        var places = new List<int>();
-        for (int s = 0; s < Systems.Count; s++)
-            if (e.Surveyed[s] && !Taken(s) && (Systems[s].Owner == id || (Systems[s].Owner < 0 && Systems[s].Lanes.Exists(v => Systems[v].Owner == id)))) places.Add(s);
-        if (places.Count == 0) return;
+        var places = Places(id); if (places.Count == 0) return;
         int at = places[Rng.Range(Seed, Rng.Flow.Find, 2_000_000L + id, Day, 0, places.Count - 1)]; Discover(id, at, Pick(id, at), open: false);
     }
 
@@ -99,7 +118,7 @@ public sealed partial class World
     private void Decide(int id, Find f, int choice)
     {
         var e = Empires[id]; var c = Content.Finds[f.Def].Choices[choice]; bool good = c.Bad is null || Rng.Range(Seed, Rng.Flow.Find, 3_000_000L + f.System * 64L + f.Def, id, 1, 100) <= c.Odds;
-        e.Finds.Remove(f); Bring(id, f.System, good ? c.Good : c.Bad!); Events.Add(new(Day, EventKind.Decided, id, f.System, f.Def * 100 + choice * 2 + (good ? 0 : 1)));
+        e.Finds.Remove(f); if (Content.Finds[f.Def].Story >= 0) Follow(id, f.Def, choice * 2 + (good ? 0 : 1)); Bring(id, f.System, good ? c.Good : c.Bad!); Events.Add(new(Day, EventKind.Decided, id, f.System, f.Def * 100 + choice * 2 + (good ? 0 : 1)));
     }
 
     private void Bring(int id, int system, Outcome o)
@@ -130,7 +149,7 @@ public sealed partial class World
             if (group is null) capital.Pops.Add(group = new PopGroup { Species = species, Leaning = (int)Leaning.Loyal }); group.Amount += Math.Max(1, (long)o.People * scale / 100);
         }
         if (o.Unrest > 0) foreach (var g in capital.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal && !OneMind(id, g)) Shift(capital, g, Leaning.Autonomist, g.Amount * o.Unrest / 100);
-        if (o.Next.Length > 0)
+        if (o.Next.Length > 0 && o.Next.IndexOf('.') < 0) // a chapter comes later
         {
             var places = new List<int>(); for (int s = 0; s < Systems.Count; s++) if (s != system && e.Surveyed[s] && !Taken(s) && Systems[s].Owner is var x && (x < 0 || x == id)) places.Add(s);
             if (places.Count > 0) Discover(id, places[Rng.Range(Seed, Rng.Flow.Find, 4_000_000L + id, system, 0, places.Count - 1)], Array.FindIndex(Content.Finds, d => d.Id == o.Next), open: false);

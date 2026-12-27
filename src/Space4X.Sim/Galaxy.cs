@@ -32,7 +32,7 @@ internal static class Galaxy
             }
         }
         for (int e = 0; e < setup.Empires; e++) w.FoundEmpire(e, homes[e], setup.Empires, (e + setup.FirstSpecies) % w.Content.Species.Length, e == 0 ? setup.FirstState : Rng.Range(seed, Rng.Flow.Home, e, 3, 0, w.Content.States.Length - 1));
-        w.GiveTempers(setup.Player);
+        w.GiveTempers(setup.Player); w.DealFinds();
     }
 
     private static long Dist2(StarSystem s, int x, int y) { long dx = s.X - x, dy = s.Y - y; return dx * dx + dy * dy; }

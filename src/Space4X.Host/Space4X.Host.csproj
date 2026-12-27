@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Space4X.Ai\Space4X.Ai.csproj" />
     <EmbeddedResource Include="..\..\content\core.json" LogicalName="core.json" />
+    <EmbeddedResource Include="..\..\content\stories\*.json" LogicalName="stories/%(Filename).json" />
   </ItemGroup>
 </Project>

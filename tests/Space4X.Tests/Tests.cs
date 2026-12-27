@@ -7,7 +7,7 @@ namespace Space4X.Tests;
 public static class Env
 {
     public static string ContentJson { get; } = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content", "core.json"));
-    public static Content Content { get; } = Content.FromJson(ContentJson);
+    public static Content Content { get; } = Host.SimHost.LoadContent();
     /// <summary>A world where every empire is a Ledger, the state that touches the fewest rules, so that a test of something else measures only that.</summary>
     public static World New(ulong seed = 1, int systems = 40, int empires = 2) => Alike(new(Content, new Setup(seed, systems, empires)));
     /// <summary>All empires ruled in the same way.</summary>
@@ -28,7 +28,7 @@ public static class Env
 public class DeterminismTests
 {
     // The same number must come out on Windows and Linux. Update it only when a change of rules or content is intended.
-    private const ulong Golden = 0xAD81E58B85EDE546;
+    private const ulong Golden = 0x82C29B0796ACCF12;
 
     [Fact] public void Golden_game_has_the_expected_checksum() => Assert.Equal(Golden.ToString("X16"), Env.Played(60 * 360, 12345, 100, 4).Checksum().ToString("X16"));
 
@@ -104,7 +104,7 @@ public class SaveTests
 
 public class ContentTests
 {
-    [Fact] public void Line_endings_and_spaces_do_not_change_the_hash() => Assert.Equal(Env.Content.Hash, Content.FromJson(Env.ContentJson.Replace("\n", "\r\n  ")).Hash);
+    [Fact] public void Line_endings_and_spaces_do_not_change_the_hash() => Assert.Equal(Content.FromJson(Env.ContentJson).Hash, Content.FromJson(Env.ContentJson.Replace("\n", "\r\n  ")).Hash);
 
     [Theory]
     [InlineData("\"requires\": [\"closed_ecology\"]", "\"requires\": [\"nothing\"]", "require")]
