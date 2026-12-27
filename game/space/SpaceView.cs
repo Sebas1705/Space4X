@@ -55,9 +55,21 @@ public partial class SpaceView : Control
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = _sky, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Incremental }, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.30f, .42f, .66f), AmbientLightEnergy = .55f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Sky, TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.2f, GlowEnabled = true, GlowIntensity = .5f, GlowBloom = .02f, GlowHdrThreshold = 1.05f,
         };
-        _world.AddChild(new WorldEnvironment { Environment = env }); _world.AddChild(_camera = new Camera3D { Current = true, Far = 1500 }); _world.AddChild(_stars = new GalaxyStage(_content)); _world.AddChild(_near = new SystemStage(_content, _baker) { Visible = false }); _near.Sounded += Pass;
+        _world.AddChild(new WorldEnvironment { Environment = env }); _world.AddChild(Twinkles()); _world.AddChild(_camera = new Camera3D { Current = true, Far = 1500 }); _world.AddChild(_stars = new GalaxyStage(_content, _baker)); _world.AddChild(_near = new SystemStage(_content, _baker) { Visible = false }); _near.Sounded += Pass;
         var under = new CanvasLayer { Layer = -1 }; AddChild(under); under.AddChild(_veil = new ColorRect { Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore, Visible = false });
         MouseExited += () => _hover = -1;
+    }
+
+    /// <summary>The far stars. They are points and not part of the sky, because working them out for every pixel took 8 ms on a small graphics card.</summary>
+    private static MultiMeshInstance3D Twinkles()
+    {
+        const int All = 6000; var m = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = new QuadMesh { Size = Vector2.One * 2 }, InstanceCount = All };
+        for (int i = 0; i < All; i++)
+        {
+            float y = Looks.Roll(77, i, 1) * 2 - 1, a = Looks.Roll(77, i, 2) * Mathf.Tau, r = Mathf.Sqrt(1 - y * y), bright = Mathf.Pow(Looks.Roll(77, i, 3), 6), warm = Looks.Roll(77, i, 4);
+            m.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r))); m.SetInstanceColor(i, new Color(1, .72f, .5f).Lerp(new Color(.65f, .8f, 1), warm)); m.SetInstanceCustomData(i, new Color(bright, Looks.Roll(77, i, 5), 0, 0));
+        }
+        return new MultiMeshInstance3D { Multimesh = m, MaterialOverride = Art.Shade("twinkle"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(Vector3.One * -8000, Vector3.One * 16000) };
     }
 
     // ---- going around --------------------------------------------------------------------------------------------------------

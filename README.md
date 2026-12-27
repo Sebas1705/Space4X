@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.14.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. People have not balanced it yet, and nobody new has tried the guide.
+**State: 0.15.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
 
 ## Run it
 
@@ -14,6 +14,7 @@ dotnet test -c Release                                             # rules, save
 dotnet run -c Release --project tools/Space4X.Runner -- run --games 100
 dotnet build game && godot --headless --path game --import         # once, and after changing models
 godot --path game                                                  # play
+python tools/package.py --godot <godot>                             # Windows package in artifacts/ (needs the export templates)
 godot --path game -- --check --out <folder>                        # interface self-check with screenshots
 godot --path game -- --tour --out <folder>                         # pictures of a real game
 blender -b --factory-startup -P tools/models/build.py -- game/models  # make the models again (Blender 5.3)

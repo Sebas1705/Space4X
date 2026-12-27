@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0 - 2026-12-27
+
+- A packaged game for Windows: unpack it and double-click `Space4X.exe`. There is nothing to install.
+- Choose the quality of the picture in the menu, or let the game choose what your computer can draw smoothly.
+- Space is drawn much faster at every quality.
+- Full screen with the menu, `F11` or `Alt+Enter`.
+- Tell what you think: a card asks what bored you and writes a file on your computer, with how you spent your time. Nothing is sent.
+- The button that starts a game is always in sight.
+- Saves and settings are now in `%APPDATA%\Space4X`. Those of earlier versions are copied there.
+- Saves of 0.14.0 still open.
+
 ## 0.14.0 - 2026-12-27
 
 - A late crisis: around year 100 the duskwings wake, moths of glass that live on starlight and fly to whoever shines most.

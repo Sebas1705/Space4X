@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Space4X.Host;
 
@@ -16,12 +17,41 @@ public partial class Main
         _audio.Music = Volume("music", _audio.Music); _audio.Effects = Volume("effects", _audio.Effects); var mute = f.GetValue("sound", "mute", false); _audio.Mute = mute.VariantType == Variant.Type.Bool && mute.AsBool();
         string language = f.GetValue("game", "language", "").ToString(); if (language is "es" or "en") Texts.Language = language;
         var guide = f.GetValue("game", "guide", true); _guide = guide.VariantType != Variant.Type.Bool || guide.AsBool();
+        int Level(string key) { var v = f.GetValue("picture", key, -1); return v.VariantType == Variant.Type.Int && v.AsInt32() is >= 0 and <= 2 and var n ? n : -1; }
+        _quality = Level("quality"); _found = f.GetValue("picture", "card", "").ToString() == RenderingServer.GetVideoAdapterName() ? Level("found") : -1; var full = f.GetValue("picture", "full", false); _full = full.VariantType == Variant.Type.Bool && full.AsBool();
     }
 
     private void KeepSettings()
     {
         var f = new ConfigFile(); f.SetValue("sound", "music", _audio.Music); f.SetValue("sound", "effects", _audio.Effects); f.SetValue("sound", "mute", _audio.Mute); f.SetValue("game", "language", Texts.Language); f.SetValue("game", "guide", _guide);
+        f.SetValue("picture", "quality", _quality); f.SetValue("picture", "found", _found); f.SetValue("picture", "card", RenderingServer.GetVideoAdapterName()); f.SetValue("picture", "full", _full);
         if (f.Save(SettingsPath) is var e && e != Error.Ok) GD.PushWarning("The settings were not kept: " + e);
+    }
+
+    // ---- the picture ---------------------------------------------------------------------------------------------------------
+
+    private int _quality = -1, _found = -1; private bool _full, _watch; private readonly Pace _pace = new(); // -1: the game chooses
+    private void SetPicture() => Graphics.Set(GetViewport(), _quality >= 0 ? (Graphics.Level)_quality : _found >= 0 ? (Graphics.Level)_found : Graphics.Guess);
+    private void SetQuality(int level) { _quality = level; if (level < 0) _found = -1; SetPicture(); KeepSettings(); _menu.Refresh(); }
+    private void SetFull(bool full) { _full = full; GetWindow().Mode = full ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed; }
+
+    /// <summary>Goes one level down when this computer is too slow for the one the game chose.</summary>
+    private void WatchPace(double delta)
+    {
+        if (!_watch || _quality >= 0 || Graphics.Now == Graphics.Level.Low || _loading || GetWindow().Mode == Window.ModeEnum.Minimized || !GetWindow().HasFocus()) return;
+        if (!_pace.TooSlow(delta, DisplayServer.ScreenGetRefreshRate())) return;
+        _found = (int)Graphics.Now - 1; SetPicture(); KeepSettings(); Say(Texts.Get("picture.less")); if (_shade.Visible) _menu.Refresh();
+    }
+
+    /// <summary>Before 0.15 the games were in the folder that Godot gives to projects. They are copied once, and nothing is removed there.</summary>
+    private static void Move(string to)
+    {
+        try
+        {
+            string from = System.IO.Path.Combine(OS.GetDataDir(), "Godot", "app_userdata", "Space4X"); if (!System.IO.Directory.Exists(from)) return;
+            foreach (string name in new[] { "game.sav", "autosave.sav", "settings.cfg" }) { string old = System.IO.Path.Combine(from, name), now = System.IO.Path.Combine(to, name); if (System.IO.File.Exists(old) && !System.IO.File.Exists(now)) System.IO.File.Copy(old, now); }
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { GD.PushWarning("The older games were not copied: " + e.Message); }
     }
 }
 

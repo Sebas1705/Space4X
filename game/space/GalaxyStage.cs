@@ -45,7 +45,7 @@ public partial class GalaxyStage : Node3D
         _game = v.Game; int n = v.Systems.Length; float far = v.Systems.Max(s => Mathf.Sqrt((float)s.X * s.X + (float)s.Y * s.Y)); Unit = 177 / Mathf.Sqrt(n);
         _at = [.. v.Systems.Select((s, i) => new Vector3(s.X * Radius / far, (Looks.Roll(v.Seed, i, 9) - .5f) * Unit * .35f, s.Y * Radius / far))];
         _stars.Multimesh.InstanceCount = n; _stars.Multimesh.VisibleInstanceCount = n; _fleets.Clear(); _sparks.Clear(); _owners = 0; _change = 1; _areaNow = null; _painting = null;
-        ((ShaderMaterial)_haze.MaterialOverride).SetShaderParameter("seed", Looks.Roll(v.Seed, 1) * 20);
+        _painter.Paint(Art.Shade("haze_bake", ("seed", Looks.Roll(v.Seed, 1) * 20)), new Vector2I(1024, 1024), t => ((ShaderMaterial)_haze.MaterialOverride).SetShaderParameter("mist", t), keep: true);
     }
 
     public void Show(Snapshot v)
@@ -204,7 +204,7 @@ public partial class GalaxyStage : Node3D
         }
     }
     private readonly int _stages;
-    public GalaxyStage(Content content) { _content = content; _stages = content.Rules.WorkStages; } // next to the types of warships
+    private readonly Baker _painter; public GalaxyStage(Content content, Baker painter) { _content = content; _painter = painter; _stages = content.Rules.WorkStages; } // next to the types of warships
 
     /// <summary>For every point, whose space it is and how far the nearest border is.</summary>
     private static byte[] PaintArea(Vector3[] at, int[] owner, float reach)

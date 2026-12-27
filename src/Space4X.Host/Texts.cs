@@ -143,11 +143,13 @@ public static class Texts
         ["al.win"] = ("You dominate the galaxy. You have won!", "Dominas la galaxia. ¡Has ganado!"), ["al.lose"] = ("{0} dominates the galaxy. You have lost, but you can play on.", "{0} domina la galaxia. Has perdido, pero puedes seguir jugando."), ["ok"] = ("Understood", "Entendido"),
         ["nosave"] = ("The game could not be saved. Check the free space on the disk.", "No se ha podido guardar la partida. Comprueba el espacio libre del disco."),
         ["badsave"] = ("That game cannot be opened: the file is missing, damaged or from another version", "No se puede abrir esa partida: el archivo falta, está dañado o es de otra versión"), ["peace.sent"] = ("Offer sent. They accept when the war no longer suits them.", "Oferta enviada. Aceptarán cuando la guerra ya no les convenga."),
+        ["picture"] = ("Picture", "Imagen"), ["picture.-1"] = ("Automatic", "Automática"), ["picture.0"] = ("Low", "Baja"), ["picture.1"] = ("Medium", "Media"), ["picture.2"] = ("High", "Alta"), ["full"] = ("Full screen", "Pantalla completa"),
+        ["picture.auto"] = ("The game chooses what this computer can draw smoothly", "El juego elige lo que este equipo puede dibujar con fluidez"), ["picture.tip"] = ("Lower is faster, higher is sharper", "Más baja va más rápido, más alta se ve más nítida"), ["picture.less"] = ("The picture is a little simpler now, so that it moves smoothly. You can change it in the menu", "La imagen es ahora un poco más sencilla para que se mueva con fluidez. Puedes cambiarla en el menú"),
         ["music"] = ("Music", "Música"), ["effects"] = ("Effects", "Efectos"), ["sound.off"] = ("Sound off (M)", "Sonido apagado (M)"), ["sound.on"] = ("Sound on (M)", "Sonido encendido (M)"),
         ["saved"] = ("Game saved", "Partida guardada"), ["loaded"] = ("Game loaded", "Partida cargada"), ["error"] = ("It did not work: {0}", "No ha funcionado: {0}"),
     };
 
-    static Texts() { foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); foreach (var (k, t) in SpeciesTexts.All) All.Add(k, t); foreach (var (k, t) in BannerTexts.All) All.Add(k, t); foreach (var (k, t) in SwarmTexts.All) All.Add(k, t); foreach (var (k, t) in GuideTexts.All) All.Add(k, t); }
+    static Texts() { foreach (var (k, t) in OpinionTexts.All) All.Add(k, t); foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); foreach (var (k, t) in SpeciesTexts.All) All.Add(k, t); foreach (var (k, t) in BannerTexts.All) All.Add(k, t); foreach (var (k, t) in SwarmTexts.All) All.Add(k, t); foreach (var (k, t) in GuideTexts.All) All.Add(k, t); }
 
     public static string Get(string key, params object[] args) { var (en, es) = All[key]; string s = Language == "es" ? es : en; return args.Length == 0 ? s : string.Format(System.Globalization.CultureInfo.InvariantCulture, s, args); }
 

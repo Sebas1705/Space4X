@@ -95,7 +95,7 @@ public partial class Hero : HBoxContainer
 /// <summary>A ship of the player that turns slowly, as it will be built.</summary>
 public partial class Showcase : SubViewportContainer
 {
-    private readonly SubViewport _view = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible }; private Craft? _craft; private string _key = ""; private readonly Camera3D _camera = new() { Fov = 28, KeepAspect = Camera3D.KeepAspectEnum.Width };
+    private readonly SubViewport _view = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible }; private Craft? _craft; private Vector2I _drawn; private string _key = ""; private readonly Camera3D _camera = new() { Fov = 28, KeepAspect = Camera3D.KeepAspectEnum.Width };
 
     private readonly OmniLight3D _flash = new() { OmniRange = 60, OmniAttenuation = 0, LightEnergy = 0 }; private float _react, _time = GD.Randf() * 20;
     /// <summary>Something has happened to it.</summary>
@@ -146,5 +146,7 @@ public partial class Showcase : SubViewportContainer
         for (int i = 0; i < _rest.Length && i < _wing.GetChildCount(); i++) { var c = (Node3D)_wing.GetChild(i); float s = i * 1.7f; c.Position = _rest[i] + new Vector3(.10f * Mathf.Sin(_time * .8f + s), .14f * Mathf.Sin(_time * 1.1f + s * 2), .18f * Mathf.Sin(_time * .6f + s)); c.Rotation = new Vector3(0, 0, .09f * Mathf.Sin(_time * .9f + s)); }
     }
 
-    public override void _Process(double delta) { _time += (float)delta; if (IsVisibleInTree()) Wing((float)delta); if (_craft is not null && _alive) _craft.Rotation = new Vector3(0, .5f * Mathf.Sin(_time * .33f), 0); else if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
+    public override void _Process(double delta) { if (_view.Msaa3D != Graphics.Edges) _view.Msaa3D = Graphics.Edges;
+        if (Graphics.Turns == 1) { if (_view.RenderTargetUpdateMode != SubViewport.UpdateMode.WhenVisible) _view.RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible; } else if (IsVisibleInTree() && (_view.Size != _drawn || (Engine.GetProcessFrames() + GetInstanceId() / 7) % Graphics.Turns == 0)) { _drawn = _view.Size; _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once; }
+        _time += (float)delta; if (IsVisibleInTree()) Wing((float)delta); if (_craft is not null && _alive) _craft.Rotation = new Vector3(0, .5f * Mathf.Sin(_time * .33f), 0); else if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
 }

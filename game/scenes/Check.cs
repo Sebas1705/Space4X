@@ -62,8 +62,8 @@ public partial class Main
         var args = OS.GetCmdlineUserArgs(); int at = Array.IndexOf(args, "--out"); _out = at >= 0 ? args[at + 1] : null;
         try
         {
-            DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "sound,guide,guide-sizes,roles,banners,species,play,finds,research,pacts,regions,work,swarm,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("guide", Guided), ("guide-sizes", GuidedElsewhere), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("swarm", Swarmed), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
+            await Frames(2); GD.Print(FormattableString.Invariant($"START {Time.GetTicksMsec() / 1000.0:F1} s until the menu")); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
+            string only = Arg("--only", "sound,picture,opinion,guide,guide-sizes,roles,banners,species,play,finds,research,pacts,regions,work,swarm,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("guide", Guided), ("guide-sizes", GuidedElsewhere), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("swarm", Swarmed), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed), ("cost", Cost), ("picture", Pictures), ("opinion", Opinions) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
             foreach (var (name, part) in parts) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
@@ -256,7 +256,8 @@ public partial class Main
         await Push(_findPage, Texts.Get("region.see")); await Frames(5); Expect(!_find.Visible && _map.Inside == at && _map.Near.HallAt is { } hall && (_map.GlobalPosition + _map.PositionOf(hall)).DistanceTo(_map.GetGlobalRect().GetCenter()) < 40, "one press goes to its hall"); await Picture("hall");
         await Push(_page, Texts.Get("region.listen")); int before = RegionAt(at)!.Tension; await Push(_findPage, Texts.Get($"demand.{def.Id}.{def.Answers[^1].Id}")); await Until(() => _regionDone is not null, "the answer is told at once, while paused"); Expect(RegionAt(at) is { Asks: < 0 } now && now.Tension == before - def.Answers[^1].Relief, "and the tension moved as the card had said"); await Picture("told"); await Push(_findPage, Texts.Get("ok")); Expect(!_find.Visible, "the card closes"); await Outside();
         await Push(_tabs, Texts.Get("tab.Colonies")); Expect(All<Label>(_page).Any(l => l.IsVisibleInTree() && l.Text == Texts.Get("region", name)), "the page of colonies lists it"); await Picture("page");
-        // From here on everything is refused.
+        // From here on everything is refused. It is close to its last word already: otherwise the end of the game can come first, and that depends on the clock of this computer.
+        await Stage(w => { foreach (var x in w.Empires[0].Regions) if (x.Seat == at) { x.Tension = Math.Max(x.Tension, C.Rules.RegionLast * 10 - 5); x.Answered = w.Day - C.Rules.RegionPause; } }); _host.Alerts.Clear(); CloseFind(false); await Outside();
         bool warned = false; ulong stop = Time.GetTicksMsec() + 60_000; bool Left() => Now.Empires.Any(e => e.Parent == 0);
         while (!Left() && Time.GetTicksMsec() < stop) { await Next(() => Left() || (_find.Visible && _regionAt >= 0), 45, "the next question"); if (Left()) break; if (_regionDone is not null) { CloseFind(false); continue; } if (RegionAt(_regionAt) is not { Asks: >= 0 } x) { CloseFind(false); continue; } if (x.Warned && !warned) { warned = true; await Picture("last"); } int seat = _regionAt; Order(CommandKind.AnswerRegion, seat, C.Demands[x.Asks].Answers.Length - 1); await Until(() => RegionAt(seat) is not { Asks: >= 0 }, "a refusal"); await Frames(3); CloseFind(false); }
         Expect(warned && Left(), $"a region that is never heard warns ({warned}) and then leaves ({Left()}, year {Now.Day / 360}, {Now.Me!.Systems} systems, winner {Now.Winner}, tension {string.Join("/", Now.Me.Regions.Select(r => r.Tension))})"); if (!Left()) return; var free = Now.Empires.First(e => e.Parent == 0); for (int i = 0; i < 200 && !_alert.Visible; i++) await Frames(1); Expect(_alert.Visible && _host.Speed == 0, "the game stops to tell it"); await Picture("left");
@@ -345,7 +346,7 @@ public partial class Main
 
     private async Task Speed()
     {
-        if (!_started) StartGame(new Setup(1), true); GetWindow().Size = new Vector2I(2560, 1440); SetGuide(Arg("--guide", "on") == "on");
+        if (!_started) StartGame(new Setup(1), true); Engine.MaxFps = 0; var wide = Arg("--size", "2560x1440").Split('x').Select(int.Parse).ToArray(); GetWindow().Size = new Vector2I(wide[0], wide[1]); SetGuide(Arg("--guide", "on") == "on");
         foreach (var (seed, systems, empires) in new[] { (15, 100, 4), (6, 300, 8) })
         {
             _host.AutoPause = false; _host.NewGame(new Setup((ulong)seed, systems, empires), 0, Duties.All); await Until(() => Now.Systems.Length == systems, $"{systems} systems and {empires} empires"); await Frames(3); _host.Speed = 4;

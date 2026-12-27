@@ -26,7 +26,7 @@ public partial class Main
     private bool Has(Duties d) => (_shown!.Duties & d) != 0;
 
     private void Order(CommandKind kind, int a, int b = 0, int c = 0) => Give(new(kind, _shown!.Human, a, b, c));
-    private void Give(Command c) { _given = c; _host.Submit(c); _sinceText = 1; } // its effect is shown with the next picture of the game
+    private void Give(Command c) { _diary.Order(_shown!.Day / SimHost.Year); _given = c; _host.Submit(c); _sinceText = 1; } // its effect is shown with the next picture of the game
 
     /// <summary>A button for a command: off, and explaining why, when the simulation would refuse it.</summary>
     private Act Try(string text, CommandKind kind, int a, int b = 0, string? tip = null, string? icon = null)

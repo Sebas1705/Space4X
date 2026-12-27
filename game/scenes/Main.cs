@@ -37,17 +37,17 @@ public partial class Main : Control
         _folder = check || tour ? System.IO.Directory.CreateTempSubdirectory("space4x-check").FullName : ProjectSettings.GlobalizePath("user://");
         Texts.Language = OS.GetLocaleLanguage() == "es" ? "es" : "en";
         _host = new SimHost(new Setup(1), autosave: AutosavePath);
-        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); ReadSettings(); if (check || tour) _guide = false; Build(); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
+        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); if (!check && !tour) Move(_folder); ReadSettings(); if (check || tour) { _guide = false; _quality = int.TryParse(Arg("--quality", "2"), out int q) ? q : 2; } else _watch = true; Build(); SetPicture(); if (_full) SetFull(true); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
         if (check) _ = Check(); else if (tour) _ = Tour();
     }
 
     private async void Quit(int code = 0) { await _audio.End(); GetTree().Quit(code); }
-    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Quit(); }
+    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Leave(); }
 
     public override void _ExitTree() => _host.Dispose();
 
     /// <summary>Text keeps its physical size on large screens, and the interface shrinks a little on very small ones.</summary>
-    private void FitScale() { var s = GetWindow().Size; GetWindow().ContentScaleFactor = Mathf.Clamp(Mathf.Min(s.X / 1600f, s.Y / 900f), 0.85f, 3f); }
+    private void FitScale() { var s = GetWindow().Size; GetWindow().ContentScaleFactor = Mathf.Clamp(Mathf.Min(s.X / 1600f, s.Y / 900f), 0.85f, 3f); Graphics.Fit(GetViewport()); }
 
     private void Build()
     {
@@ -77,8 +77,8 @@ public partial class Main : Control
         Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind(); BuildGuide();
 
         _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
-        _menu = new Menu(_host.Content, _audio); _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { _guest.Meet(C.Species[s].Id, 0); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
-        _shade.Resized += PlaceMenu;
+        _menu = new Menu(_host.Content, _audio) { Quality = () => _quality, Full = () => _full }; _menu.Fine += SetQuality; _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { _guest.Meet(C.Species[s].Id, 0); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
+        _shade.Resized += PlaceMenu; BuildOpinion();
     }
 
     /// <summary>In the middle of the map, below the warnings.</summary>
@@ -120,7 +120,9 @@ public partial class Main : Control
             case "save": _host.Save(SavePath); break;
             case "language": Texts.Language = Texts.Language == "es" ? "en" : "es"; _menu.Message = ""; KeepSettings(); _menu.Refresh(); _treeKey = ""; if (_shown is not null) WriteTexts(); break;
             case "sound": KeepSettings(); break;
-            case "quit": Quit(); break;
+            case "full": SetFull(!_full); KeepSettings(); _menu.Refresh(); break;
+            case "quit": Leave(); break;
+            case "say": OpenOpinion(); break;
         }
     }
 
@@ -164,6 +166,8 @@ public partial class Main : Control
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (k.Keycode == Key.M) { _audio.Mute = !_audio.Mute; KeepSettings(); if (_shade.Visible) _menu.Refresh(); else Say(Texts.Get(_audio.Mute ? "sound.off" : "sound.on")); GetViewport().SetInputAsHandled(); return; }
+        if (k.Keycode == Key.F11 || k is { Keycode: Key.Enter, AltPressed: true }) { MenuChoice("full"); GetViewport().SetInputAsHandled(); return; }
+        if (_opinion.Visible) { if (k.Keycode == Key.Escape && !_leaving) CloseOpinion(); GetViewport().SetInputAsHandled(); return; }
         if (_shade.Visible) { if (k.Keycode == Key.Escape && _started) MenuChoice("back"); return; }
         if (k.Keycode == Key.Space) _host.Speed = _host.Speed == 0 ? 2 : 0;
         else if (k.Keycode is >= Key.Key1 and <= Key.Key4) _host.Speed = (int)(k.Keycode - Key.Key0);
@@ -180,7 +184,7 @@ public partial class Main : Control
 
     public override void _Process(double delta)
     {
-        _sinceText += delta; if (_statusTime > 0 && (_statusTime -= delta) <= 0) Say("");
+        WatchPace(delta); _sinceText += delta; if (_statusTime > 0 && (_statusTime -= delta) <= 0) Say("");
         if (_host.Error != _error) { _error = _host.Error; if (_error is not null && _host.Notices.IsEmpty) Say(Texts.Get("error", _error)); }
         while (_host.Notices.TryDequeue(out var notice)) Hear(notice);
         while (_host.Refused.TryDequeue(out var no)) { _given = null; _audio.Press("ui.no"); Say(Why(no.Command, no.Refusal)); } while (_host.Heard.TryDequeue(out var cue)) _audio.Hear(cue);
@@ -188,6 +192,7 @@ public partial class Main : Control
         _map.View = _shown = now; if (other && _started || _loading && other) _audio.Galaxy(now.Seed, now.Me?.Species ?? 0); _audio.Follow(now, _started, _map.Inside, _host.Speed);
         if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; Dress(); _tab = Tab.System; Say(Texts.Get("loaded")); }
         if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askWar = _askLeave = -1; _treeKey = ""; ForgetGuide(); }
+        KeepDiary(delta, now, other);
         if (_map.Chosen.Count > 0) _map.Chosen.IntersectWith(now.Fleets.Where(f => f.Owner == now.Human).Select(f => f.Id));
         if (told && _find.Visible && _host.Alerts.TryPeek(out var answer) && answer.Kind == EventKind.Decided && answer.A == _findAt && _host.Alerts.TryDequeue(out _)) ShowDecided(answer);
         else if (told && _find.Visible && _host.Alerts.TryPeek(out answer) && answer.Kind == EventKind.RegionAnswered && answer.A == _regionAt && _host.Alerts.TryDequeue(out _)) ShowAnswered(answer);
@@ -211,7 +216,7 @@ public partial class Main : Control
         int who = e.Kind == EventKind.Joined && e.Empire == v.Human ? e.A : e.Empire; bool kind = e.Kind == EventKind.PactOffered || (e.Kind == EventKind.Victory && e.Empire == v.Human);
         if (e.Kind is EventKind.WarDeclared or EventKind.PactOffered or EventKind.Joined) _audio.Say("voice." + C.Species[v.Empires[who].Species].Id, 1.1);
         _alertWho.Set(Emblem(v, who), Texts.Empire(v, who), "", Looks.Of(who).Lightened(.15f), 54, 18, null, null); _alert.Accent = new Color(kind ? "ffd27a" : "ff8a6a"); _alert.Body = new Color(kind ? "14203a" : "2a1219");
-        var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true);
+        var ok = new Act(Texts.Get("ok"), () => _alert.Visible = false, On: true); _diary.Note(v.Day / SimHost.Year, _alertText.Text);
         if (e.Kind == EventKind.PactOffered)
         {
             if (!v.Empires[e.Empire].Offers.Contains(v.Human) || v.Can(new(CommandKind.OfferPact, v.Human, e.Empire)) != Refusal.None) { _host.Resume(); return; } // they have thought better of it, or there is no room for another partner
@@ -224,7 +229,8 @@ public partial class Main : Control
             _alertButtons.Set(Try(Texts.Get("free.let"), CommandKind.OfferPeace, e.Empire, tip: Texts.Get("free.let.tip"), icon: "peace") with { Do = () => { _alert.Visible = false; Order(CommandKind.OfferPeace, e.Empire); _host.Resume(); }, On = true },
                 new Act(Texts.Get("free.fight"), () => { _alert.Visible = false; _host.Resume(); }, Tip: Texts.Get("free.back"), Icon: "war"), new Act(Texts.Get("tab.System"), () => { _alert.Visible = false; Choose(place); _map.Centre(place); }));
         }
-        else _alertButtons.Set(place < 0 ? [ok] : [ok, new Act(Texts.Get(e.Kind is EventKind.WorkStage or EventKind.Victory ? "work.see" : e.Kind is not (EventKind.SystemTaken or EventKind.PromiseBroken) ? "show" : "tab.System"), () => { _alert.Visible = false; if (e.Kind is EventKind.WorkStage or EventKind.Victory) See(place); else { Choose(place); _map.Centre(place); } })]);
+        else if (e.Kind == EventKind.Victory && v.Human >= 0 && place < 0 || v.Me is { Alive: false } && !_said) _alertButtons.Set(ok, new Act(Texts.Get("say"), () => { _alert.Visible = false; OpenOpinion(); }));
+        else _alertButtons.Set(place < 0 ? [ok] : [ok, .. e.Kind == EventKind.Victory && v.Human >= 0 ? new[] { new Act(Texts.Get("say"), () => { _alert.Visible = false; OpenOpinion(); }) } : [], new Act(Texts.Get(e.Kind is EventKind.WorkStage or EventKind.Victory ? "work.see" : e.Kind is not (EventKind.SystemTaken or EventKind.PromiseBroken) ? "show" : "tab.System"), () => { _alert.Visible = false; if (e.Kind is EventKind.WorkStage or EventKind.Victory) See(place); else { Choose(place); _map.Centre(place); } })]);
         _alert.Visible = true; _fit = 4; Callable.From(() => { _alert.ResetSize(); PlaceAlert(); }).CallDeferred();
     }
 

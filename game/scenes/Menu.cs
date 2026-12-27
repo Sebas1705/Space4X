@@ -11,6 +11,8 @@ public partial class Menu : Glass
 {
     public event Action<Setup, bool>? Started; // true to play, false to watch
     public event Action<string>? Chosen;       // continue, back, save, load, language, quit
+    /// <summary>Another quality of the picture: -1 lets the game choose.</summary>
+    public event Action<int>? Fine; public Func<int> Quality = () => -1; public Func<bool> Full = () => false;
     public bool Playing, HasAutosave, HasSave;
     public string Message = "";
 
@@ -23,17 +25,17 @@ public partial class Menu : Glass
     private int _species, _systems = 100, _rivals = 3;
 
     private readonly Audio _audio;
-    public Menu(Content content, Audio audio) : base(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }, 24, dark: .70f)
+    public Menu(Content content, Audio audio) : base(new VBoxContainer(), 24, dark: .70f)
     {
         _content = content; _audio = audio; _seed.Text = (GD.Randi() % 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var scroll = GetChild<ScrollContainer>(0);
+        var frame = GetChild<VBoxContainer>(0); frame.AddThemeConstantOverride("separation", 10); var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; frame.AddChild(scroll);
         var all = _all = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; all.MinimumSizeChanged += () => Resettled?.Invoke(); scroll.AddChild(all); all.AddChild(_page);
-        var line = new HBoxContainer(); all.AddChild(line); line.AddChild(_seedLabel); line.AddChild(_seed); all.AddChild(_bottom);
+        var line = new HBoxContainer(); all.AddChild(line); line.AddChild(_seedLabel); line.AddChild(_seed); frame.AddChild(_bottom); // the way to begin is always in sight
     }
 
     public event Action? Resettled;
     /// <summary>The height that shows everything.</summary>
-    public float Tall => _all.GetCombinedMinimumSize().Y + 50;
+    public float Tall => _all.GetCombinedMinimumSize().Y + _bottom.GetCombinedMinimumSize().Y + 60;
     private readonly VBoxContainer _all;
     private readonly Label _seedLabel = new();
     private readonly Page _bottom = new();
@@ -44,9 +46,10 @@ public partial class Menu : Glass
         var go = new System.Collections.Generic.List<Act>();
         if (Playing) go.Add(new(Texts.Get("back"), () => Chosen?.Invoke("back"))); else if (HasAutosave) go.Add(new(Texts.Get("continue"), () => Chosen?.Invoke("continue")));
         if (Playing) go.Add(new(Texts.Get("save"), () => Chosen?.Invoke("save")));
-        go.Add(new(Texts.Get("load"), () => Chosen?.Invoke("load"), HasSave)); go.Add(new(Texts.Get("language"), () => Chosen?.Invoke("language"))); go.Add(new(Texts.Get("quit"), () => Chosen?.Invoke("quit")));
+        go.Add(new(Texts.Get("load"), () => Chosen?.Invoke("load"), HasSave)); go.Add(new(Texts.Get("language"), () => Chosen?.Invoke("language"))); go.Add(new(Texts.Get("say"), () => Chosen?.Invoke("say"))); go.Add(new(Texts.Get("quit"), () => Chosen?.Invoke("quit")));
         p.Buttons([.. go]); if (Message.Length > 0) p.Text(Message, new Color("ffcf70"));
-        p.Slide(Texts.Get("music"), _audio.Mute ? 0 : _audio.Music, v => { Hear(); _audio.Music = v; Chosen?.Invoke("sound"); }); p.Slide(Texts.Get("effects"), _audio.Mute ? 0 : _audio.Effects, v => { Hear(); _audio.Effects = v; _audio.Press("ui.star"); Chosen?.Invoke("sound"); }); p.Line();
+        p.Slide(Texts.Get("music"), _audio.Mute ? 0 : _audio.Music, v => { Hear(); _audio.Music = v; Chosen?.Invoke("sound"); }); p.Slide(Texts.Get("effects"), _audio.Mute ? 0 : _audio.Effects, v => { Hear(); _audio.Effects = v; _audio.Press("ui.star"); Chosen?.Invoke("sound"); });
+        p.Text(Texts.Get("picture")); p.Buttons([.. new[] { -1, 0, 1, 2 }.Select(n => new Act(Texts.Get("picture." + n), () => Fine?.Invoke(n), On: Quality() == n, Tip: Texts.Get(n < 0 ? "picture.auto" : "picture.tip"))), new Act(Texts.Get("full"), () => Chosen?.Invoke("full"), On: Full(), Tip: "F11")]); p.Line();
         p.Title(Texts.Get("choose"));
         p.Beings([.. _content.Species.Select(x => (x.Id, Texts.Get("being." + x.Id)))], _species, i => { _species = i; Refresh(); });
         var s = _content.Species[_species]; static string Sign(int v) => (v - 100).ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture) + " %";
