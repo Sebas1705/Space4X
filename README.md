@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.15.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
+**State: 0.16.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
 
 ## Run it
 
@@ -57,6 +57,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `guide` | Is following the guide enough to play? It compares that player with a bot and with somebody who does nothing |
 | `leaders` | How often does the leader of years 50, 75, 100 and 125 win, and what do the duskwings do? |
 | `glow` | Which light pays for an empire: its own choice, steady, veiled or a beacon? |
+| `people` | Does whom you appoint change the output of year 100 by 10 % or more? |
 | `sounds` | Is every sound clean, centred and as loud as asked? `--out <folder>` writes them, and some music, as WAV files |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 

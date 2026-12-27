@@ -19,11 +19,11 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 12 | Tutorial | One of your own people says one thing to do next, and a light leads to it | A new player ends a game without help | Done in 0.13.0 as far as a machine can tell: a player who only does what the guide says wins 26 % of 240 games, a bot 22 % and one who does nothing 0 %. No new person has tried it yet |
 | 13 | A late crisis | Duskwings fly to whoever shines most, and each empire chooses its light | The leader of year 50 wins less than half | Done in 0.14.0 in three of four kinds of galaxy: 26, 39 and 20 %. With three empires in a small galaxy it is 51 %. The 86 % once measured for year 100 was already 49 % before this row. No person has played it yet |
 | 14 | A game that a person can open and judge | A packaged game, three levels of picture, and a card that asks what bored the player | A packed game starts with two clicks, holds 16.6 ms on a modest PC, and a new player ends a game and says what bored them | **Half done in 0.15.0**: it starts with two clicks and takes 7 to 16 ms on average on integrated graphics (two compute units, 1080p, beside a fast processor). Missing: a real modest PC, and a new player who ends a game. Nobody but a person can close this row |
-| 15 | People who run the empire | Advisers are nine switches without a name or a face | Named people with a character, who grow, age and disagree; whom you appoint changes the output of year 100 by 10 % or more | **Next**, unless the first players say that something else matters more |
-| 16 | A state of your own | 4 fixed species | Choose how your empire is ruled; every choice wins 15 to 35 % and plays differently | Open |
+| 15 | People who run the empire | Advisers are nine switches without a name or a face | Named people with a character, who grow, age and disagree; whom you appoint changes the output of year 100 by 10 % or more | **Closed in 0.16.0** (ADR 21): choosing well makes 13 and 17 % more than choosing by chance |
+| 16 | A state of your own | 4 fixed species | Choose how your empire is ruled; every choice wins 15 to 35 % and plays differently | **Next**, unless the first players say that something else matters more |
 | 17 | Bargaining and a common council | One kind of pact, taken or refused | Offers with something in return, and votes that bind everybody | Open |
 | 18 | A price for generosity | Regions that get everything cost nothing measurable | Always saying yes is worse than choosing | Open since 0.8.0 |
 
 Not planned: ship designer, espionage, tactical combat, multiplayer.
 
-The figures of the column "Today" were measured on 0.2.0, except rows 1 to 14, which describe 0.15.0, and the rows from 15 on, which describe 0.14.0.
+The figures of the column "Today" were measured on 0.2.0, except rows 1 to 15, which describe 0.16.0, and the rows from 16 on, which describe 0.14.0.

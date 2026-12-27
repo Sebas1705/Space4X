@@ -47,8 +47,8 @@ public static class Guide
         if (!Has(Duties.Regions)) foreach (var r in me.Regions) if (r.Asks >= 0) for (int i = 0; i < c.Demands[r.Asks].Answers.Length; i++) if (Can(Do(CommandKind.AnswerRegion, r.Seat, i))) { yield return new("region", Ask.Order, Do(CommandKind.AnswerRegion, r.Seat, i), Free: true, Args: Place(r.Seat)); break; }
         if (!Has(Duties.People))
         {
-            for (int s = 0; s < c.Seats.Length; s++) if (Can(Do(CommandKind.Appoint, s)) && v.Options.ContainsKey(Do(CommandKind.Appoint, s))) { yield return new("seat", Ask.Order, Do(CommandKind.Appoint, s), Free: true, Args: PersonTexts.Office(s)); break; }
-            if (me.Council.A >= 0) yield return new("quarrel", Ask.Order, Do(CommandKind.TakeSide, 0), Free: true);
+            for (int s = 0; s < c.Seats.Length; s++) if (Can(Do(CommandKind.Appoint, s)) && v.Options.ContainsKey(Do(CommandKind.Appoint, s))) { yield return new("seat", Ask.Order, Do(CommandKind.Appoint, s, Math.Max(0, me.Council.Advised[s])), Free: true, Args: PersonTexts.Office(s)); break; }
+            if (me.Council.A >= 0) yield return new("quarrel", Ask.Order, Do(CommandKind.TakeSide, me.Council.Side), Free: true);
         }
         if (!Has(Duties.Diplomacy))
         {

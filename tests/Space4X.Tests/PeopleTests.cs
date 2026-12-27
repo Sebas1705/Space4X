@@ -253,7 +253,7 @@ public class PeopleTests
     {
         using var h = Host(Duties.Survey); h.Advance(First); var seen = Guide.Next(h.Current, h.Content, _ => false, 1);
         for (int i = 0; i < 12 && seen is { Id: not "seat" }; i++) { if (seen.Ask == Ask.Hand) h.Delegate(seen.Hand, true); else if (seen.Ask == Ask.Order) h.Submit(seen.Order); h.Advance(1); seen = Guide.Next(h.Current, h.Content, _ => false, 1); }
-        Assert.Equal("seat", seen?.Id); Assert.True(seen!.Free); h.Submit(seen.Order); h.Advance(0); Assert.Empty(h.Refused); Assert.Single(h.Current.Me!.Council.People);
+        Assert.Equal("seat", seen?.Id); Assert.True(seen!.Free); Assert.Equal(h.Current.Me!.Council.Advised[0], seen.Order.B); Assert.InRange(seen.Order.B, 0, 2); h.Submit(seen.Order); h.Advance(0); Assert.Empty(h.Refused); Assert.Single(h.Current.Me!.Council.People);
         Assert.NotEqual("seat", Guide.Next(h.Current, h.Content, _ => false, 1)?.Id);
     }
 

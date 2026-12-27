@@ -14,7 +14,7 @@ public partial class Main
     private async Task Swarmed()
     {
         bool Reads(Node where, string text) => All<Label>(where).Any(l => l.IsVisibleInTree() && l.Text == text); SystemStage Near() => All<SystemStage>(_map).First(); string Nest() => SystemNameOf(Now.Swarm!.Nest); var size = GetWindow().Size;
-        _host.AutoPause = false; StartGame(new Setup(323), true); _host.Delegate(Duties.All & ~Duties.Diplomacy, true); await Until(() => Now.Human == 0 && Now.Day < 60, "a game"); _host.Speed = 4; await Until(() => Now.Day > 45 * 360, "forty-five years later", 40); _host.Speed = 0; await Frames(6); _host.Alerts.Clear(); _alert.Visible = false; CloseFind(false); int home = Now.Me!.Capital;
+        _host.AutoPause = false; StartGame(new Setup(323), true); _host.Delegate(Duties.All, true); await Until(() => Now.Human == 0 && Now.Day < 60, "a game"); _host.Speed = 4; await Until(() => Now.Day > 45 * 360, "forty-five years later", 40); _host.Speed = 0; _host.Delegate(Duties.Diplomacy, false); await Until(() => (Now.Duties & Duties.Diplomacy) == 0 && Now.Me!.Alive, "diplomacy is ours, and the empire is well"); await Frames(6); _host.Alerts.Clear(); _alert.Visible = false; CloseFind(false); int home = Now.Me!.Capital;
         int Far(World w) => Enumerable.Range(0, w.Systems.Count).Where(s => w.Systems[s].Lanes.Count > 0 && !w.Systems[s].Planets.Exists(p => w.Planets[p].Colony >= 0)).MaxBy(s => w.JumpsFromCapital(0, s));
 
         // They stir: the button over the map opens the card

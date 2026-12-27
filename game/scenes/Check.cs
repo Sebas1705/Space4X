@@ -186,7 +186,7 @@ public partial class Main
     {
         const int Header = 24; string file = System.IO.Path.Combine(_folder, "stage.sav"); System.IO.File.Delete(file); _host.Speed = 0; _host.Save(file); await Until(() => System.IO.File.Exists(file), "a scene is saved"); byte[] all = await System.IO.File.ReadAllBytesAsync(file);
         World w; using (var from = new System.IO.MemoryStream(all, Header, all.Length - Header)) w = SaveGame.Read(from, C); change(w); using (var to = System.IO.File.Create(file)) { to.Write(all, 0, Header); SaveGame.Write(to, w); }
-        int fleets = w.Fleets.Count; _host.Load(file); await Until(() => Now.Day == w.Day && Now.Fleets.Length == fleets, "and set"); await Frames(6);
+        int game = Now.Game; _host.Load(file); await Until(() => Now.Game > game && _shown == Now, "and set"); await Frames(6);
     }
 
     private static void Enemies(World w, int other) { foreach (var (a, b) in new[] { (0, other), (other, 0) }) { var e = w.Empires[a]; e.AtWar[b] = true; e.Since[b] = w.Day; e.Lost[b] = 0; e.Stake[b] = w.Holds(a); } }

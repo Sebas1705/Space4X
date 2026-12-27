@@ -78,6 +78,16 @@ public sealed class Appraisal
     /// <summary>What somebody at the table is worth with a skill in hundredths and ordinary trust.</summary>
     public long Of(World w, Person p, long skill) { var t = w.TalentOf(p); long n = Value(t.Effect, (int)(t.Percent * skill / 100)); if (p.Fault >= 0) n -= Value(w.Content.Faults[p.Fault].Effect, w.Content.Faults[p.Fault].Percent); return n; }
 
+    /// <summary>What somebody who wants a chair promises over the years they can stay.</summary>
+    public long Promise(World w, Person p)
+    {
+        var rules = w.Content.Rules; long left = Math.Max(5, (rules.PersonLeast + rules.PersonMost) / 2 - w.Age(p));
+        return Of(w, p, Math.Min(World.MaxSkill * 100, p.Skill * 100 + left * 180_000 / rules.PersonMerit)) * Math.Min(left, 30);
+    }
+
+    /// <summary>What it is worth to take the side of one of two who quarrel.</summary>
+    public long Siding(World w, Person won, Person lost) { var rules = w.Content.Rules; var boon = w.Content.Creeds[won.Creed].Boon; return Value(boon.Effect, boon.Percent) + Of(w, won, won.Skill * 100) * rules.QuarrelWon / 200 - Of(w, lost, lost.Skill * 100) * rules.QuarrelLost / 200; }
+
     /// <summary>Percent of the technologies in which somebody is ahead.</summary>
     private int Ahead() { int n = 0, all = 0; for (int t = 0; t < _w.Content.Techs.Length; t++) if (!_w.Content.Techs[t].IsSchool && _e.Techs[t] < _w.Content.Techs[t].Levels) { all++; if (_w.Known(_me, t)) n++; } return all == 0 ? 0 : n * 100 / all; }
 

@@ -34,7 +34,7 @@ public partial class Main
         bool tall = Size.Y >= 760; p.Begin(); p.Title(T("seat.choose", PersonTexts.Office(seat)), new Color("ffd27a")); var gone = v.News.LastOrDefault(n => n.Kind == EventKind.PersonLeft && n.Empire == v.Human && n.A == seat && v.Day - n.Day <= C.Rules.SeatDays + 30);
         p.Text(gone.Kind == EventKind.PersonLeft ? PersonTexts.Left(gone.B) : T($"seat.{(Seat)seat}.text"), size: 16); p.Note(T("seat.days", v.Me!.Council.Waits[seat])); p.Line(); bool away = Has(Duties.People);
         p.People(v.Human, tall ? 170 : 104, [.. three.Select((h, i) => (h, PersonTexts.Name(h), Traits(h, tall), new[] { Try(T("seat.take"), CommandKind.Appoint, seat, i) is var a && away ? a with { Enabled = false, Tip = T("locked") } : a with { Do = () => { Order(CommandKind.Appoint, seat, i); CloseFind(true); _audio.Say("voice." + C.Species[h.Species].Id, .3); } } }))]);
-        p.Line(); p.Buttons(new Act(T("find.later"), () => CloseFind(true))); p.End();
+        p.Line(); if (_guide && v.Me.Council.Advised[seat] is >= 0 and var best && best < three.Length) p.Note(T("seat.advised", PersonTexts.Name(three[best]))); p.Buttons(new Act(T("find.later"), () => CloseFind(true))); p.End();
     }
 
     private void WriteQuarrel()

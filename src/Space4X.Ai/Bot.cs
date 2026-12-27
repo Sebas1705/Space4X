@@ -86,20 +86,19 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     /// <summary>Weighs what each candidate brings over the years they have left against their fault, and in a quarrel takes the side that is worth more.</summary>
     private void Appoint(World w)
     {
-        var e = w.Empires[me]; if (e.Hopefuls.Count == 0 && e.Quarrel.A < 0) return; var plan = new Appraisal(w, me, style); var rules = w.Content.Rules;
+        var e = w.Empires[me]; if (e.Hopefuls.Count == 0 && e.Quarrel.A < 0) return; var plan = new Appraisal(w, me, style);
         for (int s = 0; s < w.Content.Seats.Length; s++)
         {
             int best = -1, i = 0; long most = long.MinValue;
             foreach (var p in e.Hopefuls) if (p.Seat == s)
             {
-                long left = Math.Max(5, (rules.PersonLeast + rules.PersonMost) / 2 - w.Age(p)), worth = plan.Of(w, p, Math.Min(World.MaxSkill * 100, p.Skill * 100 + left * 180_000 / rules.PersonMerit)) * Math.Min(left, 30);
+                long worth = plan.Promise(w, p);
                 long score = style.People switch { Picks.Random => Rng.Range(w.Seed, Rng.Flow.Ai, me * 64L + s * 8 + i, w.Day, 0, 1000), Picks.Worst => -worth, _ => worth }; if (score > most) { best = i; most = score; } i++;
             }
             if (best >= 0) Do(w, CommandKind.Appoint, s, best);
         }
         if (e.Quarrel.A < 0) return; var a = w.Seated(me, e.Quarrel.A)!; var b = w.Seated(me, e.Quarrel.B)!;
-        long Side(Person won, Person lost) { var boon = w.Content.Creeds[won.Creed].Boon; return plan.Value(boon.Effect, boon.Percent) + plan.Of(w, won, won.Skill * 100) * rules.QuarrelWon / 200 - plan.Of(w, lost, lost.Skill * 100) * rules.QuarrelLost / 200; }
-        Do(w, CommandKind.TakeSide, Side(a, b) >= Side(b, a) ? 0 : 1);
+        Do(w, CommandKind.TakeSide, plan.Siding(w, a, b) >= plan.Siding(w, b, a) ? 0 : 1);
     }
 
     private void Survey(World w)

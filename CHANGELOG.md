@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.16.0 - 2026-12-27
+
+- People run your empire with you. Five chairs open over the first 16 years, and three people with a name, an age, a talent and sometimes a fault want each one.
+- What you do wins or loses their trust, and trust decides how much of their talent you get. They learn, grow old and can leave in anger.
+- Two people with opposite creeds quarrel at your table. Take a side, or offend both.
+- Living portraits, each with its own colour, build and age, in the cards and on the new page Council, which replaces Advisors.
+- Hand over the people too, if you do not want to choose them. The guide says whom it would choose.
+- The Threshold needs more insight.
+- After you lose, a message about a place still offers to show it.
+- Fixed: going from a system with the hall of a region to another one could stop the picture of the system.
+- Saves of earlier versions cannot be opened.
+
 ## 0.15.0 - 2026-12-27
 
 - A packaged game for Windows: unpack it and double-click `Space4X.exe`. There is nothing to install.
