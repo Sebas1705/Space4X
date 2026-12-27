@@ -147,7 +147,7 @@ public static class Texts
         ["saved"] = ("Game saved", "Partida guardada"), ["loaded"] = ("Game loaded", "Partida cargada"), ["error"] = ("It did not work: {0}", "No ha funcionado: {0}"),
     };
 
-    static Texts() { foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); foreach (var (k, t) in SpeciesTexts.All) All.Add(k, t); foreach (var (k, t) in BannerTexts.All) All.Add(k, t); foreach (var (k, t) in GuideTexts.All) All.Add(k, t); }
+    static Texts() { foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); foreach (var (k, t) in SpeciesTexts.All) All.Add(k, t); foreach (var (k, t) in BannerTexts.All) All.Add(k, t); foreach (var (k, t) in SwarmTexts.All) All.Add(k, t); foreach (var (k, t) in GuideTexts.All) All.Add(k, t); }
 
     public static string Get(string key, params object[] args) { var (en, es) = All[key]; string s = Language == "es" ? es : en; return args.Length == 0 ? s : string.Format(System.Globalization.CultureInfo.InvariantCulture, s, args); }
 
@@ -190,13 +190,13 @@ public static class Texts
 
     public static string? News(Snapshot s, WorldEvent e)
     {
-        string key = e is { Kind: EventKind.Victory, B: 1 } ? "ev.Victory.1" : "ev." + e.Kind; if (!All.ContainsKey(key)) return null;
+        string key = e is { Kind: EventKind.Victory, B: 1 } ? "ev.Victory.1" : e.Kind == EventKind.GlowChanged ? "ev.GlowChanged." + e.A : e is { Kind: EventKind.SwarmEnded, Empire: < 0 } ? "ev.SwarmEnded.left" : "ev." + e.Kind; if (!All.ContainsKey(key)) return null;
         if (e.Kind is EventKind.Signal or EventKind.Found or EventKind.Decided)
         {
             var f = Finds[e.Kind == EventKind.Decided ? e.B / 100 : e.B]; return Get(key, "", SystemName(s.Seed, e.A), Get("find." + f.Id), e.Kind == EventKind.Decided ? Get($"find.{f.Id}.{f.Choices[e.B % 100 / 2].Id}") : "");
         }
         if (e.Kind == EventKind.RegionAnswered) { var d = Demands[e.B / 100]; return Get(key, "", SystemName(s.Seed, e.A), Get($"demand.{d.Id}.{d.Answers[e.B % 100].Id}")); }
-        string system = e.Kind == EventKind.TechDone ? Get("tech." + TechIds[e.A]) : e.Kind is EventKind.Claimed or EventKind.SystemTaken or EventKind.WorkBegun or EventKind.WorkStage or EventKind.WorkLost or EventKind.RegionAsked or EventKind.RegionWarned or EventKind.PromiseKept or EventKind.PromiseBroken or EventKind.Seceded ? SystemName(s.Seed, e.A) : "";
+        string system = e.Kind == EventKind.TechDone ? Get("tech." + TechIds[e.A]) : e.Kind is EventKind.Claimed or EventKind.SystemTaken or EventKind.WorkBegun or EventKind.WorkStage or EventKind.WorkLost or EventKind.RegionAsked or EventKind.RegionWarned or EventKind.PromiseKept or EventKind.PromiseBroken or EventKind.Seceded or EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.StarDark or EventKind.FlockSlain or EventKind.SwarmEnded ? SystemName(s.Seed, e.A) : "";
         if (e.Kind == EventKind.TechDone && e.Empire == s.Human && e.B == SchoolLevel && Forks.Contains(e.A)) return Get(key, Empire(s, e.Empire), system, "", "", e.B) + " " + Get("school.new");
         return Get(key, Empire(s, e.Empire), system, e.Kind is EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.PactSigned or EventKind.PactEnded or EventKind.Joined ? Empire(s, e.A) : "", e.B >= 0 && e.B < s.Empires.Length ? Empire(s, e.B) : "", e.B);
     }

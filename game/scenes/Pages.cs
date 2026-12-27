@@ -66,7 +66,7 @@ public partial class Main
     private static string? FacilityIcon(string id) => FacilityIcons.FirstOrDefault(x => x.StartsWith(id + ":"))?.Split(':')[1];
 
     private static Vector3 Rgb(Color c) => new(c.R, c.G, c.B);
-    private static Sight StarSight(Snapshot v, int system) => new("orb", $"star{v.Seed}.{system}", [("star", true), ("glow", Rgb(Looks.StarTint(v.Seed, system))), ("seed", new Vector3(system, 3, 5))], []);
+    private static Sight StarSight(Snapshot v, int system) => new("orb", $"star{v.Seed}.{system}", [("star", true), ("glow", Rgb(Looks.StarTint(v.Seed, system))), ("seed", new Vector3(system, 3, 5))], [("dim", v.Systems[system].Dim / 100f)]);
     private static Sight Emblem(Snapshot v, int e) => new("emblem", $"sign{v.Seed}.{e}", [("shape", v.Empires[e].Species + e / 4 * 4), ("tint", Looks.Of(e))], [("alive", v.Empires[e].Alive ? 1f : 0f)]);
 
     private static Sight WorldSight(Snapshot v, int planet)
@@ -83,6 +83,7 @@ public partial class Main
         var s = v.Systems[id]; var me = v.Me; bool mine = me is not null && s.Owner == v.Human, known = me is null || me.Surveyed[id];
         p.Hero(StarSight(v, id), SystemName(v.Seed, id), s.Owner < 0 ? T("free") : T("owner", Empire(v, s.Owner)), Looks.Of(s.Owner).Lightened(.25f), 84, 25, () => _map.Enter(id), T("look"));
         if (_map.Inside != id) p.Buttons(new Act(T("enter"), () => _map.Enter(id), Tip: T("enter.tip"), Icon: "enter"));
+        SwarmHere(p, v, id, s);
         if (s.SiegePercent > 0 && s.SiegeBy >= 0) p.Bar(T("siege", Empire(v, s.SiegeBy), s.SiegePercent), "", s.SiegePercent / 100.0, Bad);
         if (me is { Alive: true }) foreach (var x in me.Projects) if (x.Kind != ProjectKind.Colonize && x.Target == id) p.Bar(T("proj." + x.Kind, x.DaysLeft), "", 1 - x.DaysLeft / (double)Math.Max(1, x.Days), Good);
         if (me is { Alive: true } && FindAt(id) is { } find)
@@ -338,7 +339,7 @@ public partial class Main
         foreach (var e in v.Empires)
         {
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
-            if (e.Parent >= 0) p.Note(T("free.was", Empire(v, e.Parent)));
+            if (e.Alive && v.Swarm is not null && e.Light.Glow != Glow.Steady) p.Text(T("glow.is." + (int)e.Light.Glow), GlowInk[(int)e.Light.Glow]); if (e.Parent >= 0) p.Note(T("free.was", Empire(v, e.Parent)));
             if (!e.Alive) continue; var kin = C.Species[e.Species]; bool own = e.Id == v.Human;
             p.Being(kin.Id, e.Id, own ? 170 : 110); p.Text(T("rule." + kin.Trait), new Color("ffd27a"), own ? 17 : 15); if (own) { p.Note(SpeciesTexts.Rule(C, e.Species)); RuleNow(p, v, e); }
             var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));

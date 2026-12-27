@@ -15,7 +15,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 PI = math.pi
-MATERIALS = ("hull", "dark", "paint", "glow", "window", "stone", "crystal", "silk", "leaf", "hide", "basalt", "ember", "visor")
+MATERIALS = ("hull", "dark", "paint", "glow", "window", "stone", "crystal", "silk", "leaf", "hide", "basalt", "ember", "visor", "wing", "hind", "moth", "fur", "feast", "husk", "web", "lamp")
 
 
 class Model:
@@ -739,7 +739,7 @@ def threshold(m):
 
 SHIPS = (needle, arc, aegis, explorer, freighter, station, yard, threshold)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal) + __import__("schools").schools(sys.modules[__name__]) + __import__("regions").regions(sys.modules[__name__]) + __import__("species").species(sys.modules[__name__])}
+MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal) + __import__("schools").schools(sys.modules[__name__]) + __import__("regions").regions(sys.modules[__name__]) + __import__("species").species(sys.modules[__name__]) + __import__("duskwings").duskwings(sys.modules[__name__])}
 
 
 def textures(folder):

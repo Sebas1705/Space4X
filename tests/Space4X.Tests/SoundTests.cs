@@ -29,12 +29,14 @@ public class SoundTests
             {
                 EventKind.PactOffered => new(1, kind, 1, 0, 2),
                 EventKind.Seceded => new(1, kind, 1, 2, 0),
+                EventKind.GlowChanged => new(1, kind, 1, (int)Glow.Beacon),
                 _ => new(1, kind, 0, 2, 2),
             };
             Check(e, "event." + kind, kind == EventKind.Battle);
         }
         Check(new(1, EventKind.SystemTaken, 1, 2, 0), "event.SystemLost");
         Check(new(1, EventKind.Decided, 0, 2, 3), "event.DecidedBadly");
+        Check(new(1, EventKind.SwarmEnded, -1, 2, 0), "event.SwarmLeft");
         Check(new(1, EventKind.Victory, 1, 2, 2), "event.Defeat");
         foreach (string id in ids) if (id.StartsWith("order.") || id.StartsWith("event.")) Assert.Contains(id, used);
     }
@@ -46,7 +48,7 @@ public class SoundTests
             var rival = new WorldEvent(1, kind, 1, 2, 2);
             if (kind is EventKind.Surveyed or EventKind.Claimed or EventKind.Colonized or EventKind.TechDone or EventKind.Signal or EventKind.Found or EventKind.Decided
                 or EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.PactOffered or EventKind.PactSigned or EventKind.PactEnded or EventKind.Joined
-                or EventKind.Battle or EventKind.SystemTaken or EventKind.WorkLost or EventKind.Seceded || kind.ToString().StartsWith("Region") || kind.ToString().StartsWith("Promise"))
+                or EventKind.Battle or EventKind.SystemTaken or EventKind.WorkLost or EventKind.Seceded or EventKind.StarDark or EventKind.FlockSlain || kind.ToString().StartsWith("Region") || kind.ToString().StartsWith("Promise"))
                 Assert.Null(Hearing.Of(rival, 0, false));
             string? heard = Hearing.Of(rival, -1, false);
             if (kind is EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.SystemTaken or EventKind.EmpireFell or EventKind.Victory)

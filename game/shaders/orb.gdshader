@@ -2,14 +2,15 @@ shader_type canvas_item;
 render_mode unshaded;
 // A small live world, or a star, for the panels: it turns, and its clouds, cities and fires are those of the game.
 #include "world.gdshaderinc"
-uniform bool star; uniform vec3 glow = vec3(.1, .25, .62); uniform float people; uniform float fire; uniform float lit = 1.;
+uniform bool star; uniform vec3 glow = vec3(.1, .25, .62); uniform float people; uniform float fire; uniform float lit = 1.; uniform float dim;
 void fragment() {
 	vec2 q = (UV * 2. - 1.) * 1.22; float r = length(q), px = fwidth(r); vec3 c = vec3(0.); float a = 0.;
 	if (star) {
 		float ang = atan(q.y, q.x), f = fbm(vec3(cos(ang), sin(ang), TIME * .15) * 2.4, 4); q /= .72; r /= .72;
 		vec3 n = vec3(q, sqrt(max(0., 1. - r * r))), o = vec3(n.x * cos(TIME * .12) + n.z * sin(TIME * .12), n.y, n.z * cos(TIME * .12) - n.x * sin(TIME * .12));
 		float w = fbm(o * 3. + TIME * .06, 4), heat = (.5 + .8 * ridge(o * 5. + w * 2., 4)) * mix(.6, 1.15, sqrt(n.z)), in_ = smoothstep(1. + px, 1. - px, r), out_ = exp(-(r - 1.) * 5.) * (.4 + f) * smoothstep(1.66, 1.1, r);
-		c = mix(glow * out_ * 1.2, mix(glow * glow, mix(glow, vec3(1.), .5), clamp(heat, 0., 1.)) * (.5 + .7 * heat), in_); a = max(in_, clamp(out_, 0., 1.));
+		c = mix(glow * out_ * 1.2, mix(glow * glow, mix(glow, vec3(1.), .5), clamp(heat, 0., 1.)) * (.5 + .7 * heat), in_);
+		float crust = smoothstep(0., .3, dim) * smoothstep(.98 - dim, 1.28 - dim, fbm(o * 1.8 + 3., 3) * 1.4 + smoothstep(.8, 1., dim)); c = mix(c, mix(vec3(1., .2, .05) * out_ * .5, vec3(1., .22, .04) * pow(clamp(ridge(o * 4. + w, 4), 0., 1.), 3.) * 2. + .02, in_), max(crust * in_, dim * (1. - in_))); a = max(in_, clamp(out_, 0., 1.));
 	} else {
 		vec3 sun = normalize(vec3(-.62, -.42, .62)); float disc = smoothstep(1. + px, 1. - px, r);
 		if (disc > 0.) {

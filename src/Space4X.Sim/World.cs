@@ -1,7 +1,8 @@
 namespace Space4X.Sim;
 
 public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided, PactOffered, PactSigned, PactEnded, Joined, WorkBegun, WorkStage, WorkLost,
-    RegionAsked, RegionWarned, RegionAnswered, PromiseKept, PromiseBroken, Seceded }
+    RegionAsked, RegionWarned, RegionAnswered, PromiseKept, PromiseBroken, Seceded,
+    SwarmStirred, SwarmWoke, StarDark, FlockSlain, SwarmEnded, GlowChanged }
 /// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
@@ -44,7 +45,7 @@ public sealed partial class World
     private void Sync(Archive a)
     {
         a.Sync(ref Seed); a.Sync(ref Day); a.Sync(ref NextFleet); a.Sync(ref Winner); a.Sync(ref WonBy);
-        a.Sync(Systems); a.Sync(Planets); a.Sync(Colonies); a.Sync(Empires); a.Sync(Fleets);
+        a.Sync(Systems); a.Sync(Planets); a.Sync(Colonies); a.Sync(Empires); a.Sync(Fleets); Swarm.Sync(a);
     }
 
     public byte[] StateBytes()
@@ -150,7 +151,7 @@ public sealed partial class World
     }
 
     /// <summary>Borders are closed in peace: a fleet may enter free space, its own systems and those of a partner or an enemy.</summary>
-    public bool MayEnter(int empire, int system) { int o = Systems[system].Owner; return o < 0 || o == empire || AtWar(empire, o) || Allied(empire, o); }
+    public bool MayEnter(int empire, int system) { int o = Systems[system].Owner; return o < 0 || o == empire || AtWar(empire, o) || Allied(empire, o) || Carries(empire); }
 
     /// <summary>Shortest way by distance, without the start; null when there is none.</summary>
     public List<int>? Route(int empire, int from, int to)
@@ -165,7 +166,7 @@ public sealed partial class World
             if (u == to) break;
             foreach (int v in Systems[u].Lanes)
             {
-                if (!trapped && !MayEnter(empire, v)) continue;
+                if ((!trapped && !MayEnter(empire, v)) || (SwarmAwake && v == Swarm.Nest && v != to)) continue; // nobody passes the nest
                 long d = dist[u] + Distance(u, v);
                 if (d < dist[v]) { dist[v] = d; prev[v] = u; q.Enqueue(v, (d, v)); }
             }
@@ -195,8 +196,10 @@ public sealed partial class World
             for (int j = 0; j < Empires.Count; j++) if (e.Pact[j] != Empires[j].Pact[i] || (e.Pact[j] > 0 && (e.AtWar[j] || !e.Alive))) p.Add($"the pact between {i} and {j} is broken");
             if (new[] { e.AtWar.Length, e.PeaceOffer.Length, e.Pact.Length, e.PactOffer.Length, e.Stake.Length, e.Lost.Length, e.Helping.Length, e.Since.Length }.Any(n => n != Empires.Count)) p.Add($"empire {i} does not know everybody");
             if (e.Regions.Any(r => r.Tension is < 0 or > 1000 || r.Asks >= Content.Demands.Length) || e.Regions.Select(r => r.Seat).Distinct().Count() < e.Regions.Count || (!e.Alive && e.Regions.Count > 0)) p.Add($"empire {i} has impossible regions");
+            if (e.Glow is < 0 or > 2 || (e.Glow != 0 && !SwarmUp)) p.Add($"empire {i} has an impossible light");
             if (Pacts(i) > MaxPacts) p.Add($"empire {i} has too many pacts");
         }
+        if (Swarm.Flocks.Exists(f => f.Life <= 0) || Systems.Exists(s => s.Dim is < 0 or > 1000) || (SwarmAwake && (Swarm.Brood <= 0 || Systems[Swarm.Nest].Owner >= 0))) p.Add("the duskwings are impossible");
         foreach (var c in Colonies)
         {
             if (c.Owner != Systems[Planets[c.Planet].System].Owner) p.Add($"colony on planet {c.Planet} and its system have different owners");

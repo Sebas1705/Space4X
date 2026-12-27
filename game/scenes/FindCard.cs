@@ -10,7 +10,7 @@ namespace Space4X.Game;
 /// <summary>The card over the map that shows a find, asks what to do with it and then tells what came of it.</summary>
 public partial class Main
 {
-    private readonly Page _findPage = new() { CustomMinimumSize = new Vector2(480, 0) }; private Glass _find = null!; private int _findAt = -1; private WorldEvent? _findDone;
+    private int _findFit; private readonly Page _findPage = new() { CustomMinimumSize = new Vector2(480, 0) }; private Glass _find = null!; private int _findAt = -1; private WorldEvent? _findDone;
 
     private void BuildFind()
     {
@@ -22,17 +22,17 @@ public partial class Main
     private FindView? _sample; // the self-check looks at every find with it
     private FindView? FindAt(int system) => _sample ?? _shown?.Me?.Finds.FirstOrDefault(f => f.System == system);
 
-    private void OpenFind(int system) { if (FindAt(system) is not { Open: true }) return; _regionAt = -1; _regionDone = null; _findAt = system; _findDone = null; _findPage.Arrive(); _find.Visible = true; WriteFind(); }
-    private void CloseFind(bool resume) { _find.Visible = false; _findAt = _regionAt = -1; _findDone = _regionDone = null; if (resume && _host.Alerts.IsEmpty) _host.Resume(); }
+    private void OpenFind(int system) { if (FindAt(system) is not { Open: true }) return; _swarm = false; _regionAt = -1; _regionDone = null; _findAt = system; _findDone = null; _findPage.Arrive(); _find.Visible = true; WriteFind(); }
+    private void CloseFind(bool resume) { _find.Visible = _swarm = false; _swarmDone = null; _findAt = _regionAt = -1; _findDone = _regionDone = null; if (resume && _host.Alerts.IsEmpty) _host.Resume(); }
 
     /// <summary>What an answer brought.</summary>
-    private void ShowDecided(WorldEvent e) { _regionAt = -1; _regionDone = null; _findAt = e.A; _findDone = e; _findPage.Arrive(); _find.Visible = true; WriteFind(); _findPage.React(e.B % 2 == 0 ? Good : Bad); }
+    private void ShowDecided(WorldEvent e) { _swarm = false; _regionAt = -1; _regionDone = null; _findAt = e.A; _findDone = e; _findPage.Arrive(); _find.Visible = true; WriteFind(); _findPage.React(e.B % 2 == 0 ? Good : Bad); }
 
     private void VisitFind(int system) { _map.Selected = system; SetTab(Tab.System); _map.VisitFind(system); WriteTexts(); }
 
     private void WriteFind()
     {
-        if (!_find.Visible) return; if (_regionAt >= 0) { WriteRegion(); Callable.From(() => { _find.ResetSize(); PlaceFind(); }).CallDeferred(); return; } var v = _shown!; var p = _findPage; int at = _findAt; string place = Texts.SystemName(v.Seed, at);
+        _findPage.CustomMinimumSize = new Vector2(_swarm && _swarmDone is null ? 860 : 480, 0); if (!_find.Visible) return; if (_swarm || _regionAt >= 0) { if (_swarm) { WriteSwarm(); _findFit = 4; } else WriteRegion(); Callable.From(() => { _find.ResetSize(); PlaceFind(); }).CallDeferred(); return; } var v = _shown!; var p = _findPage; int at = _findAt; string place = Texts.SystemName(v.Seed, at);
         if (_findDone is { } done)
         {
             var def = C.Finds[done.B / 100]; var c = def.Choices[done.B % 100 / 2]; bool good = done.B % 2 == 0; string key = "find." + def.Id; p.Begin();

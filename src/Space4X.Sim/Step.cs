@@ -6,7 +6,7 @@ public sealed partial class World
     public void Step()
     {
         Day++;
-        MoveFleets(); Supply(); Battles(); Sieges(); Projects();
+        MoveFleets(); Supply(); Battles(); Swarming(); Sieges(); Projects();
         for (int i = 0; i < Colonies.Count; i++)
         {
             var c = Colonies[i];
@@ -35,6 +35,7 @@ public sealed partial class World
             f.System = f.Path[0]; f.Path.RemoveAt(0);
             // A fleet cannot slip past a waiting enemy.
             foreach (var o in Fleets) if (!o.Moving && o.System == f.System && AtWar(o.Owner, f.Owner)) { f.Path.Clear(); break; }
+            if (SwarmAwake && SwarmAt(f.System) > 0) f.Path.Clear();
         }
     }
 
@@ -53,7 +54,7 @@ public sealed partial class World
         int b = R.SystemSupply * (100 + Bonus(empire, Effect.Supply)) / 100;
         var s = Systems[system];
         if (s.Owner == empire) { foreach (int p in s.Planets) if (Planets[p].Colony >= 0) return b * 4; return b * 2; }
-        if (Allied(empire, s.Owner)) return b;
+        if (Allied(empire, s.Owner) || Carries(empire)) return b;
         foreach (int v in s.Lanes) if (Systems[v].Owner == empire) return b;
         return 0;
     }
@@ -118,8 +119,7 @@ public sealed partial class World
                 long hull = 0;
                 for (int d = 0; d < n; d++) if (AtWar(a, d)) for (int t = 0; t < types; t++) hull += ships[d, t] * HullOf(d, t);
                 if (hull == 0) continue;
-                int luck = Rng.Range(Seed, Rng.Flow.Battle, place * 64L + a, Day, 80, 120);
-                long factor = (100L + Bonus(a, Effect.Attack) + (Systems[place].Owner == a ? 0 : Bonus(a, Effect.Raid))) * luck / 100 * (200 * size[a] - 100 * hungry[a]) / (200 * size[a]) * Paid(a) / 100 * (Systems[place].Owner == a ? R.DefenderPercent * (100 + Bonus(a, Effect.Bastion)) / 100 : 100) / 100;
+                long factor = Force(a, place, size[a], hungry[a]);
                 for (int s = 0; s < types; s++)
                 {
                     if (ships[a, s] == 0) continue;
@@ -145,6 +145,13 @@ public sealed partial class World
             if (Day % 10 == 0) Events.Add(new(Day, EventKind.Battle, -1, place));
         }
         RemoveEmptyFleets();
+    }
+
+    /// <summary>What an empire makes of its attack today, in hundredths: technology, luck, hunger, pay and the ground it fights on.</summary>
+    private long Force(int a, int place, int size, int hungry)
+    {
+        int luck = Rng.Range(Seed, Rng.Flow.Battle, place * 64L + a, Day, 80, 120);
+        return (100L + Bonus(a, Effect.Attack) + (Systems[place].Owner == a ? 0 : Bonus(a, Effect.Raid))) * luck / 100 * (200 * size - 100 * hungry) / (200 * size) * Paid(a) / 100 * (Systems[place].Owner == a ? R.DefenderPercent * (100 + Bonus(a, Effect.Bastion)) / 100 : 100) / 100;
     }
 
     /// <summary>Percent of strength and output left when the empire cannot pay its power bill.</summary>
@@ -228,7 +235,7 @@ public sealed partial class World
                         if (FindAt(id, p.Target) is { } find) { find.Open = true; find.Until = Day + R.FindDays; Events.Add(new(Day, EventKind.Found, id, p.Target, find.Def)); }
                         break;
                     case ProjectKind.Claim:
-                        if (Systems[p.Target].Owner >= 0) { e.Stock[(int)Res.Ore] += R.ClaimCost; break; } // someone was faster
+                        if (Systems[p.Target].Owner >= 0 || (SwarmUp && p.Target == Swarm.Nest)) { e.Stock[(int)Res.Ore] += R.ClaimCost; break; } // someone was faster
                         Systems[p.Target].Owner = id; Events.Add(new(Day, EventKind.Claimed, id, p.Target));
                         break;
                     case ProjectKind.Colonize:
@@ -293,6 +300,8 @@ public sealed partial class World
             c.LastOutput[res] += workers * def.PerWorker / 1000 * score / 100 * planet.Richness[res] / 100
                 * (100 + Bonus(c.Owner, (Effect)res)) / 100 * (50 + c.Stability / 2) / 100 * Paid(c.Owner) / 100;
         }
+        int dim = Systems[planet.System].Dim, lit = (1000 - dim * R.SwarmDark / 100) * (e.Glow == (int)Glow.Veiled ? 100 - R.VeilCost : 100) / 100;
+        if (lit < 1000) for (int r = 0; r < c.LastOutput.Length; r++) c.LastOutput[r] = c.LastOutput[r] * lit / 1000;
         c.Unemployed = Math.Max(0, people - jobs);
         int kept = KeptAt(planet.System); // what a region keeps for itself
         for (int r = 0; r < c.LastOutput.Length; r++) Gain(e, (Res)r, c.LastOutput[r] * (100 - kept) / 100);
@@ -310,14 +319,14 @@ public sealed partial class World
         foreach (var g in c.Pops) all += g.Amount;
         foreach (var g in c.Pops)
         {
-            if (EatsOre(g.Species) ? noOre : noFood) { if (all > 500) g.Amount -= g.Amount / 100; continue; }
+            if ((EatsOre(g.Species) ? noOre : noFood) || dim >= Dark) { if (all > 500) g.Amount -= g.Amount / 100; continue; }
             if (all >= room) { if (all > room + room / 20) g.Amount -= g.Amount / 200; continue; }
             g.Amount += g.Amount * R.GrowthPerMille / 1000 * Content.Species[g.Species].Growth / 100 * (100 + Bonus(c.Owner, Effect.Growth)) / 100 * (room - all) / room;
         }
 
         // Mood: distance and autonomists lower stability; low stability makes more autonomists.
         long rebels = 0, total = 0; foreach (var g in c.Pops) { total += g.Amount; if (g.Leaning == (int)Leaning.Autonomist) rebels += g.Amount; }
-        int mood = 100 - (int)(rebels * 50 / total) * (100 - Bonus(c.Owner, Effect.Welcome)) / 100 - Math.Min(40, 3 * JumpsFromCapital(c.Owner, planet.System)) * (100 - Bonus(c.Owner, Effect.Reach)) / 100 + Bonus(c.Owner, Effect.Stability) - (starving ? 25 : 0) - (int)(c.Unemployed * 20 / total);
+        int mood = 100 - (int)(rebels * 50 / total) * (100 - Bonus(c.Owner, Effect.Welcome)) / 100 - Math.Min(40, 3 * JumpsFromCapital(c.Owner, planet.System)) * (100 - Bonus(c.Owner, Effect.Reach)) / 100 + Bonus(c.Owner, Effect.Stability) - (starving ? 25 : 0) - dim / 50 - (int)(c.Unemployed * 20 / total);
         c.Stability = Math.Clamp(mood, 10, 100);
         for (int i = 0, n = c.Pops.Count; i < n; i++)
         {
@@ -410,7 +419,7 @@ public sealed partial class World
         RemoveEmptyFleets();
 
         bool work = e.Research == WorkResearch;
-        if (e.Research >= 0 && !(work && Systems[e.Work.At].SiegeBy >= 0)) // nobody works under fire
+        if (e.Research >= 0 && !(work && (Systems[e.Work.At].SiegeBy >= 0 || FedOn(e.Work.At)))) // nobody works under fire
         {
             e.Progress += work ? e.Stock[(int)Res.Insight] * WorkPace(id) / 100 : e.Stock[(int)Res.Insight]; e.Stock[(int)Res.Insight] = 0;
             long cost = TechCost(id, e.Research);
@@ -428,6 +437,6 @@ public sealed partial class World
         var owned = new int[Empires.Count]; int alive = 0, last = -1;
         foreach (var s in Systems) if (s.Owner >= 0) owned[s.Owner]++;
         for (int i = 0; i < Empires.Count; i++) if (Empires[i].Alive) { alive++; last = i; }
-        for (int i = 0; i < owned.Length; i++) if (owned[i] * 100 >= Systems.Count * R.DominationPercent || (alive == 1 && last == i && Empires.Count > 1)) { Win(i, Victory.Domination); return; }
+        for (int i = 0; i < owned.Length; i++) if ((!SwarmAwake || alive == 1) && owned[i] * 100 >= Systems.Count * R.DominationPercent || (alive == 1 && last == i && Empires.Count > 1)) { Win(i, Victory.Domination); return; }
     }
 }

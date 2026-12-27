@@ -92,7 +92,7 @@ public static class Art
             "stone" => new StandardMaterial3D { AlbedoColor = new Color(.52f, .45f, .36f), VertexColorUseAsAlbedo = true, Roughness = .9f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.3f, Uv1Triplanar = true, Uv1Scale = Vector3.One * .9f },
             "crystal" => new StandardMaterial3D { AlbedoColor = new Color(.30f, .85f, .95f, .82f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always, Metallic = .15f, Roughness = .06f, RimEnabled = true, Rim = 1, RimTint = .2f, EmissionEnabled = true, Emission = new Color(.10f, .55f, .80f), EmissionEnergyMultiplier = .9f },
             "basalt" => new StandardMaterial3D { AlbedoColor = new Color(.34f, .33f, .37f), VertexColorUseAsAlbedo = true, Roughness = .75f, Metallic = .25f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.6f, Uv1Triplanar = true, Uv1Scale = Vector3.One * 1.3f, RimEnabled = true, Rim = .5f, RimTint = .4f },
-            "ember" => Light(new Color(1.7f, .30f, .03f)), "silk" => Shade("silk"), "visor" => new StandardMaterial3D { AlbedoColor = new Color(.62f, .85f, 1, .16f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .04f, Metallic = .1f, MetallicSpecular = 1, RimEnabled = true, Rim = 1, RimTint = .1f }, "leaf" => Living(new Color(.42f, .62f, .24f), .62f, new Color(.10f, .20f, .03f), .35f), "hide" => Living(new Color(.62f, .36f, .28f), .55f, new Color(.20f, .06f, .03f), .25f),
+            "ember" => Light(new Color(1.7f, .30f, .03f)), "silk" => Shade("silk"), "wing" or "hind" => Shade("wing", ("hind", part == "hind")), "moth" => Shade("moth"), "fur" => Shade("moth", ("fur", 1f)), "feast" => Shade("moth", ("feast", 1f)), "husk" => Shade("husk"), "web" => Shade("husk", ("web", 1f)), "lamp" => Shade("husk", ("lamp", 1f)), "visor" => new StandardMaterial3D { AlbedoColor = new Color(.62f, .85f, 1, .16f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .04f, Metallic = .1f, MetallicSpecular = 1, RimEnabled = true, Rim = 1, RimTint = .1f }, "leaf" => Living(new Color(.42f, .62f, .24f), .62f, new Color(.10f, .20f, .03f), .35f), "hide" => Living(new Color(.62f, .36f, .28f), .55f, new Color(.20f, .06f, .03f), .25f),
             "glow" => Light(new Color(1.6f, 3.2f, 5.5f)), _ => Light(new Color(2.0f, 1.45f, .85f)),
         };
     }
@@ -117,6 +117,15 @@ public static class Art
         if (!Scenes.TryGetValue(name, out var scene)) Scenes[name] = scene = GD.Load<PackedScene>($"res://models/{name}.glb");
         var body = scene.Instantiate<Node3D>(); foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire);
         return new Craft(name, body);
+    }
+
+    /// <summary>One mesh with its own materials, for many of the same that move by themselves: the shader of the duskwings beats their wings.</summary>
+    public static ArrayMesh Herd(string name)
+    {
+        if (Far.TryGetValue((name, -9), out var mesh)) return mesh;
+        mesh = new ArrayMesh(); var body = GD.Load<PackedScene>($"res://models/{name}.glb").Instantiate<Node3D>();
+        foreach (var part in Find<MeshInstance3D>(body)) for (int i = 0; i < part.Mesh.GetSurfaceCount(); i++) { mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, part.Mesh.SurfaceGetArrays(i)); mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, Metal(part.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0], -1)); }
+        body.Free(); return Far[(name, -9)] = mesh;
     }
 
     /// <summary>From far away only the colour and the outline of a ship can be read.</summary>

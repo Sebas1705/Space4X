@@ -84,7 +84,7 @@ public partial class SpaceView : Control
         int to = _next; _next = -2; _follow = _escort = -1; if (to == Inside || View is null) return; Inside = to; _stars.Visible = to < 0; _near.Visible = to >= 0; _hover = -1;
         if (to >= 0) { _near.Open(View, to); _want = new Rig { Pitch = .46f, Yaw = _now.Yaw + .35f, Distance = Mathf.Clamp(_near.Edge * 1.9f, 80, 230) }; _now = _want.Copy(); _now.Distance *= 1.45f; _now.Pitch += .25f; }
         else { _want = _galaxy.Copy(); _now = _want.Copy(); _now.Distance *= .6f; }
-        if (_admire && to >= 0 && _near.Main(View) is { } main) { Follow(main.Planet); _want.Distance = main.Radius * 6.2f; _want.Pitch = .16f; } _admire = false; if (_then >= 0) { Follow(_then); _then = -1; } if (_visit) { _visit = false; if (to >= 0) FollowFind(); } if (_call) { _call = false; if (to >= 0) FollowHall(); } if (Instant) Snap(); Entered?.Invoke(to);
+        if (_admire && to >= 0 && _near.Main(View) is { } main) { Follow(main.Planet); _want.Distance = main.Radius * 6.2f; _want.Pitch = .16f; } _admire = false; if (_then >= 0) { Follow(_then); _then = -1; } if (_wings) { _wings = false; if (to >= 0) FollowSwarm(); } if (_visit) { _visit = false; if (to >= 0) FollowFind(); } if (_call) { _call = false; if (to >= 0) FollowHall(); } if (Instant) Snap(); Entered?.Invoke(to);
     }
 
     /// <summary>The camera follows a world.</summary>
@@ -93,6 +93,9 @@ public partial class SpaceView : Control
     /// <summary>The camera goes to what was found in a system.</summary>
     public void VisitFind(int system) { if (Inside == system) FollowFind(); else { _visit = true; Enter(system); } }
     private void FollowFind() { if (_near.Thing is not { } at) return; _follow = Found; _escort = -1; _want.Distance = 11; _want.Pitch = .28f; Sunny(at); }
+    /// <summary>The camera goes to the nest of the duskwings, near enough to see them drink.</summary>
+    public void VisitSwarm(int system) { if (Inside == system) FollowSwarm(); else { _wings = true; Enter(system); } }
+    private void FollowSwarm() { _follow = _escort = -1; _want.Distance = 44; _want.Pitch = .20f; } private bool _wings;
     private const int Found = -3, Hall = -4; private bool _visit, _call;
     /// <summary>The camera goes to the hall of a region.</summary>
     public void VisitHall(int system) { if (Inside == system) FollowHall(); else { _call = true; Enter(system); } }
@@ -209,7 +212,7 @@ public partial class SpaceView : Control
         var chosen = v.Fleets.Where(f => Chosen.Contains(f.Id)).ToArray();
         foreach (var f in chosen.Take(40)) { var from = PositionOf(f); foreach (int next in f.Path) { var to = PositionOf(next); DrawDashedLine(from, to, new Color(1, 1, 1, .7f), 1.8f, 7); from = to; } }
         foreach (var f in _stars.Fleets) if (f.Size >= 12) Label(Screen(f.At) + new Vector2(12, -6), f.Size.ToString(System.Globalization.CultureInfo.InvariantCulture), 12, Looks.Of(f.Owner).Lightened(.35f));
-        bool all = _now.Distance < _stars.Unit * 7;
+        bool all = _now.Distance < _stars.Unit * 7; if (v.Swarm is { Stage: not Space4X.Sim.SwarmStage.Over } swarm) Label(PositionOf(swarm.Nest) + new Vector2(0, -30), Texts.Get("swarm.nest"), 13, new Color("c9b6ff"), true);
         for (int i = 0; i < v.Systems.Length; i++)
         {
             int o = v.Systems[i].Owner; bool capital = o >= 0 && v.Empires[o].Capital == i; var voice = o >= 0 && o == v.Human ? v.Empires[o].Regions.FirstOrDefault(r => r.Seat == i && r.Systems.Length > 1) : null; if (!capital && voice is null && !all && i != Selected && i != _hover) continue; var p = PositionOf(i); if (p.X < -50 || p.X > Size.X + 50 || p.Y < -50 || p.Y > Size.Y + 50) continue;
@@ -232,6 +235,7 @@ public partial class SpaceView : Control
         if (_near.HallAt is { } hall) Label(Screen(hall) + new Vector2(0, 14 + .5f * 2 / Tan / _camera.GlobalPosition.DistanceTo(hall) * GetViewportRect().Size.Y / 2), Texts.Get("region", Texts.SystemName(v.Seed, Inside)), 13, new Color("ffd27a"), true);
         if (_near.HasRing && v.Empires.FirstOrDefault(e => e.Work.At == Inside) is { } maker) Label(Screen(new Vector3(Mathf.Sin(_now.Yaw), 0, Mathf.Cos(_now.Yaw)) * Halo.Radius) + new Vector2(0, 14 + 1.9f / Tan / _now.Distance * GetViewportRect().Size.Y / 2), Texts.Get("work.label", maker.Work.Stage, _content.Rules.WorkStages), 15, Looks.Of(maker.Id).Lightened(.45f), true);
         foreach (var (s, at) in _near.Gates) Label(Screen(at) + new Vector2(0, 26), "→ " + Texts.SystemName(v.Seed, s), s == _hover ? 14 : 12, Looks.Of(v.Systems[s].Owner).Lightened(s == _hover ? .6f : .25f), true);
+        if (v.Swarm is { } swarm && _near.SwarmMiddle is { } moths) Label(_near.HasNest ? Screen(new Vector3(0, -15, 0)) : Screen(moths) + new Vector2(0, 40), Texts.Get(_near.HasNest ? "swarm.nest" : "swarm.flock"), 14, new Color("c9b6ff"), true);
         foreach (var (at, owner) in _near.Navies) Label(Screen(at) + new Vector2(0, -26), $"{Looks.Mark(owner)} {v.Fleets.Where(f => f.Owner == owner && (f.From == Inside || f.To == Inside)).Sum(f => f.Size)}", 13, Looks.Of(owner).Lightened(.35f), true);
     }
 

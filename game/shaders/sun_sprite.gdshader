@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, depth_test_disabled, cull_disabled;
 #include "noise.gdshaderinc"
-// Every star of the galaxy map in one draw: colour of the instance, and custom = seed, how well known it is, size, unused.
+// Every star of the galaxy map in one draw: colour of the instance, and custom = seed, how well known it is, how dark the duskwings have made it, unused.
 varying flat vec4 data; varying flat vec4 tone;
 void vertex() {
 	data = INSTANCE_CUSTOM; tone = COLOR; float s = length(MODEL_MATRIX[0].xyz);
@@ -14,4 +14,5 @@ void fragment() {
 	float twinkle = .88 + .12 * sin(t * 9.);
 	vec3 hue = pow(tone.rgb, vec3(1.7));
 	ALBEDO = (mix(hue, vec3(1.), .45) * core * 2.2 + hue * (glow * 1.35 + wide + spike * .4 * data.y)) * twinkle * mix(.30, 1., data.y) * smoothstep(1., .7, r);
+	float ember = smoothstep(.13, .09, r) * (.35 + .9 * smoothstep(.06, .12, r)) + exp(-r * 9.) * .22; ALBEDO = mix(ALBEDO, vec3(1., .20, .05) * ember * (.8 + .2 * live), smoothstep(0., 1., data.z) * .97); // a dark star is only a red edge
 }

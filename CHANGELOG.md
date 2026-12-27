@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0 - 2026-12-27
+
+- A late crisis: around year 100 the duskwings wake, moths of glass that live on starlight and fly to whoever shines most.
+- They drink a star until it is dark. Its colonies make less until it shines again, and a fleet that waits there keeps them from it.
+- Choose your light: veil your worlds, or light a beacon and go for the nest together with everybody who has one.
+- The galaxy and the systems show it: stars with a crust of embers, herds that drink threads of light, battles with them and the nest around its star.
+- The game stops when they stir, when they fly out and when it is over. Buttons over the map say which of your stars they want.
+- If nobody puts out the nest, they leave after 20 years.
+- Saves of earlier versions cannot be opened.
+
 ## 0.13.0 - 2026-12-27
 
 - A guide for new players: one of your own people looks at your empire, says one thing to do next and why, and a light leads you to the button or the star.

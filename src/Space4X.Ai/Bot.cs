@@ -11,8 +11,9 @@ namespace Space4X.Ai;
 /// <param name="Techs">How it chooses what to research (for measuring whether the order matters).</param>
 /// <param name="Regions">How it answers its regions (for measuring whether the answers matter).</param>
 /// <param name="Avoid">A school it never takes (for measuring whether its rival is as good).</param>
+/// <param name="Glow">What it always is to the duskwings (for measuring whether the choice matters); null to choose by itself.</param>
 /// <param name="Standing">Leads its navy with banners and hardly any other order (for measuring whether they are as good as orders by hand).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1);
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1, Glow? Glow = null);
 public enum Answers { Best, Random, Last }
 /// <summary>How a bot treats its regions: by what they are worth, always giving in, or never listening.</summary>
 public enum Ears { Best, Open, Deaf }
@@ -39,9 +40,23 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         if (!w.Empires[me].Alive) return;
         int turn = w.Day + me; // empires think on different days
         if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Regions)) Hear(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
+        if (turn % (3 * Economy) == 0 && w.SwarmUp && On(Duties.Diplomacy)) Shine(w);
         if (turn % Strategy == 0 && On(Duties.Diplomacy)) Diplomacy(w);
         if (style.Standing) { if (turn % (3 * Economy) == 0 && On(Duties.Fleets)) Banners(w); }
         else if (turn % 5 == 0 && On(Duties.Fleets)) Command(w);
+    }
+
+    /// <summary>Some governments only think of themselves: they fight the duskwings when it is their own star that goes out.</summary>
+    private bool Selfish(World w) => !style.Peaceful && Rng.Range(w.Seed, Rng.Flow.Ai, me, 11, 0, 99) < 30;
+
+    /// <summary>Carries a light with a navy that counts, hides when it is hunted without one, and else goes on as always.</summary>
+    private void Shine(World w)
+    {
+        if (style.Glow is { } always) { if ((int)always != w.Empires[me].Glow) Do(w, CommandKind.SetGlow, (int)always); return; }
+        long navy = Strength(w, me), need = w.Alliance().Need, flock = 0; foreach (var f in w.Swarm.Flocks) flock = Math.Max(flock, World.SwarmValue(f.Life)); bool hunted = w.Hunted(me);
+        var want = w.SwarmAwake && navy * 6 >= need && (hunted || !Selfish(w)) ? Glow.Beacon : hunted && navy < flock / 2 ? Glow.Veiled : Glow.Steady;
+        if (want == Glow.Steady && w.Empires[me].Glow == (int)Glow.Veiled && !hunted && w.Day - w.Empires[me].GlowSince < 5 * 360) return;
+        if ((int)want != w.Empires[me].Glow) Do(w, CommandKind.SetGlow, (int)want);
     }
 
     private void Do(World w, CommandKind k, int a, int b = 0, int c = 0) => w.Submit(new Command(k, me, a, b, c));
@@ -194,7 +209,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     private void Shipyards(World w, int colonies)
     {
         var e = w.Empires[me];
-        bool war = Array.IndexOf(e.AtWar, true) >= 0;
+        bool war = Array.IndexOf(e.AtWar, true) >= 0 || (w.SwarmUp && !Selfish(w));
         long room = w.Storage(me); bool full = e.Stock[(int)Res.Ore] > room / 2; // a full store is better spent on ships
         long navy = Strength(w, me), wanted = (400_000L + colonies * 200_000L) * (war ? 2 : 1) * (full ? 2 : 1);
         if (w.Crews(me) is { Room: > 0 } crews) wanted = Math.Max(wanted, crews.Room * (long)w.Content.Ships[0].Cost / w.Content.Ships[0].Size); // ships that work at home pay for themselves
@@ -227,10 +242,10 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             if (!w.AtWar(me, o)) continue;
             war = true;
             int days = w.Day - e.Since[o];
-            if (style.Peaceful || e.Parent == o || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > 1080) Do(w, CommandKind.OfferPeace, o);
+            if (style.Peaceful || (w.SwarmAwake && !Selfish(w)) || e.Parent == o || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > 1080) Do(w, CommandKind.OfferPeace, o);
         }
         if (style.Pacts) Partners(w, mine);
-        if (war || style.Peaceful || mine < Threat || w.Day < 3600) return;
+        if (war || style.Peaceful || (w.SwarmAwake && !Selfish(w)) || mine < Threat || w.Day < 3600) return;
         int quiet = int.MaxValue; for (int o = 0; o < w.Empires.Count; o++) if (o != me) quiet = Math.Min(quiet, w.Day - Math.Max(0, e.Since[o]));
         // A clear advantage is worth a war; after decades of peace an even chance is enough.
         int target = -1; long weakest = mine * 10 / Math.Max(9, 13 - quiet / 1800);
@@ -282,7 +297,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     private void Banners(World w)
     {
         var e = w.Empires[me]; int width = w.Content.Rules.CommandWidth, colonies = 0; foreach (var c in w.Colonies) if (c.Owner == me) colonies++;
-        bool war = Array.IndexOf(e.AtWar, true) >= 0, full = e.Stock[(int)Res.Ore] > w.Storage(me) / 2;
+        bool war = Array.IndexOf(e.AtWar, true) >= 0 || (w.SwarmUp && !Selfish(w)), full = e.Stock[(int)Res.Ore] > w.Storage(me) / 2;
         long wanted = (400_000L + colonies * 200_000L) * (war ? 2 : 1) * (full ? 2 : 1); int size = (int)(wanted * w.Content.Ships[0].Size / w.Content.Ships[0].Cost);
         int count = Math.Clamp(size * 2 / (width * 3), 1, 6), each = Math.Clamp(size / count / 10 * 10, World.MinBanner, World.MaxBanner);
         while (e.Banners.Count < count)

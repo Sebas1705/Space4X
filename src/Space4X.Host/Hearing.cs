@@ -22,6 +22,8 @@ public static class Hearing
             EventKind.WorkLost => mine || e.B == human || watch ? name : null,
             EventKind.WorkBegun or EventKind.WorkStage or EventKind.EmpireFell => name, // the whole galaxy sees the light of the Threshold, and the end of an empire
             EventKind.Victory => mine || watch ? name : "event.Defeat",
+            EventKind.SwarmStirred or EventKind.SwarmWoke => name, EventKind.SwarmEnded => e.Empire < 0 ? "event.SwarmLeft" : name, EventKind.StarDark or EventKind.FlockSlain => mine || watch ? name : null,
+            EventKind.GlowChanged => human >= 0 && !mine && e.A == (int)Glow.Beacon ? name : null, // a light in the dark: somebody else will fight
             EventKind.Seceded => e.B == human || watch ? name : null,
             _ => null,
         };
@@ -33,7 +35,7 @@ public static class Hearing
     /// <summary>When several things happen at once only the most important is heard. A higher number wins.</summary>
     public static int Weight(string cue) => cue switch
     {
-        "event.Victory" or "event.Defeat" => 9, "event.WarDeclared" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
+        "event.Victory" or "event.Defeat" => 9, "event.SwarmWoke" or "event.SwarmStirred" or "event.SwarmEnded" or "event.SwarmLeft" => 8, "event.StarDark" => 7, "event.FlockSlain" or "event.GlowChanged" => 5, "event.WarDeclared" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
         "event.SystemTaken" or "event.PeaceSigned" or "event.PactOffered" or "event.PactSigned" or "event.PactEnded" or "event.WorkStage" or "event.WorkBegun" => 6,
         "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
         "event.TechDone" or "event.Colonized" or "event.Signal" => 4, "event.Claimed" or "event.Battle" => 3, "event.Surveyed" => 2, _ => 1,

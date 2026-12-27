@@ -16,6 +16,8 @@ public static class Cues
     private static void Thud(Sheet s, double key) => s.Drum(0, 170, 66, .4, .35);
     private static Action<Sheet, double> Drums(params double[] at) => (s, _) => { foreach (double t in at) { s.Drum(t, 190, 62, .7, .42); s.Air(t, .22, 1600, 300, 1.1, .45); } };
     private static Action<Sheet, double> Rush(double from, double to, double length, double gain = .35, double side = .2) => (s, _) => s.Air(0, length, from, to, .5, gain, length * .4, -side, side * 2);
+    /// <summary>Wings of glass that beat, each stroke a little farther away.</summary>
+    private static Action<Sheet, double> Wings(int strokes, double step) => (s, k) => { for (int i = 0; i < strokes; i++) { double t = i * step, far = 1 - .6 * i / strokes; s.Air(t, .16, 700, 1900, .7, .5 * far, .06, i % 2 == 0 ? -.5 : .5); s.Strike(t + .05, k * (i % 3 == 0 ? 8 : 9), .10 * far, i % 2 == 0 ? .4 : -.4, (1, 1, .3), (2.76, .5, .2)); } };
     private static Action<Sheet, double> Both(Action<Sheet, double> a, Action<Sheet, double> b) => (s, k) => { a(s, k); b(s, k); };
 
     public static readonly Cue[] All =
@@ -32,7 +34,10 @@ public static class Cues
         new("order.DeclareWar", Hand.Horn, [0, 0, 3], .20, News, .3, Drums(0, .2, .4)), new("order.OfferPeace", Hand.Choir, [10, 7, 3], .20, Answer, .5), new("order.Study", Hand.Radar, [15, 22], .16, Answer, .3), new("order.Decide", Hand.Glass, [10, 15], .12, Answer),
         new("order.OfferPact", Hand.Choir, [3, 7, 10], .15, Answer, .4), new("order.LeavePact", Hand.Choir, [10, 5, 0], .15, Answer, .3), new("order.BeginWork", Hand.Choir, [0, 7, 12, 19], .16, News, .7, Thud), new("order.RaiseWork", Hand.Metal, [7, 12, 19], .14, News, .5, Thud),
         new("order.AnswerRegion", Hand.Choir, [7, 10], .16, Answer, .3), new("order.RaiseBanner", Hand.Horn, [0, 7, 12, 15], .12, News, .2, Drums(0)), new("order.PlanBanner", Hand.Horn, [12, 10, 12], .08, Answer, .07), new("order.OrderBanner", Hand.Horn, [0, 12], .10, Answer, .16, Thud), new("order.DropBanner", Hand.Horn, [12, 7, 0], .12, Answer, .16),
+        new("order.SetGlow", Hand.Glass, [7, 14, 19], .12, Answer, .3, Rush(300, 1100, .9, .2)),
         // Events
+        new("event.SwarmStirred", Hand.Reed, [0, 1, -5], .42, News * .8, .7, Wings(5, .9)), new("event.SwarmWoke", Hand.Choir, [-12, -11, -5, -11], .38, Alarm, .9, Both(Drums(0, .76, 1.14), Wings(12, .35))), new("event.StarDark", Hand.Glass, [19, 15, 12, 6, 0], .22, News, .3, Both(Rush(2600, 160, 1.6), Wings(5, .3))),
+        new("event.FlockSlain", Hand.Glass, [27, 22, 24, 15], .06, News, .12, Both(Drums(0, .22), Wings(3, .2))), new("event.SwarmEnded", Hand.Choir, [0, 7, 12, 16, 19], .26, News, 1.2, Rush(300, 3000, 2.2)), new("event.SwarmLeft", Hand.Choir, [12, 10, 7, 12], .34, News * .8, 1.1, Wings(9, .28)), new("event.GlowChanged", Hand.Choir, [7, 12, 19], .16, News, .6, Rush(400, 2200, 1.1, .2)),
         new("event.Surveyed", Hand.Radar, [22, 27], .14, Answer, .3), new("event.Claimed", Hand.Glass, [15, 19, 22], .09, Answer), new("event.Colonized", Hand.Choir, [3, 10, 15, 19], .14, News, .7), new("event.TechDone", Hand.Glass, [12, 15, 19, 24, 27], .085, News),
         new("event.WarDeclared", Hand.Horn, [0, 0, 3, 0], .34, Alarm, .45, Drums(0, .34, .68, .85, 1.02)), new("event.PeaceSigned", Hand.Choir, [3, 7, 10, 15], .22, News, 1.1), new("event.Battle", Hand.Metal, [0], 0, Answer, .2, Drums(0, .17)), new("event.SystemTaken", Hand.Horn, [7, 7, 12, 15], .13, News, .24, Drums(0, .26)),
         new("event.SystemLost", Hand.Horn, [12, 10, 3, 0], .20, News, .3, Drums(0, .6)), new("event.EmpireFell", Hand.Choir, [12, 7, 3, 0], .45, News, .9, Drums(1.35)), new("event.Victory", Hand.Horn, [0, 7, 12, 15, 19, 24], .20, Alarm, .7, Drums(0, .4, .8, 1.0)), new("event.Defeat", Hand.Choir, [12, 10, 7, 5, 0], .45, News, 1.1, Drums(0, 1.8)),
@@ -43,6 +48,7 @@ public static class Cues
         // The peoples, each with a throat of its own
         new("voice.sedari", Hand.Choir, [0, 0, 7], .16, Answer, .5), new("voice.okhul", Hand.Metal, [-12, -5, -12], .19, Answer, .3, Thud), new("voice.velim", Hand.Pluck, [12, 19, 15, 22, 24], .07, Answer, .1), new("voice.tarrow", Hand.Horn, [-5, 0, 7], .21, Answer, .3),
         // Near a battle
+        new("space.wing", Hand.None, [0], 0, Quiet * 1.5, .1, Wings(2, .13), .7),
         new("space.needle", Hand.None, [0], 0, Quiet * 1.3, .1, (s, k) => { s.Hold(Wave.Reed, 0, .05, k * 8, .5, .002, .12, bend: -14); s.Air(0, .12, 5200, 1500, .8, .5, .002); }, .2), new("space.arc", Hand.None, [0], 0, Quiet * 1.6, .1, (s, k) => { s.Hold(Wave.Horn, 0, .12, k * 3, .6, .004, .26, bend: -9); s.Air(0, .3, 2600, 500, .7, .5, .003); }, .3),
         new("space.skin", Hand.None, [0], 0, Quiet * 1.4, .1, (s, k) => { s.Strike(0, k * 6, .5, 0, (1, 1, .5), (1.52, .6, .4), (2.17, .5, .3)); s.Air(0, .22, 1600, 4200, .5, .4, .004); }, .6), new("space.blast", Hand.None, [0], 0, Answer * 1.1, .1, (s, _) => { s.Drum(0, 150, 52, .9, .5); s.Air(0, 1.2, 1700, 130, 1.3, 1.4, .004); s.Air(.05, .5, 3000, 300, .9, .5); }, .7),
         new("space.throw", Hand.None, [0], 0, Quiet * 1.6, .1, (s, k) => { s.Drum(0, 90, 50, .35, .8); s.Hold(Wave.Low, 0, .8, k * 2, .35, .05, .5, bend: -12); s.Air(0, .9, 500, 1600, .6, .5, .1); }, .4), new("space.land", Hand.None, [0], 0, Answer, .1, (s, _) => { s.Drum(0, 120, 44, 1.1, .5); s.Air(0, 1.6, 1100, 100, 1.4, 1.5, .004); }, .8),

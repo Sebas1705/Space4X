@@ -67,7 +67,19 @@ public partial class Page : VBoxContainer
     public void Wing(int[] have, int[] plan, int empire, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Fly(have, plan, empire); }
     /// <summary>Formations to choose from.</summary>
     public void Wings(int empire, (int[] Plan, string Name)[] all, int chosen, Action<int> choose) => Next<WingRow>().Set(empire, all, chosen, choose);
+    public void Choices(params (Act Act, string Note)[] all) => Next<ChoiceRow>().Set(all);
     public void Ships(int empire, params (string Model, string Name, string Role, Act[] Acts)[] ships) => Next<ShipRow>().Set(empire, ships);
+}
+
+/// <summary>Answers side by side, each a button with what it means under it.</summary>
+public partial class ChoiceRow : HBoxContainer
+{
+    public ChoiceRow() { SizeFlagsHorizontal = SizeFlags.ExpandFill; AddThemeConstantOverride("separation", 16); }
+    public void Set((Act Act, string Note)[] all)
+    {
+        while (GetChildCount() < all.Length) { var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1 }; c.AddChild(new ButtonRow()); var l = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(120, 0) }; l.AddThemeFontSizeOverride("font_size", 14); l.AddThemeColorOverride("font_color", new Color("a7b2ca")); c.AddChild(l); AddChild(c); }
+        for (int i = 0; i < GetChildCount(); i++) { var c = (Control)GetChild(i); c.Visible = i < all.Length; if (!c.Visible) continue; c.GetChild<ButtonRow>(0).Set(all[i].Act); c.GetChild<Label>(1).Text = all[i].Note; }
+    }
 }
 
 /// <summary>Ships side by side, each with its name and buttons.</summary>

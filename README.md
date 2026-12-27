@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.13.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. A guide shows new players what to do next. People have not balanced it yet, and nobody new has tried the guide.
+**State: 0.14.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with advisors, or you watch the bots. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. People have not balanced it yet, and nobody new has tried the guide.
 
 ## Run it
 
@@ -33,6 +33,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 - Choose one of four species in the menu. Each one has a rule of its own, which the page **Empires** explains.
 - Colonies four or more jumps from your capital form regions. Listen to them in the card that opens or in **Colonies**: a region that is refused too often warns once and then leaves with all its worlds.
 - You need not fight: offer pacts in **Empires**. Partners trade with you and join your side when somebody attacks you, and you join theirs.
+- When the **duskwings** come, choose your light in the card that opens: veil your worlds, or light a beacon and fight them with others. A fleet at a star keeps them from it.
 - Raise **banners** in **Fleets**: fleets with a template, a size and an order. The yards fill them, and they guard or fight on their own.
 - **Advisors** take over exploration, finds, science, expansion, colonies, regions, shipyards, the navy or diplomacy, and you can take each one back at any time.
 - The game saves itself every 20 seconds while it runs and when you quit. **Continue** opens that game; **Save** and **Load** use a second file of your own.
@@ -53,6 +54,8 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `ships` | Is every type of ship worth building, and who beats whom? |
 | `species` | Does each species win 15 to 35 % of the games when all start from the same places? Does its rule show? |
 | `guide` | Is following the guide enough to play? It compares that player with a bot and with somebody who does nothing |
+| `leaders` | How often does the leader of years 50, 75, 100 and 125 win, and what do the duskwings do? |
+| `glow` | Which light pays for an empire: its own choice, steady, veiled or a beacon? |
 | `sounds` | Is every sound clean, centred and as loud as asked? `--out <folder>` writes them, and some music, as WAV files |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 

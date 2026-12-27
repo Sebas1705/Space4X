@@ -8,10 +8,10 @@ public enum GovernorReason { None, Shortage, Priority, NoWorkers, NoBudget, Full
 
 public sealed class StarSystem : ISynced
 {
-    public int X, Y, Owner = -1, SiegeBy = -1;
+    public int X, Y, Owner = -1, SiegeBy = -1, Dim; // Dim: thousandths of its light that the duskwings have taken
     public long Siege;
     public List<int> Lanes = [], Planets = [];
-    public void Sync(Archive a) { a.Sync(ref X); a.Sync(ref Y); a.Sync(ref Owner); a.Sync(ref SiegeBy); a.Sync(ref Siege); a.Sync(Lanes); a.Sync(Planets); }
+    public void Sync(Archive a) { a.Sync(ref X); a.Sync(ref Y); a.Sync(ref Owner); a.Sync(ref SiegeBy); a.Sync(ref Dim); a.Sync(ref Siege); a.Sync(Lanes); a.Sync(Planets); }
 }
 
 public sealed class Planet : ISynced
@@ -79,13 +79,14 @@ public sealed class Empire : ISynced
     public Work Work = new();
     public bool[] Seen = []; // kinds of finds
     public List<Project> Projects = []; public List<Find> Finds = []; public List<Boon> Boons = []; public List<Region> Regions = []; public List<Banner> Banners = [];
+    public int Glow, GlowSince; public long Deed; // how it shows itself to the duskwings, since when, and the damage it has done to them
     public int Parent = -1, Seat = -1; // the empire it left and the seat of the region it was, or -1
     public void Sync(Archive a)
     {
         a.Sync(ref Species); a.Sync(ref Capital); a.Sync(ref Research); a.Sync(ref Alive); a.Sync(ref Progress); a.Sync(ref Stock); a.Sync(ref Income);
         a.Sync(ref Accumulating); a.Sync(ref Techs); a.Sync(ref PeaceOffer); a.Sync(ref Surveyed); a.Sync(ref AtWar); a.Sync(ref Since); a.Sync(Projects);
         a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping); Work.Sync(a);
-        a.Sync(Regions); a.Sync(ref Parent); a.Sync(ref Seat); a.Sync(Banners);
+        a.Sync(Regions); a.Sync(ref Parent); a.Sync(ref Seat); a.Sync(Banners); a.Sync(ref Glow); a.Sync(ref GlowSince); a.Sync(ref Deed);
     }
 }
 
@@ -100,7 +101,7 @@ public sealed class Fleet : ISynced
     public void Sync(Archive a) { a.Sync(ref Id); a.Sync(ref Owner); a.Sync(ref System); a.Sync(ref DaysToNext); a.Sync(ref Supply); a.Sync(ref Banner); a.Sync(ref Ships); a.Sync(ref Damage); a.Sync(Path); }
 }
 
-public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork, AnswerRegion, RaiseBanner, PlanBanner, OrderBanner, DropBanner }
+public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork, AnswerRegion, RaiseBanner, PlanBanner, OrderBanner, DropBanner, SetGlow }
 
 /// <summary>The only way to change the world. The meaning of A, B and C is documented in <see cref="World.Submit"/>.</summary>
 public readonly record struct Command(CommandKind Kind, int Empire, int A = 0, int B = 0, int C = 0);

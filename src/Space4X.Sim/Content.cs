@@ -32,7 +32,9 @@ public sealed record RulesDef(
     int RegionJumps, int RegionVoices, int RegionMonths, int RegionBase, int RegionMood, int RegionApart, int RegionPride, int RegionAsk, int RegionLast, int RegionPause, int RegionDays, int RegionGuard, int RegionMilitia, int RegionExample, int RegionGrudge,
     int PromiseKept, int PromiseBroken,
     int MourningDays, int CrewsPerSystem,
-    int MusterReserve, int MusterPower);
+    int MusterReserve, int MusterPower,
+    int SwarmYear, int SwarmRoll, int SwarmEarly, int SwarmHold, int SwarmStage, int SwarmWarn, int SwarmRing, int SwarmLife, int SwarmGrow, int SwarmYears, int SwarmBrood, int SwarmLoss, int SwarmBite, int SwarmSpeed, int SwarmBreed, int SwarmFlocks, int SwarmFeed, int SwarmFed, int SwarmHeal,
+    int SwarmDark, int SwarmRally, int SwarmShare, int SwarmPrize, int SwarmGlass, int SwarmGlassDays, int VeilCost, int VeilLight, int BeaconLight, int BeaconAttack, int GlowDays);
 
 /// <summary>The rules as data. Amounts are thousandths; durations are days; everything else is whole numbers or percentages.</summary>
 public sealed class Content

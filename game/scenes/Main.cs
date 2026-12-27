@@ -193,6 +193,7 @@ public partial class Main : Control
         else if (told && _find.Visible && _host.Alerts.TryPeek(out answer) && answer.Kind == EventKind.RegionAnswered && answer.A == _regionAt && _host.Alerts.TryDequeue(out _)) ShowAnswered(answer);
         else if (told && !_alert.Visible && !_find.Visible && !_shade.Visible && _host.Alerts.TryDequeue(out var alert)) ShowAlert(alert);
         if (_fit > 0) { _fit--; _alert.ResetSize(); PlaceAlert(); }
+        if (_findFit > 0) { _findFit--; _find.ResetSize(); PlaceFind(); } // text in columns knows its height only once it knows its width
         _map.Speed = _host.Speed;
         if (_home && _map.Knows) { _home = false; _map.Enter(now.Me!.Capital); }
         if (_title && _map.Settled) { _title = false; int home = now.Empires[0].Capital; _map.Enter(home); _map.Admire(); }
@@ -203,10 +204,10 @@ public partial class Main : Control
     private int _fit; // frames left in which the alert takes the height of its wrapped text
     private void ShowAlert(WorldEvent e)
     {
-        if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; } if (e.Kind is EventKind.RegionAsked or EventKind.RegionWarned) { OpenRegion(e.A); return; } if (e.Kind == EventKind.RegionAnswered) { ShowAnswered(e); return; }
-        var v = _shown!; int place = e.Kind switch { EventKind.SystemTaken or EventKind.WorkStage or EventKind.WorkLost or EventKind.Seceded or EventKind.PromiseBroken => e.A, EventKind.Victory when e.B == 1 => v.Empires[e.Empire].Work.At, EventKind.WarDeclared or EventKind.PactOffered => v.Empires[e.Empire].Capital, EventKind.Joined => v.Empires[e.Empire == v.Human ? e.A : e.Empire].Capital, _ => -1 };
+        if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; } if (e.Kind is EventKind.RegionAsked or EventKind.RegionWarned) { OpenRegion(e.A); return; } if (e.Kind == EventKind.RegionAnswered) { ShowAnswered(e); return; } if (e.Kind is EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.SwarmEnded) { OpenSwarm(e.Kind == EventKind.SwarmEnded ? e : null); return; }
+        var v = _shown!; int place = e.Kind switch { EventKind.SystemTaken or EventKind.StarDark or EventKind.WorkStage or EventKind.WorkLost or EventKind.Seceded or EventKind.PromiseBroken => e.A, EventKind.Victory when e.B == 1 => v.Empires[e.Empire].Work.At, EventKind.WarDeclared or EventKind.PactOffered => v.Empires[e.Empire].Capital, EventKind.Joined => v.Empires[e.Empire == v.Human ? e.A : e.Empire].Capital, _ => -1 };
         _alertText.Text = e.Kind == EventKind.Joined ? e.Empire == v.Human ? Texts.Get("al.Joined.me", Texts.Empire(v, e.A), Texts.Empire(v, e.B)) : Texts.Get("al.Joined.them", Texts.Empire(v, e.Empire), Texts.Empire(v, e.B))
-            : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), C.Rules.TruceDays / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get(e.B == 1 ? "al.win.1" : "al.win") : Texts.Get(e.B == 1 ? "al.lose.1" : "al.lose", Texts.Empire(v, e.Empire)) : e.Kind is EventKind.WorkStage or EventKind.WorkLost ? Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), Texts.SystemName(v.Seed, e.A), e.B, C.Rules.WorkStages) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind is EventKind.SystemTaken or EventKind.Seceded or EventKind.PromiseBroken ? Texts.SystemName(v.Seed, e.A) : "");
+            : e.Kind == EventKind.StarDark ? Texts.Get("al.StarDark", Texts.SystemName(v.Seed, e.A), C.Rules.SwarmDark * v.Systems[e.A].Dim / 100) : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), C.Rules.TruceDays / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get(e.B == 1 ? "al.win.1" : "al.win") : Texts.Get(e.B == 1 ? "al.lose.1" : "al.lose", Texts.Empire(v, e.Empire)) : e.Kind is EventKind.WorkStage or EventKind.WorkLost ? Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), Texts.SystemName(v.Seed, e.A), e.B, C.Rules.WorkStages) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind is EventKind.SystemTaken or EventKind.Seceded or EventKind.PromiseBroken ? Texts.SystemName(v.Seed, e.A) : "");
         int who = e.Kind == EventKind.Joined && e.Empire == v.Human ? e.A : e.Empire; bool kind = e.Kind == EventKind.PactOffered || (e.Kind == EventKind.Victory && e.Empire == v.Human);
         if (e.Kind is EventKind.WarDeclared or EventKind.PactOffered or EventKind.Joined) _audio.Say("voice." + C.Species[v.Empires[who].Species].Id, 1.1);
         _alertWho.Set(Emblem(v, who), Texts.Empire(v, who), "", Looks.Of(who).Lightened(.15f), 54, 18, null, null); _alert.Accent = new Color(kind ? "ffd27a" : "ff8a6a"); _alert.Body = new Color(kind ? "14203a" : "2a1219");
@@ -252,6 +253,11 @@ public partial class Main : Control
     private IEnumerable<Act> Warnings(Snapshot v)
     {
         if (v.Me is not { Alive: true } me) yield break;
+        if (v.Swarm is { Stage: not SwarmStage.Over } swarm)
+        {
+            yield return new(Texts.Get("warn.swarm." + (int)swarm.Stage), () => OpenSwarm(), Icon: "swarm", Order: new(CommandKind.SetGlow, v.Human, 2)); var prey = swarm.Flocks.Where(f => f.Target >= 0 && v.Systems[f.Target].Owner == v.Human).OrderBy(f => f.From == f.Target ? 0 : 1).DistinctBy(f => f.Target).Take(3);
+            foreach (var f in prey) yield return new(Texts.Get(f.From == f.Target && f.To == f.Target ? "warn.fed" : "warn.prey", Texts.SystemName(v.Seed, f.Target)), () => { Choose(f.Target); if (_map.Inside < 0) _map.Centre(f.Target); }, Icon: "warn");
+        }
         foreach (var f in me.Finds)
         {
             if (f.Open) yield return new(Texts.Get("warn.find", Texts.Get("find." + C.Finds[f.Def].Id)), () => OpenFind(f.System), Icon: "find", Order: new(CommandKind.Decide, v.Human, f.System));

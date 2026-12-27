@@ -55,7 +55,7 @@ public partial class GalaxyStage : Node3D
         for (int i = 0; i < _at.Length; i++)
         {
             var s = v.Systems[i]; bool known = me is not { Alive: true } || me.Surveyed[i] || s.Owner >= 0; float size = Unit * (.62f + .16f * Looks.StarSize(v.Seed, i) + Mathf.Min(.16f, s.Population / 260_000f)) * (known ? 1 : .72f);
-            m.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * size), _at[i])); m.SetInstanceColor(i, Looks.StarTint(v.Seed, i)); m.SetInstanceCustomData(i, new Color(Looks.Roll(v.Seed, i, 3), known ? 1 : 0, 0, 0));
+            m.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.One * size), _at[i])); m.SetInstanceColor(i, Looks.StarTint(v.Seed, i)); m.SetInstanceCustomData(i, new Color(Looks.Roll(v.Seed, i, 3), known ? 1 : 0, s.Dim / 100f, 0));
         }
         var h = new HashCode(); h.Add(v.Game); foreach (var s in v.Systems) h.Add(s.Owner); int key = h.ToHashCode(); if (key != _owners) { _owners = key; Lanes(v); _again = true; }
 
@@ -69,11 +69,11 @@ public partial class GalaxyStage : Node3D
         foreach (var g in v.Fleets.GroupBy(f => (f.Owner, f.From, f.To, f.DaysLeft)))
         {
             var first = g.First(); if (!_fleets.TryGetValue(first.Id, out var k)) _fleets[first.Id] = k = new Mark();
-            k.Seen = true; k.Owner = first.Owner; k.Size = g.Sum(f => f.Size); k.Fleets = [.. g.Select(f => f.Id)]; k.Banner = v.Empires[k.Owner].Banners.FirstOrDefault(b => k.Fleets.Contains(b.Fleet))?.Id ?? 0; k.War = v.Empires[k.Owner].Enemies.Length > 0; k.Count = Mathf.Clamp(1 + k.Size / 30, 1, 5); int best = 0; for (int t = 1; t < 3; t++) if (g.Sum(f => f.Ships[t] * (t + 1)) > g.Sum(f => f.Ships[best] * (best + 1))) best = t; k.Type = best;
+            k.Seen = true; k.Owner = first.Owner; k.Size = g.Sum(f => f.Size); k.Fleets = [.. g.Select(f => f.Id)]; k.Banner = v.Empires[k.Owner].Banners.FirstOrDefault(b => k.Fleets.Contains(b.Fleet))?.Id ?? 0; k.War = v.Empires[k.Owner].Enemies.Length > 0 || v.Empires[k.Owner].Light.Hunted; k.Count = Mathf.Clamp(1 + k.Size / 30, 1, 5); int best = 0; for (int t = 1; t < 3; t++) if (g.Sum(f => f.Ships[t] * (t + 1)) > g.Sum(f => f.Ships[best] * (best + 1))) best = t; k.Type = best;
         }
         foreach (int id in _fleets.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) _fleets.Remove(id);
 
-        _battles.Clear(); foreach (var g in v.Fleets.Where(f => f.From == f.To).GroupBy(f => f.From)) { var who = g.Select(f => f.Owner).Distinct().ToArray(); if (who.Length > 1 && who.Any(a => v.Empires[a].Enemies.Intersect(who).Any())) _battles.Add((g.Key, who[0], who[1])); }
+        _battles.Clear(); foreach (var g in v.Fleets.Where(f => f.From == f.To).GroupBy(f => f.From)) { var who = g.Select(f => f.Owner).Distinct().ToArray(); if (who.Length > 1 && who.Any(a => v.Empires[a].Enemies.Intersect(who).Any())) _battles.Add((g.Key, who[0], who[1])); } foreach (int s in Hunts(v)) _battles.Add((s, -1, -1));
     }
 
     private void Lanes(Snapshot v)
@@ -250,7 +250,7 @@ public partial class GalaxyStage : Node3D
         }
         Fly(v); foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
         Convoys(v, delta);
-        Works(v, delta);
+        Works(v, delta); Swarm(v, delta, snap);
         foreach (var k in _fleets.Values)
         {
             if (!_ships.TryGetValue((k.Type, k.Owner), out var m)) _ships[(k.Type, k.Owner)] = m = this.Many(Art.FarMesh(Art.Ships[k.Type], k.Owner), null, 512, custom: false);
@@ -275,6 +275,7 @@ public partial class GalaxyStage : Node3D
         if (v.Me is { Alive: true } owner) foreach (var f in owner.Finds) Ring(_at[f.System], .62f, new Color(1, .80f, .42f), 5, f.Open ? 1 : 0);
         for (int i = 0; i < v.Systems.Length; i++) if (v.Systems[i] is { SiegePercent: > 0, SiegeBy: >= 0 } s) Ring(_at[i], .48f, Looks.Of(s.SiegeBy), 4, Mathf.Min(1, s.SiegePercent / 100f));
         foreach (var k in _fleets.Values) if (k.Fleets.Any(chosen.Contains)) Ring(k.At, .26f, new Color(1, 1, 1), 1);
+        if (v.Swarm is { } w) { if (w.Stage != SwarmStage.Over) Ring(_at[w.Nest], .95f, Dusk, 9, 1); foreach (int s in w.Flocks.Where(f => f.Target >= 0).Select(f => f.Target).Distinct()) Ring(_at[s], .70f, new Color(1, .55f, .25f).Lerp(Dusk, .45f), 9, v.Systems[s].Dim / 100f); }
         marks.VisibleInstanceCount = n;
 
         if (_battles.Count > 0 && GD.Randf() < delta * 10) { var b = _battles[(int)(GD.Randi() % (uint)_battles.Count)]; _sparks.Add((_at[b.System] + new Vector3(GD.Randf() - .5f, GD.Randf() * .3f, GD.Randf() - .5f) * Unit * .9f, (float)_time, Unit * (.05f + .12f * GD.Randf()), GD.Randf())); }

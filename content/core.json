@@ -95,6 +95,10 @@
     "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30,
     "promiseKept": 20, "promiseBroken": 30,
     "mourningDays": 720, "crewsPerSystem": 4,
-    "musterReserve": 200000, "musterPower": 1500
+    "musterReserve": 200000, "musterPower": 1500,
+    "swarmYear": 90, "swarmRoll": 20, "swarmEarly": 60, "swarmHold": 45, "swarmStage": 2, "swarmWarn": 1440, "swarmRing": 20,
+    "swarmLife": 180, "swarmGrow": 3, "swarmYears": 20, "swarmBrood": 1200, "swarmLoss": 10, "swarmBite": 20, "swarmSpeed": 5, "swarmBreed": 540, "swarmFlocks": 40, "swarmFeed": 4, "swarmFed": 20, "swarmHeal": 3,
+    "swarmDark": 80, "swarmRally": 110, "swarmShare": 10, "swarmPrize": 300, "swarmGlass": 15, "swarmGlassDays": 7200,
+    "veilCost": 20, "veilLight": 30, "beaconLight": 150, "beaconAttack": 25, "glowDays": 360
   }
 }

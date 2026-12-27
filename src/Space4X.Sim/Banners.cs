@@ -110,7 +110,7 @@ public sealed partial class World
     /// <summary>Orders the ships that the banners lack, first for the one that is nearest to its size: one full fleet is worth more than two halves.</summary>
     private void FillBanners(int id)
     {
-        var e = Empires[id]; int types = Content.Ships.Length, colonies = 0; bool war = Array.IndexOf(e.AtWar, true) >= 0; long reserve = war ? 0 : R.MusterReserve;
+        var e = Empires[id]; int types = Content.Ships.Length, colonies = 0; bool war = Embattled(id); long reserve = war ? 0 : R.MusterReserve;
         var have = new int[e.Banners.Count][]; for (int i = 0; i < have.Length; i++) have[i] = new int[types];
         int At(int banner) { for (int i = 0; i < e.Banners.Count; i++) if (e.Banners[i].Id == banner) return i; return -1; }
         foreach (var f in Fleets) if (f.Owner == id && At(f.Banner) is >= 0 and var i) for (int t = 0; t < types; t++) have[i][t] += f.Ships[t] * Content.Ships[t].Size;
@@ -159,7 +159,7 @@ public sealed partial class World
     /// <summary>In peace every banner rests at its post. In war those that guard act together, and so do those on campaign.</summary>
     private void March(int id)
     {
-        var e = Empires[id]; bool war = Array.IndexOf(e.AtWar, true) >= 0;
+        var e = Empires[id]; bool war = Embattled(id);
         foreach (var b in e.Banners)
         {
             if (b.Base >= 0 && Systems[b.Base].Owner != id) b.Base = -1;

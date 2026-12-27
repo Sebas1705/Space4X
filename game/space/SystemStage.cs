@@ -59,7 +59,7 @@ public partial class SystemStage : Node3D
         _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
-        _all.Put(Unit, Art.Shade("star", ("tint", tint))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, Art.Shade("corona", ("tint", tint), ("core", .19f))).Scale = Vector3.One * size / .19f;
+        _tint = tint; _sunSize = size; _dim = s.Dim / 100f; Forget(); _all.Put(Unit, _sun = Art.Shade("star", ("tint", tint), ("dim", _dim))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, _corona = Art.Shade("corona", ("tint", tint), ("core", .19f), ("dim", _dim))).Scale = Vector3.One * size / .19f;
         float edge = First + 4;
         if (_known) for (int i = 0; i < s.Planets.Length; i++) edge = Add(v, s.Planets[i], i, edge); Edge = Mathf.Max(46, edge + 9);
         foreach (var (a, b) in v.Lanes) if (a == system || b == system)
@@ -144,7 +144,7 @@ public partial class SystemStage : Node3D
         }
         foreach (var gate in _gates) ((StandardMaterial3D)gate.Ring.MaterialOverride).AlbedoColor = Looks.Of(v.Systems[gate.System].Owner) * 1.5f;
         Work(v, s, size: 5.2f * Looks.StarSize(v.Seed, _system)); Keep(ref _post, _halo is null && s.Owner >= 0 && _globes.All(g => g.Port is null), s.Owner < 0 ? "" : "port_" + _content.Species[v.Empires[s.Owner].Species].Id, s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
-        Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s);
+        Roost(v); Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s);
     }
 
     /// <summary>What an empire believes in can be seen: every school has its machine at the capital, forts guard every system and drills work where nobody lives.</summary>
@@ -228,10 +228,10 @@ public partial class SystemStage : Node3D
                 b.Seen = true; Vector3 way; b.Goal = Slot(v, f, n, t, out way); b.Way = way;
             }
         }
-        var signs = v.Empires.SelectMany(e => e.Banners.Select(b => (e.Id, Banner: b, Enemy: e.Enemies.Length > 0))).Where(x => _boats.Any(b => b.Key.Item1 == x.Banner.Fleet && b.Value.Seen)).ToArray();
+        var signs = v.Empires.SelectMany(e => e.Banners.Select(b => (e.Id, Banner: b, Enemy: e.Enemies.Length > 0 || e.Light.Hunted))).Where(x => _boats.Any(b => b.Key.Item1 == x.Banner.Fleet && b.Value.Seen)).ToArray();
         foreach (int id in _signs.Keys.Where(id => !signs.Any(x => x.Banner.Fleet == id && x.Banner.Id == _signs[id].Number)).ToArray()) { _signs[id].QueueFree(); _signs.Remove(id); }
         foreach (var (owner, b, enemy) in signs) { if (!_signs.TryGetValue(b.Fleet, out var s)) _all.AddChild(_signs[b.Fleet] = s = new Standard(b.Id, owner, .85f)); s.War = enemy; }
-        foreach (var k in _boats.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) { var c = _boats[k].Craft; if (Fighting(v)) { Burst(c.Position, 1.6f, 1.1f, 0, Colors.White); Sounded?.Invoke("space.blast", c.Position); } c.QueueFree(); _boats.Remove(k); }
+        foreach (var k in _boats.Where(x => !x.Value.Seen).Select(x => x.Key).ToArray()) { var c = _boats[k].Craft; if (Fighting(v) || Hunting(v)) { Burst(c.Position, 1.6f, 1.1f, 0, Colors.White); Sounded?.Invoke("space.blast", c.Position); } c.QueueFree(); _boats.Remove(k); }
     }
 
     /// <summary>What was thrown at the world and has not landed yet.</summary>
@@ -319,13 +319,13 @@ public partial class SystemStage : Node3D
             Vector3 a = Stop(t.From % Stops), b = Stop(t.To % Stops), way = (b - a).Normalized(), side = way.Cross(Vector3.Up); float e = Mathf.SmoothStep(0, 1, t.T), bow = Mathf.Sin(t.T * Mathf.Pi); var mid = (a + b) / 2; float clear = Mathf.Max(0, 12 - mid.Length()); // go round the star
             var at = a.Lerp(b, e) + (side * (clear + 1.5f) + Vector3.Up * 1.4f) * bow; if (at.DistanceSquaredTo(t.Craft.Position) > 1e-6f) Face(t.Craft, at - t.Craft.Position, delta * 2); t.Craft.Position = at; t.Craft.Thrust = Mathf.Clamp(bow * 1.2f, .05f, 1); t.Craft.Visible = t.T is > .02f and < .98f;
         }
-        bool fight = Fighting(v); var boats = _boats.Values.ToArray();
+        bool war = Fighting(v), hunt = Hunting(v), fight = war || hunt; var boats = _boats.Values.ToArray();
         foreach (var b in boats)
         {
             float s = snap || b.Fresh ? 1 : 1 - Mathf.Exp(-1.6f * delta); var sway = new Vector3(Mathf.Sin((float)_time * .5f + b.Goal.X), Mathf.Sin((float)_time * .37f + b.Goal.Z), Mathf.Cos((float)_time * .43f + b.Goal.Y)) * (fight ? .35f : .07f); if (fight) sway = b.Type switch { 0 => Weave(b), 2 => sway * .3f, _ => sway }; var before = b.Craft.Position;
             b.Craft.Position = b.Craft.Position.Lerp(b.Goal + sway, s); float moved = b.Craft.Position.DistanceTo(before) / Mathf.Max(delta, .001f); if (b.Fresh) { b.Craft.Basis = Basis.LookingAt(b.Way, Vector3.Up).Scaled(b.Craft.Scale); b.Fresh = false; } else Face(b.Craft, b.Way, delta * 1.5f); b.Craft.Thrust = Mathf.Clamp(.25f + moved * .3f, 0, 1.2f);
         }
-        Shells(v, boats, fight, delta); Fight(v, boats, fight, delta); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); Draw();
+        Shells(v, boats, fight, delta); Fight(v, boats, war, delta); Flutter(v, boats, delta, snap); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); Draw();
     }
 
     private MeshInstance3D? _lode; private float _cut;

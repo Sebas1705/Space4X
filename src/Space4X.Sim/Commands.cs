@@ -10,7 +10,7 @@ public sealed partial class World
     /// Research: A tech. Move: A fleet, B system. Split: A fleet, B percent that leaves. Merge: A fleet that stays, B fleet that joins.
     /// DeclareWar / OfferPeace / OfferPact: A empire. LeavePact: A empire; it also takes back an offer.
     /// BeginWork: A system with a colony. RaiseWork: pays the next stage. Research with <see cref="WorkResearch"/>: work on it. Study: A system with a signal. Decide: A system with an open find, B answer.
-    /// RaiseBanner: A fleet or -1 for a new one, B template, C size. PlanBanner: A banner, B template, C size. OrderBanner: A banner, B stance, C system to rest in or -1. DropBanner: A banner.
+    /// RaiseBanner: A fleet or -1 for a new one, B template, C size. PlanBanner: A banner, B template, C size. OrderBanner: A banner, B stance, C system to rest in or -1. DropBanner: A banner. SetGlow: A how it shows itself to the duskwings.
     /// </summary>
     public Refusal Submit(Command c)
     {
@@ -67,7 +67,7 @@ public sealed partial class World
                 if (!Systems[c.A].Lanes.Exists(v => e.Surveyed[v])) return Refusal.OutOfReach;
                 return dry ? Refusal.None : Start(e, ProjectKind.Survey, c.A, SurveyDays(me));
             case CommandKind.Claim:
-                if (c.A < 0 || c.A >= Systems.Count || Systems[c.A].Owner >= 0 || !e.Surveyed[c.A]) return Refusal.BadTarget;
+                if (c.A < 0 || c.A >= Systems.Count || Systems[c.A].Owner >= 0 || !e.Surveyed[c.A] || (SwarmUp && c.A == Swarm.Nest)) return Refusal.BadTarget;
                 if (Has(e, ProjectKind.Claim, c.A) || Count(e, ProjectKind.Claim) >= MaxClaims) return Refusal.Busy;
                 if (!Systems[c.A].Lanes.Exists(v => Systems[v].Owner == me)) return Refusal.OutOfReach;
                 if (!Pay(e, R.ClaimCost, dry)) return Refusal.NoFunds;
@@ -134,6 +134,7 @@ public sealed partial class World
             case CommandKind.PlanBanner: return PlanBanner(c, dry);
             case CommandKind.OrderBanner: return OrderBanner(c, dry);
             case CommandKind.DropBanner: return DropBanner(c, e, dry);
+            case CommandKind.SetGlow: return SetGlow(me, c.A, dry);
             case CommandKind.RaiseWork: return RaiseWork(me, dry);
             case CommandKind.OfferPact:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || Allied(me, c.A)) return Refusal.BadTarget;

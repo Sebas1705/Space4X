@@ -47,6 +47,7 @@ public static class Guide
         if (!Has(Duties.Regions)) foreach (var r in me.Regions) if (r.Asks >= 0) for (int i = 0; i < c.Demands[r.Asks].Answers.Length; i++) if (Can(Do(CommandKind.AnswerRegion, r.Seat, i))) { yield return new("region", Ask.Order, Do(CommandKind.AnswerRegion, r.Seat, i), Free: true, Args: Place(r.Seat)); break; }
         if (!Has(Duties.Diplomacy))
         {
+            if (v.Swarm is not null && me.Light is { Glow: Glow.Steady, DaysLeft: 0 }) for (int g = 2; g > 0; g--) if (Can(Do(CommandKind.SetGlow, g))) { yield return new("glow", Ask.Order, Do(CommandKind.SetGlow, g), Free: true); break; }
             foreach (var e in v.Empires) if (e.Alive && e.OffersPeace && me.Enemies.Contains(e.Id)) yield return new("peace", Ask.Order, Do(CommandKind.OfferPeace, e.Id), Args: Name(e.Id));
             foreach (var w in me.Wars) if (w.Lost * 2 > w.Limit && !v.Empires[w.With].GotOffer) yield return new("peace.ask", Ask.Order, Do(CommandKind.OfferPeace, w.With), Args: Name(w.With));
             foreach (var e in v.Empires) if (e.Alive && e.Offers.Contains(id) && Can(Do(CommandKind.OfferPact, e.Id))) yield return new("pact.accept", Ask.Order, Do(CommandKind.OfferPact, e.Id), Args: Name(e.Id));

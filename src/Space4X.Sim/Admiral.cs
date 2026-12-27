@@ -16,7 +16,7 @@ public sealed partial class World
     public void Lead(int me, Func<List<Fleet>> fleets, bool concentrate, bool attack, Action<CommandKind, int, int> order)
     {
         var mine = fleets(); var e = Empires[me];
-        bool war = Array.IndexOf(e.AtWar, true) >= 0;
+        bool war = Embattled(me);
         int home = SystemOf(e.Capital), width = R.CommandWidth;
         int total = 0; foreach (var f in mine) total += FleetSize(f);
         int groups = concentrate ? 1 : Math.Clamp(total / width, 1, 6);
@@ -65,13 +65,13 @@ public sealed partial class World
             // The single pile picks up its reinforcements when they are worth the trip.
             if (concentrate && mine.Count > 1 && mine[1].System == home && !mine[1].Moving && FleetSize(mine[1]) * 3 > size && Room(me, home, f) >= size) { order(CommandKind.Move, f.Id, home); continue; }
             int target = Target(me, f, taken, attack);
-            if (target >= 0) { taken.Add(target); if (target != f.System) order(CommandKind.Move, f.Id, target); }
+            if (target >= 0) { if (SwarmAt(target) == 0) taken.Add(target); if (target != f.System) order(CommandKind.Move, f.Id, target); }
         }
     }
 
     private int Groups(List<Fleet> fleets) { int n = 0; foreach (var f in fleets) if (FleetSize(f) >= SmallGroup) n++; return n; }
 
-    public bool Fighting(Fleet f) { foreach (var o in Fleets) if (!o.Moving && o.System == f.System && AtWar(f.Owner, o.Owner)) return true; return false; }
+    public bool Fighting(Fleet f) { foreach (var o in Fleets) if (!o.Moving && o.System == f.System && AtWar(f.Owner, o.Owner)) return true; return SwarmAt(f.System) > 0; }
 
     /// <summary>How much more a system can feed next to the other fleets. Each one counts at its destination as soon as it gets orders.</summary>
     public int Room(int empire, int system, Fleet f)
@@ -98,6 +98,16 @@ public sealed partial class World
     public int Target(int empire, Fleet f, HashSet<int> taken, bool mayAttack = true)
     {
         var d = Jumps(f.System); int best = -1; long bestScore = long.MinValue; long mine = FleetValue(f);
+        if (SwarmAwake) // everybody goes together, or nobody does
+        {
+            long navy = 0; foreach (var o in Fleets) if (o.Owner == empire) navy += FleetValue(o);
+            foreach (var flock in Swarm.Flocks)
+            {
+                int s = flock.Target >= 0 && Systems[flock.Target].Owner == empire && d[flock.Target] < 99 ? flock.Target : flock.System; if (Systems[s].Owner != empire || d[s] == 99) continue;
+                if (navy < SwarmValue(flock.Life) * 6 / 10) continue; long score = 260 - 40L * d[s]; if (score > bestScore) { best = s; bestScore = score; }
+            }
+            if (mayAttack && Carries(empire) && d[Swarm.Nest] < 99 && Alliance() is var (have, need) && have >= need && 200 > bestScore) { best = Swarm.Nest; bestScore = 200; }
+        }
         for (int s = 0; s < Systems.Count; s++)
         {
             var sys = Systems[s];

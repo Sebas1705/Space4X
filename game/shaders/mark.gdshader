@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, depth_test_disabled;
-// Rings that lie on the map. Custom: kind (0 capital, 1 chosen, 2 pointed at, 3 progress, 4 siege, 5 find: progress 1 waits for an answer, 6 threshold: five stages, 7 region: progress is its tension, 8 region that asks), progress 0..1.
+// Rings that lie on the map. Custom: kind (0 capital, 1 chosen, 2 pointed at, 3 progress, 4 siege, 5 find: progress 1 waits for an answer, 6 threshold: five stages, 7 region: progress is its tension, 8 region that asks, 9 prey of the duskwings: progress is how dark its star is), progress 0..1.
 varying flat vec4 data; varying flat vec4 tone;
 void vertex() { data = INSTANCE_CUSTOM; tone = COLOR; }
 void fragment() {
@@ -15,6 +15,8 @@ void fragment() {
 	else if (k == 7 || k == 8) { // a crown around the seat: it closes as the tension grows, and shakes near the end
 		float t = data.y, hot = smoothstep(.55, .9, t), sh = r + hot * .02 * sin(TIME * 23. + a * 40.); v = smoothstep(w * 1.7, 0., abs(sh - .58)) * step(.30, fract(a * 12. + TIME * mix(.05, .5, t))) * mix(.22, 1.4, t * t) + smoothstep(w * 2.2, 0., abs(sh - .70)) * step(a, t) * mix(.35, 1.4, t);
 		if (k == 8) { float p = fract(TIME * mix(.5, 1.1, t)); v += smoothstep(w * 2.5, 0., abs(r - .22 - p * .72)) * (1. - p) * 1.8; } }
+	else if (k == 9) { float c = fract(-TIME * .35), eye = abs(abs(q.y) - .30 * (1. - .9 * data.y) * cos(clamp(q.x * 1.9, -1.57, 1.57))); // rings that close in, and an eye that shuts
+		v = smoothstep(w * 2., 0., abs(r - .34 - c * .5)) * c * (1. - c) * 4. + smoothstep(w * 1.4, 0., abs(r - .84)) * step(.35, fract(a * 9. + TIME * .05)) * .8 + smoothstep(w * 1.6, 0., eye) * step(abs(q.x), .82) * .55; }
 	else { float open = step(a, data.y); v = smoothstep(w * (k == 4 ? 3. : 2.), 0., abs(r - .66)) * mix(.14, 1., open) + open * smoothstep(.03, 0., abs(a - data.y)) * smoothstep(.12, 0., abs(r - .66)) * 2.; if (k == 4) v *= .8 + .5 * sin(TIME * 6.); }
 	ALBEDO = tone.rgb * v * 1.6;
 }
