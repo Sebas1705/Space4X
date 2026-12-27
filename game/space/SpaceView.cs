@@ -125,6 +125,8 @@ public partial class SpaceView : Control
     /// <summary>Turns the camera to the side where it is day.</summary>
     private void Sunny(Vector3 at) { float to = Mathf.Atan2(-at.X, -at.Z) + .95f; _want.Yaw = _now.Yaw + Mathf.AngleDifference(_now.Yaw, to); }
 
+    /// <summary>Turns the camera around what it looks at.</summary>
+    public void Turn(float angle) => _want.Yaw += angle;
     public void Closer(float times) => _want.Distance /= times;
     /// <summary>The camera goes near the ships, or the main world if there are none.</summary>
     public void Approach() { if (Inside >= 0 && View is not null && _near.Main(View) is { } g) { _escort = _near.Navies.Select(n => n.Owner).DefaultIfEmpty(-1).First(); _follow = _escort < 0 ? g.Planet : -1; _want.Distance = 13; _want.Pitch = .30f; Sunny(_near.At(g)); } }

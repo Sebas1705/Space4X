@@ -34,12 +34,12 @@ public partial class Main : Control
 
     public override void _Ready()
     {
-        bool check = OS.GetCmdlineUserArgs().Contains("--check"), tour = OS.GetCmdlineUserArgs().Contains("--tour");
+        bool check = OS.GetCmdlineUserArgs().Contains("--check"), demo = OS.GetCmdlineUserArgs().Contains("--demo"), tour = demo || OS.GetCmdlineUserArgs().Contains("--tour");
         _folder = check || tour ? System.IO.Directory.CreateTempSubdirectory("space4x-check").FullName : ProjectSettings.GlobalizePath("user://");
         Texts.Language = OS.GetLocaleLanguage() == "es" ? "es" : "en";
         _host = new SimHost(new Setup(1), autosave: AutosavePath);
         GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); if (!check && !tour) Move(_folder); ReadSettings(); if (check || tour) { _guide = false; _quality = int.TryParse(Arg("--quality", "2"), out int q) ? q : 2; } else _watch = true; Theme = Skin.Make(); Build(); SetPicture(); if (_full) SetFull(true); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
-        if (check) _ = Check(); else if (tour) _ = Tour();
+        if (check) _ = Check(); else if (demo) _ = Demo(); else if (tour) _ = Tour();
     }
 
     private async void Quit(int code = 0) { await _audio.End(); GetTree().Quit(code); }
