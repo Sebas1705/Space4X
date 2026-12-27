@@ -13,6 +13,7 @@ public static class Hearing
         return e.Kind switch
         {
             EventKind.Surveyed or EventKind.Claimed or EventKind.Colonized or EventKind.TechDone or EventKind.Signal or EventKind.Found or EventKind.RegionAsked or EventKind.RegionWarned or EventKind.RegionAnswered or EventKind.PromiseKept or EventKind.PromiseBroken or EventKind.SeatOpen or EventKind.PersonGrew or EventKind.PersonLeft or EventKind.Quarrelled => mine ? name : null,
+            EventKind.Reformed => mine || watch ? name : null,
             EventKind.Decided => !mine ? null : e.B % 2 == 0 ? name : "event.DecidedBadly",
             EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.PactSigned or EventKind.PactEnded => me || watch ? name : null,
             EventKind.Joined => me || watch || e.B == human ? name : null,
@@ -37,7 +38,7 @@ public static class Hearing
     {
         "event.Victory" or "event.Defeat" => 9, "event.SwarmWoke" or "event.SwarmStirred" or "event.SwarmEnded" or "event.SwarmLeft" => 8, "event.StarDark" => 7, "event.FlockSlain" or "event.GlowChanged" => 5, "event.WarDeclared" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
         "event.SystemTaken" or "event.PeaceSigned" or "event.PactOffered" or "event.PactSigned" or "event.PactEnded" or "event.WorkStage" or "event.WorkBegun" => 6,
-        "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
+        "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.Reformed" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
         "event.TechDone" or "event.Colonized" or "event.Signal" => 4, "event.Claimed" or "event.Battle" => 3, "event.Surveyed" => 2, _ => 1,
     };
 }

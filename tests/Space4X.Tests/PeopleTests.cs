@@ -67,8 +67,8 @@ public class PeopleTests
         var w = Env.New(); var t = w.Content.Seats[0].Talents[0]; int i = Array.FindIndex(w.Content.Faults, f => f.Effect != t.Effect);
         var f = w.Content.Faults[i]; int good = w.Bonus(0, t.Effect), bad = w.Bonus(0, f.Effect);
         var p = Sit(w, 0); p.Trust = trust; p.Fault = i;
-        Assert.Equal(t.Percent * p.Skill * percent / 100, w.Gives(p));
-        Assert.Equal(good + w.Gives(p), w.Bonus(0, t.Effect)); Assert.Equal(bad - f.Percent, w.Bonus(0, f.Effect));
+        Assert.Equal(t.Percent * p.Skill * percent / 100, w.Gives(0, p));
+        Assert.Equal(good + w.Gives(0, p), w.Bonus(0, t.Effect)); Assert.Equal(bad - f.Percent, w.Bonus(0, f.Effect));
     }
 
     private static void Reaction(World w, Deed deed, Action act, int empire = 0)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0 - 2026-12-27
+
+- Choose how your empire is ruled, in the menu, beside its species. There are four ways, and each one changes a rule and asks for something in return.
+- The Helm: the talents of your people count for much more, but everybody notices when one of them leaves.
+- The Round: calmer regions and room for a third partner, but it can never begin a war.
+- The Ledger: your stores of power and ore earn interest, and ships are dear.
+- The Watch: conquests pay in ore and truces are short, but it does not bear a long peace.
+- Change your mind on the page Council. It takes two years in which neither the old nor the new works, and you need peace.
+- The seat of the government stands over the capital of every empire you can see. While an empire changes, its seat is only light.
+- The page Empires says how each rival is ruled.
+- The Velim grow a little more slowly.
+- Saves of earlier versions cannot be opened.
+
 ## 0.16.0 - 2026-12-27
 
 - People run your empire with you. Five chairs open over the first 16 years, and three people with a name, an age, a talent and sometimes a fault want each one.

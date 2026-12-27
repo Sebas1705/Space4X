@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.16.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
+**State: 0.17.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and far regions ask, bargain and leave. Around year 100 the duskwings wake and fly to whoever shines most. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
 
 ## Run it
 
@@ -32,6 +32,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 - Explorers find something in about one of three systems, and signals appear for the whole game. Each find asks what to do with it; if you never answer, its last answer is taken.
 - A technology costs less while your empire lives through what it is about. Eight of them let you follow one of two schools at their second level, and the other one closes for ever.
 - Choose one of four species in the menu. Each one has a rule of its own, which the page **Empires** explains.
+- Choose how your empire is ruled in the menu too. The page **Council** says what that does today, and lets you change it when you are at peace.
 - Colonies four or more jumps from your capital form regions. Listen to them in the card that opens or in **Colonies**: a region that is refused too often warns once and then leaves with all its worlds.
 - You need not fight: offer pacts in **Empires**. Partners trade with you and join your side when somebody attacks you, and you join theirs.
 - When the **duskwings** come, choose your light in the card that opens: veil your worlds, or light a beacon and fight them with others. A fleet at a star keeps them from it.
@@ -58,6 +59,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `leaders` | How often does the leader of years 50, 75, 100 and 125 win, and what do the duskwings do? |
 | `glow` | Which light pays for an empire: its own choice, steady, veiled or a beacon? |
 | `people` | Does whom you appoint change the output of year 100 by 10 % or more? |
+| `states` | Does each way to rule win 15 to 35 % of the games when all start from the same places? Do they play differently? |
 | `sounds` | Is every sound clean, centred and as loud as asked? `--out <folder>` writes them, and some music, as WAV files |
 | `bench` | Is an average day at most 2 ms, p99 at most 10 ms and the game at most 3 minutes? |
 

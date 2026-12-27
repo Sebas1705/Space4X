@@ -13,7 +13,7 @@
   "species": [
     { "id": "sedari", "growth": 98, "food": 100, "ore": 100, "power": 100, "insight": 105, "trait": "oneMind", "amount": 20 },
     { "id": "okhul", "growth": 98, "food": 95, "ore": 110, "power": 105, "insight": 95, "trait": "oreEaters", "amount": 55 },
-    { "id": "velim", "growth": 107, "food": 105, "ore": 95, "power": 100, "insight": 90, "trait": "anyWorld", "amount": 15 },
+    { "id": "velim", "growth": 104, "food": 103, "ore": 95, "power": 100, "insight": 90, "trait": "anyWorld", "amount": 15 },
     { "id": "tarrow", "growth": 101, "food": 100, "ore": 100, "power": 110, "insight": 100, "trait": "shipborn", "amount": 1400 }
   ],
   "techs": [
@@ -97,6 +97,12 @@
     { "id": "horizon", "rival": "roots", "likes": [0, 0, 0, 2, -4, 3, 6, -2, 0], "boon": { "effect": "settle", "percent": 30 } },
     { "id": "roots", "rival": "horizon", "likes": [-6, 4, 0, -2, -8, 0, -3, 12, -15], "boon": { "effect": "growth", "percent": 10 } }
   ],
+  "states": [
+    { "id": "helm", "creed": "roots", "amount": 60, "price": 12, "gifts": [ { "effect": "reach", "percent": -20 } ] },
+    { "id": "round", "creed": "hand", "amount": 6, "price": 0, "gifts": [ { "effect": "welcome", "percent": 25 }, { "effect": "bastion", "percent": 15 }, { "effect": "insight", "percent": -8 } ] },
+    { "id": "ledger", "creed": "horizon", "amount": 10, "price": 0, "gifts": [ { "effect": "power", "percent": 6 }, { "effect": "shipCost", "percent": -20 } ] },
+    { "id": "watch", "creed": "blade", "amount": 100, "price": 10, "gifts": [ { "effect": "shipCost", "percent": 10 }, { "effect": "insight", "percent": -5 } ] }
+  ],
   "rules": {
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
     "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
@@ -115,6 +121,7 @@
     "swarmDark": 80, "swarmRally": 110, "swarmShare": 10, "swarmPrize": 300, "swarmGlass": 15, "swarmGlassDays": 7200,
     "veilCost": 20, "veilLight": 30, "beaconLight": 150, "beaconAttack": 25, "glowDays": 360,
     "seatDays": 360, "personDays": 720, "personGrudge": 8, "personMerit": 8000, "personYoung": 28, "personOld": 50, "personLeast": 62, "personMost": 82, "trustFade": 4,
-    "quarrelDays": 360, "quarrelPause": 2880, "quarrelBoon": 1800, "quarrelWon": 20, "quarrelLost": 15, "quarrelNeither": 8
+    "quarrelDays": 360, "quarrelPause": 2880, "quarrelBoon": 1800, "quarrelWon": 20, "quarrelLost": 15, "quarrelNeither": 8,
+    "stateDays": 3600, "stateChange": 720, "stateUnrest": 15, "statePeace": 3600, "stateGrief": 720
   }
 }

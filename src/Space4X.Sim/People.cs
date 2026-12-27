@@ -45,7 +45,7 @@ public sealed partial class World
     public Person? Seated(int empire, int seat) { foreach (var p in Empires[empire].People) if (p.Seat == seat) return p; return null; }
     public TalentDef TalentOf(Person p) => Content.Seats[p.Seat].Talents[p.Talent];
     /// <summary>What a person adds to the empire today; the fault does not depend on trust.</summary>
-    public int Gives(Person p) => TalentOf(p).Percent * p.Skill * (50 + p.Trust) / 100;
+    public int Gives(int empire, Person p) => TalentOf(p).Percent * p.Skill * (50 + p.Trust) * (Ruled(empire, State.Helm) ? 100 + StateOf(empire).Amount : 100) / 10_000;
     public int Age(Person p) => (Day - p.Born) / 360;
     /// <summary>What a WorldEvent carries of somebody who left.</summary>
     public static (int Species, int Face, Farewell Why) Gone(int b) => (b / 10 % 10, b / 100, (Farewell)(b % 10));
@@ -53,7 +53,7 @@ public sealed partial class World
     private int PeopleBonus(int empire, Effect effect)
     {
         int sum = 0;
-        foreach (var p in Empires[empire].People) { if (TalentOf(p).Effect == effect) sum += Gives(p); if (p.Fault >= 0 && Content.Faults[p.Fault].Effect == effect) sum -= Content.Faults[p.Fault].Percent; }
+        foreach (var p in Empires[empire].People) { if (TalentOf(p).Effect == effect) sum += Gives(empire, p); if (p.Fault >= 0 && Content.Faults[p.Fault].Effect == effect) sum -= Content.Faults[p.Fault].Percent; }
         return sum;
     }
 
@@ -93,7 +93,7 @@ public sealed partial class World
 
     private void Leave(int id, Person p, Farewell why)
     {
-        var e = Empires[id]; e.People.Remove(p); if (e.Quarrel.A == p.Seat || e.Quarrel.B == p.Seat) EndQuarrel(e);
+        var e = Empires[id]; e.People.Remove(p); if (e.Quarrel.A == p.Seat || e.Quarrel.B == p.Seat) EndQuarrel(e); Bereave(id);
         Events.Add(new(Day, EventKind.PersonLeft, id, p.Seat, p.Face * 100 + p.Species * 10 + (int)why));
     }
 

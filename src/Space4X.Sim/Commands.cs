@@ -11,7 +11,7 @@ public sealed partial class World
     /// DeclareWar / OfferPeace / OfferPact: A empire. LeavePact: A empire; it also takes back an offer.
     /// BeginWork: A system with a colony. RaiseWork: pays the next stage. Research with <see cref="WorkResearch"/>: work on it. Study: A system with a signal. Decide: A system with an open find, B answer.
     /// RaiseBanner: A fleet or -1 for a new one, B template, C size. PlanBanner: A banner, B template, C size. OrderBanner: A banner, B stance, C system to rest in or -1. DropBanner: A banner. SetGlow: A how it shows itself to the duskwings.
-    /// Appoint: A seat, B which of its candidates. Dismiss: A seat. TakeSide: A 0 or 1 for one of the two who quarrel, 2 for neither.
+    /// Appoint: A seat, B which of its candidates. Dismiss: A seat. TakeSide: A 0 or 1 for one of the two who quarrel, 2 for neither. Reform: A the state it changes to.
     /// </summary>
     public Refusal Submit(Command c)
     {
@@ -120,7 +120,7 @@ public sealed partial class World
             }
             case CommandKind.DeclareWar:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || e.AtWar[c.A]) return Refusal.BadTarget;
-                if (Allied(me, c.A) || Day - e.Since[c.A] < R.TruceDays) return Refusal.NotAllowed;
+                if (Ruled(me, State.Round) || Allied(me, c.A) || Day - e.Since[c.A] < Truce(me)) return Refusal.NotAllowed;
                 if (dry) return Refusal.None;
                 SetWar(me, c.A, true); Events.Add(new(Day, EventKind.WarDeclared, me, c.A)); Stir(me, Deed.War); CallPartners(me, c.A); return Refusal.None;
             case CommandKind.OfferPeace:
@@ -139,15 +139,16 @@ public sealed partial class World
             case CommandKind.Appoint: return Appoint(me, c.A, c.B, dry);
             case CommandKind.Dismiss: return Dismiss(me, c.A, dry);
             case CommandKind.TakeSide: return TakeSide(me, c.A, dry);
+            case CommandKind.Reform: return Reform(me, c.A, dry);
             case CommandKind.RaiseWork: return RaiseWork(me, dry);
             case CommandKind.OfferPact:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || Allied(me, c.A)) return Refusal.BadTarget;
                 if (AtWar(me, c.A) || Day < R.PactDay) return Refusal.NotAllowed;
-                if (Pacts(me) >= MaxPacts) return Refusal.Full;
+                if (Pacts(me) >= PactRoom(me)) return Refusal.Full;
                 if (e.PactOffer[c.A] == 1) return Refusal.Busy;
                 if (dry) return Refusal.None;
                 e.PactOffer[c.A] = 1;
-                if (Empires[c.A].PactOffer[me] == 1 && Pacts(c.A) < MaxPacts) { SetPact(me, c.A, true); Events.Add(new(Day, EventKind.PactSigned, me, c.A)); Stir(me, Deed.Pact); Stir(c.A, Deed.Pact); }
+                if (Empires[c.A].PactOffer[me] == 1 && Pacts(c.A) < PactRoom(c.A)) { SetPact(me, c.A, true); Events.Add(new(Day, EventKind.PactSigned, me, c.A)); Stir(me, Deed.Pact); Stir(c.A, Deed.Pact); }
                 else Events.Add(new(Day, EventKind.PactOffered, me, c.A));
                 return Refusal.None;
             case CommandKind.LeavePact:

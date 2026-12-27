@@ -739,7 +739,7 @@ def threshold(m):
 
 SHIPS = (needle, arc, aegis, explorer, freighter, station, yard, threshold)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal) + __import__("schools").schools(sys.modules[__name__]) + __import__("regions").regions(sys.modules[__name__]) + __import__("species").species(sys.modules[__name__]) + __import__("duskwings").duskwings(sys.modules[__name__])}
+MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal) + __import__("schools").schools(sys.modules[__name__]) + __import__("regions").regions(sys.modules[__name__]) + __import__("species").species(sys.modules[__name__]) + __import__("duskwings").duskwings(sys.modules[__name__]) + __import__("states").states(sys.modules[__name__])}
 
 
 def textures(folder):

@@ -83,7 +83,7 @@ public sealed partial class World
         if (people == 0 || one * 2 > people) return 0; // one mind has nothing to ask of itself
         int p = R.RegionBase + (int)((100 - mood / people) * R.RegionMood / 100 + apart * R.RegionApart / people + people * R.RegionPride / Math.Max(1, all)) // the larger its part of the empire, the less it needs the rest
             + Math.Min(20, 2 * JumpsFromCapital(empire, r.Seat)) * (100 - Bonus(empire, Effect.Reach)) / 100 - r.Calm;
-        p -= Share(r) / 2;
+        p -= Share(r) / 2; if (Ruled(empire, State.Round)) p -= StateOf(empire).Amount;
         return Math.Clamp(p, 0, 120);
     }
 
@@ -204,7 +204,7 @@ public sealed partial class World
         int count = born + 1;
         var free = new Empire
         {
-            Species = main.Species, Capital = capital, Parent = id, Seat = r.Seat, Techs = [.. old.Techs], Surveyed = [.. old.Surveyed], Seen = [.. old.Seen], AtWar = new bool[count], PeaceOffer = new int[count],
+            Species = main.Species, Capital = capital, State = OtherState(id), Settled = Day, Parent = id, Seat = r.Seat, Techs = [.. old.Techs], Surveyed = [.. old.Surveyed], Seen = [.. old.Seen], AtWar = new bool[count], PeaceOffer = new int[count],
             Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(Day, count).ToArray(),
         };
         for (int s = 0; s < 4; s++) { long part = old.Stock[s] * people / Math.Max(1, all); old.Stock[s] -= part; free.Stock[s] = part; }

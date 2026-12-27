@@ -102,7 +102,7 @@ public class TechTests
 
     [Fact] public void Harvest_pays_for_empty_systems_only()
     {
-        var w = Env.New(); var plain = Env.New(); int month = C.Rules.DaysPerMonth;
+        var w = Env.New().Alike(State.Watch); var plain = Env.New().Alike(State.Watch); int month = C.Rules.DaysPerMonth;
         int empty = w.Systems.FindIndex(s => s.Owner < 0);
         w.Systems[empty].Owner = plain.Systems[empty].Owner = 0;
         Assert.Equal(0, w.SystemHarvest(0)); int each = C.Rules.ColonyBaseOre * Learn(w, Effect.Harvest) / 100;
@@ -132,7 +132,7 @@ public class TechTests
     [Theory, InlineData(Effect.ShipCost), InlineData(Effect.SiteCost)]
     public void Construction_charges_the_discounted_quote(Effect effect)
     {
-        var w = Env.New(); var e = w.Empires[0]; bool ship = effect == Effect.ShipCost;
+        var w = Env.New().Alike(State.Round); var e = w.Empires[0]; bool ship = effect == Effect.ShipCost;
         int Quote() => ship ? w.ShipCost(0, 0) : w.FacilityCost(0, 0);
         int full = ship ? C.Ships[0].Cost : C.Facilities[0].Cost; Assert.Equal(full, Quote());
         int cost = full * (100 - Learn(w, effect)) / 100; Assert.Equal(cost, Quote());

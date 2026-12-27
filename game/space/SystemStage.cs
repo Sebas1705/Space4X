@@ -56,7 +56,7 @@ public partial class SystemStage : Node3D
 
     public void Open(Snapshot v, int system)
     {
-        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = _moot = _call = null; _torch = null; _look = null; _found = null; _beside = null; _beam = null;
+        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _reign = ""; _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = _moot = _call = null; _torch = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
         _tint = tint; _sunSize = size; _dim = s.Dim / 100f; Forget(); _all.Put(Unit, _sun = Art.Shade("star", ("tint", tint), ("dim", _dim))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, _corona = Art.Shade("corona", ("tint", tint), ("core", .19f), ("dim", _dim))).Scale = Vector3.One * size / .19f;
@@ -150,14 +150,25 @@ public partial class SystemStage : Node3D
     /// <summary>What an empire believes in can be seen: every school has its machine at the capital, forts guard every system and drills work where nobody lives.</summary>
     private void Follow(Snapshot v, SystemView s, bool fresh)
     {
-        if (_schoolsOf != s.Owner) { foreach (var x in _schools.Values) x.Craft.QueueFree(); _schools.Clear(); _schoolsOf = s.Owner; fresh = true; } if (s.Owner < 0 || !_known) return;
+        if (_schoolsOf != s.Owner) { foreach (var x in _schools.Values) x.Craft.QueueFree(); _schools.Clear(); _reign = ""; _schoolsOf = s.Owner; fresh = true; } if (s.Owner < 0 || !_known) return;
         var e = v.Empires[s.Owner]; bool capital = e.Capital == _system, empty = s.Colonies == 0;
+        Reign(e, s.Owner, capital, fresh);
         for (int t = 0; t < _content.Techs.Length; t++)
         {
             var def = _content.Techs[t]; if (!def.IsSchool || _schools.ContainsKey(def.Id) || e.TechLevels[t] == 0 || !(capital || def.Effect == Effect.Bastion || (def.Effect == Effect.Harvest && empty))) continue;
             var c = Art.Model(def.Id, s.Owner); c.Scale = Vector3.One * .01f; c.Thrust = .25f; _all.AddChild(c); _schools[def.Id] = (c, fresh ? -10 : (float)_time);
         }
     }
+
+    /// <summary>From where the empire is ruled: it stands over the capital, and while the empire changes it is only light.</summary>
+    private void Reign(EmpireView e, int owner, bool capital, bool fresh)
+    {
+        string want = capital ? States.Model(e.Rule.State) + (e.Rule.Change > 0 ? "~" : "") : ""; if (_reign == want) return; _reign = want;
+        foreach (var old in _schools.Keys.Where(k => k.Contains("_seat")).ToArray()) { _schools[old].Craft.QueueFree(); _schools.Remove(old); } if (want.Length == 0) return;
+        var c = Art.Model(want.TrimEnd('~'), owner); c.Scale = Vector3.One * .01f; if (e.Rule.Change > 0) foreach (var m in Art.Find<MeshInstance3D>(c)) m.MaterialOverride = Art.Shade("ghost", ("tint", Looks.Of(owner).Darkened(.45f)));
+        _all.AddChild(c); _schools[want] = (c, fresh ? -10 : (float)_time);
+    }
+    private string _reign = "";
 
     /// <summary>The seat of a region has a hall over its first world. Its light tells how its people feel, and it calls when they ask for something.</summary>
     private void Hall(Snapshot v, SystemView s)
@@ -180,10 +191,16 @@ public partial class SystemStage : Node3D
     /// <summary>The machines share one wide circle around the main world, or around the star where there is none.</summary>
     private void Orbit(Snapshot v)
     {
-        if (_schools.Count == 0) return; var main = Main(v) is { } g && v.Planets[g.Planet].Colony >= 0 ? g : null; int n = 0, all = _schools.Count;
+        if (_schools.Count == 0) return; var main = Main(v) is { } g && v.Planets[g.Planet].Colony >= 0 ? g : null; int n = 0, all = _schools.Keys.Count(k => k != _reign);
         foreach (var (id, (craft, born)) in _schools)
         {
-            float a = (float)_clock * .035f + Mathf.Tau * n++ / all, grown = Mathf.Clamp(((float)_time - born) * .5f, .02f, 1), r = main is null ? 12.5f : main.Radius * 1.75f + 2.6f; var at = (main?.Root.Position ?? Vector3.Zero) + new Vector3(Mathf.Cos(a) * r, 1.1f + .9f * Mathf.Sin(a * 2 + n), Mathf.Sin(a) * r);
+            float grown = Mathf.Clamp(((float)_time - born) * .5f, .02f, 1);
+            if (id == _reign)
+            {
+                float big = main is null ? 1 : main.Radius * .36f; craft.Position = (main?.Root.Position ?? Vector3.Zero) + Vector3.Up * ((main?.Radius ?? 5) * 1.06f + big * 2 + .06f * Mathf.Sin((float)_time * .5f)); // over the pole, where nothing else flies
+                craft.Rotation = new Vector3(.05f * Mathf.Sin((float)_time * .3f), (float)_time * .06f, 0); craft.Scale = Vector3.One * big * Mathf.SmoothStep(0, 1, grown); if (grown < 1 && GD.Randf() < .06f) Burst(craft.Position + new Vector3(GD.Randf() - .5f, GD.Randf() * 2 - 1, GD.Randf() - .5f) * big * 2.4f, big * .3f, .35f, 0, new Color("ffd27a")); continue;
+            }
+            float a = (float)_clock * .035f + Mathf.Tau * n++ / all, r = main is null ? 12.5f : main.Radius * 1.75f + 2.6f; var at = (main?.Root.Position ?? Vector3.Zero) + new Vector3(Mathf.Cos(a) * r, 1.1f + .9f * Mathf.Sin(a * 2 + n), Mathf.Sin(a) * r);
             if (grown < 1 && GD.Randf() < .12f) Burst(at, .8f, .6f, 0, new Color("ffd27a")); craft.Position = at; craft.Rotation = new Vector3(.12f * Mathf.Sin((float)_time * .3f + n), -a, .06f); craft.Scale = Vector3.One * (main is null ? .85f : .4f) * Mathf.SmoothStep(0, 1, grown);
         }
     }

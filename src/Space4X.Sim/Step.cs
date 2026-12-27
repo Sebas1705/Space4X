@@ -196,7 +196,7 @@ public sealed partial class World
             foreach (var g in c.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal && !OneMind(by, g)) Shift(c, g, Leaning.Autonomist, g.Amount * (100 - Bonus(by, Effect.Welcome)) / 200);
         }
         Events.Add(new(Day, EventKind.SystemTaken, by, system, old)); Stir(by, Deed.Conquest); if (old >= 0) Stir(old, Deed.Loss);
-        Mourn(old); LoseWork(system, old, by); CheckAlive(old); if (Empires[old].Alive) Tally(by, old);
+        Mourn(old); Loot(by, system); LoseWork(system, old, by); CheckAlive(old); if (Empires[old].Alive) Tally(by, old);
     }
 
     private void CheckAlive(int empire)
@@ -427,7 +427,7 @@ public sealed partial class World
             else if (!work && e.Progress >= cost) { e.Progress -= cost; e.Techs[e.Research]++; Events.Add(new(Day, EventKind.TechDone, id, e.Research, e.Techs[e.Research])); e.Research = -1; }
         }
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o] && Day - e.Since[o] >= R.MaxWarDays) MakePeace(id, o);
-        Exchange(id); Harvest(id); if (CrewOre(id) is var crews and > 0) Gain(e, Res.Ore, crews); Listen(id); HearRegions(id); Govern(id);
+        Exchange(id); Harvest(id); foreach (var r in (ReadOnlySpan<Res>)[Res.Power, Res.Ore]) if (Interest(id, r) is var earned and > 0) Gain(e, r, earned); if (CrewOre(id) is var crews and > 0) Gain(e, Res.Ore, crews); Listen(id); HearRegions(id); Govern(id);
         long room = Storage(id); for (int r = 0; r < 4; r++) e.Stock[r] = Math.Min(e.Stock[r], room);
         Array.Copy(e.Accumulating, e.Income, 4); Array.Clear(e.Accumulating);
     }

@@ -7,7 +7,7 @@ namespace Space4X.Tests;
 public class SpeciesTests
 {
     private static readonly RulesDef R = Env.Content.Rules;
-    private static World New(int species) => new(Env.Content, new Setup(1, 40, 4, species));
+    private static World New(int species) => Env.Alike(new(Env.Content, new Setup(1, 40, 4, species)));
 
     private static Colony Settle(World w, int habitability)
     {
@@ -79,7 +79,7 @@ public class SpeciesTests
     [Theory, InlineData(0, 11880, 55), InlineData(10000, 12000, 80)]
     public void Only_missing_ore_starves_ore_eaters(int ore, int people, int mood)
     {
-        var w = New(1); var c = w.Colonies[0]; var e = w.Empires[0]; Array.Clear(c.Facilities); w.Planets[c.Planet].Size = 6;
+        var w = New(1).Alike(State.Watch); var c = w.Colonies[0]; var e = w.Empires[0]; Array.Clear(c.Facilities); w.Planets[c.Planet].Size = 6;
         e.Stock[(int)Res.Ore] = ore; e.Stock[(int)Res.Food] = 0; w.Steps(R.DaysPerMonth);
         Assert.Equal(Math.Max(0, ore - 3600), e.Stock[(int)Res.Ore]); Assert.Equal(people, c.Population); Assert.Equal(mood, c.Stability);
     }
@@ -134,7 +134,7 @@ public class SpeciesTests
 
     [Fact] public void Crews_deliver_ore_at_month_end()
     {
-        var w = New(3); w.AddFleet(0, w.CapitalSystem(0), 0, 0, 1); var e = w.Empires[0];
+        var w = New(3).Alike(State.Watch); w.AddFleet(0, w.CapitalSystem(0), 0, 0, 1); var e = w.Empires[0];
         Array.Clear(w.Colonies[0].Facilities); w.Steps(R.DaysPerMonth - 1); Assert.Equal(400000, e.Stock[(int)Res.Ore]);
         w.Step(); Assert.Equal(407200, e.Stock[(int)Res.Ore]); Assert.Equal(7200, e.Income[(int)Res.Ore]);
     }

@@ -3,7 +3,8 @@ namespace Space4X.Sim;
 public enum EventKind { Surveyed, Claimed, Colonized, TechDone, WarDeclared, PeaceSigned, Battle, SystemTaken, EmpireFell, Victory, Signal, Found, Decided, PactOffered, PactSigned, PactEnded, Joined, WorkBegun, WorkStage, WorkLost,
     RegionAsked, RegionWarned, RegionAnswered, PromiseKept, PromiseBroken, Seceded,
     SwarmStirred, SwarmWoke, StarDark, FlockSlain, SwarmEnded, GlowChanged,
-    SeatOpen, PersonGrew, PersonLeft, Quarrelled }
+    SeatOpen, PersonGrew, PersonLeft, Quarrelled,
+    Reformed }
 /// <summary>Something worth telling the player. Signal and Found: A system, B find. Decided: A system, B find x 100 + answer x 2, and 1 more when it went wrong. TechDone: A the technology, B its new level. Joined: A the attacker, B the partner it helps. Work…: A the system, B the stage or the conqueror. Victory: B the way. Region… and Promise…: A the seat, B the demand; RegionAnswered: B demand x 100 + answer. Seceded: the new empire, A its seat, B the empire it left. Events are not part of the state: they never influence the simulation.</summary>
 public readonly record struct WorldEvent(int Day, EventKind Kind, int Empire, int A, int B = -1);
 
@@ -35,6 +36,7 @@ public sealed partial class World
     {
         if (setup.Empires is < 1 or > 16) throw new ArgumentException("Between 1 and 16 empires.");
         if (setup.Systems < setup.Empires * 4 || setup.Systems > 2000) throw new ArgumentException("At least 4 systems per empire and at most 2000.");
+        if (setup.FirstState < 0 || setup.FirstState >= content.States.Length) throw new ArgumentException("Unknown state.");
         if (setup.FirstSpecies < 0) throw new ArgumentException("Unknown species.");
         Seed = setup.Seed;
         Galaxy.Generate(this, setup);
@@ -83,7 +85,7 @@ public sealed partial class World
 
     private void RebuildDerived() => _fromCapital = Empires.Select(e => e.Alive ? Jumps(SystemOf(e.Capital)) : []).ToArray();
 
-    internal void FoundEmpire(int id, int system, int count, int species)
+    internal void FoundEmpire(int id, int system, int count, int species, int state)
     {
         var home = Systems[system];
         var planet = new Planet { System = system, Size = 18, Habitability = 100, Richness = [100, 100, 100, 100] };
@@ -98,7 +100,7 @@ public sealed partial class World
         Colonies.Add(new Colony { Planet = Planets.Count - 1, Owner = id, Facilities = facilities, Pops = [new PopGroup { Species = species, Amount = R.StartPops }] });
         var e = new Empire
         {
-            Species = species, Capital = Colonies.Count - 1, Techs = new int[Content.Techs.Length], Surveyed = new bool[Systems.Count],
+            Species = species, State = state, Capital = Colonies.Count - 1, Techs = new int[Content.Techs.Length], Surveyed = new bool[Systems.Count],
             Seen = new bool[Content.Finds.Length], AtWar = new bool[count], PeaceOffer = new int[count], Pact = new int[count], PactOffer = new int[count], Stake = new int[count], Lost = new int[count], Helping = new int[count], Since = Enumerable.Repeat(-R.TruceDays, count).ToArray(),
         };
         e.Stock[(int)Res.Power] = R.StartPower; e.Stock[(int)Res.Ore] = R.StartOre; if (EatsOre(species)) e.Stock[(int)Res.Ore] += R.StartFood / 2; else e.Stock[(int)Res.Food] = R.StartFood;
@@ -119,7 +121,7 @@ public sealed partial class World
         for (int i = 0; i < levels.Length; i++) if (levels[i] > 0 && Content.Techs[i].Effect == effect) sum += levels[i] * Content.Techs[i].Percent;
         foreach (var b in Empires[empire].Boons) if (b.Effect == (int)effect && (b.Until == 0 || b.Until > Day)) sum += b.Percent;
         if (effect == Effect.Insight) foreach (var r in Empires[empire].Regions) sum -= r.Council;
-        return sum + PeopleBonus(empire, effect);
+        return sum + PeopleBonus(empire, effect) + StateBonus(empire, effect);
     }
 
     /// <summary>Insight for the next level of a technology, or for the one after <paramref name="level"/>.</summary>
@@ -199,7 +201,7 @@ public sealed partial class World
             if (e.Regions.Any(r => r.Tension is < 0 or > 1000 || r.Asks >= Content.Demands.Length) || e.Regions.Select(r => r.Seat).Distinct().Count() < e.Regions.Count || (!e.Alive && e.Regions.Count > 0)) p.Add($"empire {i} has impossible regions");
             if (e.Glow is < 0 or > 2 || (e.Glow != 0 && !SwarmUp)) p.Add($"empire {i} has an impossible light");
             if (e.People.Select(p => p.Seat).Distinct().Count() < e.People.Count || e.People.Any(p => p.Trust is < 0 or > 100 || p.Skill is < 1 or > MaxSkill) || e.Hopefuls.Any(h => Seated(i, h.Seat) is not null) || (e.Quarrel.A >= 0 && (Seated(i, e.Quarrel.A) is null || Seated(i, e.Quarrel.B) is null)) || (!e.Alive && e.People.Count + e.Hopefuls.Count > 0)) p.Add($"empire {i} has an impossible table");
-            if (Pacts(i) > MaxPacts) p.Add($"empire {i} has too many pacts");
+            if (Pacts(i) > MaxPacts + 1) p.Add($"empire {i} has too many pacts");
         }
         if (Swarm.Flocks.Exists(f => f.Life <= 0) || Systems.Exists(s => s.Dim is < 0 or > 1000) || (SwarmAwake && (Swarm.Brood <= 0 || Systems[Swarm.Nest].Owner >= 0))) p.Add("the duskwings are impossible");
         foreach (var c in Colonies)

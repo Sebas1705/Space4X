@@ -8,8 +8,11 @@ public static class Env
 {
     public static string ContentJson { get; } = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content", "core.json"));
     public static Content Content { get; } = Content.FromJson(ContentJson);
-    public static World New(ulong seed = 1, int systems = 40, int empires = 2) => new(Content, new Setup(seed, systems, empires));
-    public static World Played(int days, ulong seed = 1, int systems = 60, int empires = 3) => Game.Play(New(seed, systems, empires), Game.Bots(empires), days);
+    /// <summary>A world where every empire is a Ledger, the state that touches the fewest rules, so that a test of something else measures only that.</summary>
+    public static World New(ulong seed = 1, int systems = 40, int empires = 2) => Alike(new(Content, new Setup(seed, systems, empires)));
+    /// <summary>All empires ruled in the same way.</summary>
+    public static World Alike(this World w, State state = State.Ledger) { foreach (var e in w.Empires) e.State = (int)state; return w; }
+    public static World Played(int days, ulong seed = 1, int systems = 60, int empires = 3) => Game.Play(new World(Content, new Setup(seed, systems, empires)), Game.Bots(empires), days);
     public static void Steps(this World w, int days) { for (int i = 0; i < days; i++) w.Step(); }
     public static int CapitalSystem(this World w, int e) => w.SystemOf(w.Empires[e].Capital);
     public static Fleet AddFleet(this World w, int owner, int system, params int[] ships)
@@ -25,7 +28,7 @@ public static class Env
 public class DeterminismTests
 {
     // The same number must come out on Windows and Linux. Update it only when a change of rules or content is intended.
-    private const ulong Golden = 0x4D8BD44EFAD699C0;
+    private const ulong Golden = 0x5BC255440794E573;
 
     [Fact] public void Golden_game_has_the_expected_checksum() => Assert.Equal(Golden.ToString("X16"), Env.Played(60 * 360, 12345, 100, 4).Checksum().ToString("X16"));
 

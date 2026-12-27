@@ -34,9 +34,10 @@ public static class Program
             case "leaders": return Leading.Report(seed, games, years, systems, empires, threads, content);
             case "glow": return Leading.Glows(seed, games, years, systems, empires, threads, content);
             case "people": return Table.Report(seed, games, years, systems, empires, threads, content);
+            case "states": return Ruling.Report(seed, games, years, systems, empires, threads, content);
             case "guide": return Following.Report(seed, games, years, systems, empires, threads);
             case "sounds": return Listening.Report(args.SkipWhile(a => a != "--out").Skip(1).FirstOrDefault(), seed, games);
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, ships, finds, peace, research, schools, regions, species, bench, sounds, guide, leaders, glow, people. Options: --games --years --systems --empires --seed --threads"); return 2;
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, ships, finds, peace, research, schools, regions, species, bench, sounds, guide, leaders, glow, people, states. Options: --games --years --systems --empires --seed --threads"); return 2;
         }
 
         int Run()

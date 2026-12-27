@@ -269,9 +269,9 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         if (war || style.Peaceful || (w.SwarmAwake && !Selfish(w)) || mine < Threat || w.Day < 3600) return;
         int quiet = int.MaxValue; for (int o = 0; o < w.Empires.Count; o++) if (o != me) quiet = Math.Min(quiet, w.Day - Math.Max(0, e.Since[o]));
         // A clear advantage is worth a war; after decades of peace an even chance is enough.
-        int target = -1; long weakest = mine * 10 / Math.Max(9, 13 - quiet / 1800);
+        int target = -1; long weakest = mine * 10 / Math.Max(9, (w.Ruled(me, State.Watch) ? 12 : 13) - quiet / 1800);
         for (int o = 0; o < w.Empires.Count; o++)
-            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Content.Rules.TruceDays && Touches(w, o) && !w.Allied(me, o) && (Close(w, o) ? Defence(w, o) * 6 / 10 : Defence(w, o)) is var s && s < weakest) { target = o; weakest = s; }
+            if (o != me && w.Empires[o].Alive && w.Day - e.Since[o] >= w.Truce(me) && Touches(w, o) && !w.Allied(me, o) && (Close(w, o) ? Defence(w, o) * 6 / 10 : Defence(w, o)) is var s && s < weakest) { target = o; weakest = s; }
         if (target >= 0) Do(w, CommandKind.DeclareWar, target);
     }
 
@@ -294,7 +294,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
         {
             if (o == me || !w.Empires[o].Alive || w.AtWar(me, o)) continue;
             bool big = w.Holds(o) * 100 > w.Systems.Count * 40 || (!style.Peaceful && Close(w, o)); // whoever is about to win has no friends
-            bool want = !big && (style.Peaceful || (afraid && o != first));
+            bool want = !big && (style.Peaceful || w.Ruled(me, State.Round) || (afraid && o != first));
             if (w.Allied(me, o)) { if (!want && (big || w.Day - e.Pact[o] >= Loyal)) Do(w, CommandKind.LeavePact, o); }
             else if (want && e.PactOffer[o] == 0) Do(w, CommandKind.OfferPact, o);
             else if (!want && e.PactOffer[o] == 1) Do(w, CommandKind.LeavePact, o);

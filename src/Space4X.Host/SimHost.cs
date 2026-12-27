@@ -39,7 +39,14 @@ public sealed record RegionView(int Seat, int Tension, int Goal, int Asks, int D
 /// <param name="Offers">Empires that this one has offered a pact.</param>
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
     int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer, FindView[] Finds, int FindScale, (Effect Effect, int Percent, int DaysLeft)[] Boons,
-    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners, GlowView Light, CouncilView Council);
+    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners, GlowView Light, CouncilView Council, RuleView Rule);
+
+/// <summary>How an empire is ruled.</summary>
+/// <param name="Change">Days without either way of ruling that are left after a change; <paramref name="Wait"/> is the days until it can change again.</param>
+/// <param name="Peace">Days of peace that a Watch still bears, 0 when it is restless, or -1 when it does not count.</param>
+/// <param name="Truce">Days between two wars with the same empire.</param>
+/// <param name="Power">Interest of this month; so is <paramref name="Ore"/>.</param>
+public sealed record RuleView(State State, int Change, int Wait, int Peace, long Power, long Ore, int PactRoom, int Truce);
 
 /// <summary>Somebody at the table, or somebody who would like to be.</summary>
 /// <param name="Face">Decides the name and the looks.</param>
@@ -321,6 +328,7 @@ public sealed class SimHost : IDisposable
         }
         foreach (var r in _world.Empires[_human].Regions) if (r.Asks >= 0) for (int i = 0; i < Content.Demands[r.Asks].Answers.Length; i++) Ask(CommandKind.AnswerRegion, r.Seat, i);
         for (int s = 0; s < Content.Seats.Length; s++) if (_world.Seated(_human, s) is not null) Ask(CommandKind.Dismiss, s); else if (_world.Empires[_human].Hopefuls.Exists(p => p.Seat == s)) for (int i = 0; i < World.Candidates; i++) Ask(CommandKind.Appoint, s, i);
+        for (int s = 0; s < Content.States.Length; s++) Ask(CommandKind.Reform, s);
         if (_world.Empires[_human].Quarrel.A >= 0) for (int i = 0; i < 3; i++) Ask(CommandKind.TakeSide, i);
         if (_focus < 0 || _focus >= _world.Systems.Count) return o;
         Ask(CommandKind.Survey, _focus); Ask(CommandKind.Claim, _focus); Ask(CommandKind.BeginWork, _focus);
@@ -356,15 +364,15 @@ public sealed class SimHost : IDisposable
             e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft, p.Days)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
             e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray(),
             Others(o => e.Pact[o] > 0).Select(o => new PactView(o, w.Trust(i, o), w.Trade(i, o), w.Day + 1 - e.Pact[o])).ToArray(), Others(o => e.PactOffer[o] == 1).ToArray(),
-            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray(), new GlowView((Glow)e.Glow, e.GlowSince == 0 ? 0 : Math.Max(0, Content.Rules.GlowDays - (w.Day - e.GlowSince)), w.SwarmUp ? w.LightOf(i) : 0, w.SwarmUp && w.Hunted(i)), Council(i, e))).ToArray();
-        PersonView Someone(Person p) { var t = w.TalentOf(p); int fault = p.Fault; return new(p.Species, p.Face, p.Seat, t.Effect, w.Gives(p), fault < 0 ? null : Content.Faults[fault].Effect, fault < 0 ? 0 : Content.Faults[fault].Percent, (Creed)p.Creed, p.Skill, p.Trust, w.Age(p), (w.Day - p.Since) / Year, p.Skill >= World.MaxSkill ? 0 : Math.Max(1, (Content.Rules.PersonMerit - p.Merit) / (50 + p.Trust) / 12), p.Until - w.Day < 3 * Year); }
+            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray(), new GlowView((Glow)e.Glow, e.GlowSince == 0 ? 0 : Math.Max(0, Content.Rules.GlowDays - (w.Day - e.GlowSince)), w.SwarmUp ? w.LightOf(i) : 0, w.SwarmUp && w.Hunted(i)), Council(i, e), new((State)e.State, Math.Max(0, e.Settled - w.Day), Math.Max(0, w.NextReform(i) - w.Day), w.PeaceLeft(i), w.Interest(i, Res.Power), w.Interest(i, Res.Ore), w.PactRoom(i), w.Truce(i)))).ToArray();
+        PersonView Someone(int i, Person p) { var t = w.TalentOf(p); int fault = p.Fault; return new(p.Species, p.Face, p.Seat, t.Effect, w.Gives(i, p), fault < 0 ? null : Content.Faults[fault].Effect, fault < 0 ? 0 : Content.Faults[fault].Percent, (Creed)p.Creed, p.Skill, p.Trust, w.Age(p), (w.Day - p.Since) / Year, p.Skill >= World.MaxSkill ? 0 : Math.Max(1, (Content.Rules.PersonMerit - p.Merit) / (50 + p.Trust) / 12), p.Until - w.Day < 3 * Year); }
         (int[], int) Advice(int i, Empire e)
         {
             var best = new int[Content.Seats.Length]; Array.Fill(best, -1); if (i != _human || (e.Hopefuls.Count == 0 && e.Quarrel.A < 0)) return (best, 0); var plan = new Appraisal(w, i, new Style());
             for (int s = 0; s < best.Length; s++) { int n = 0; long most = long.MinValue; foreach (var p in e.Hopefuls) if (p.Seat == s) { if (plan.Promise(w, p) is var x && x > most) (best[s], most) = (n, x); n++; } }
             return (best, e.Quarrel.A >= 0 && w.Seated(i, e.Quarrel.A) is { } a && w.Seated(i, e.Quarrel.B) is { } b && plan.Siding(w, a, b) < plan.Siding(w, b, a) ? 1 : 0);
         }
-        CouncilView Council(int i, Empire e) { var (best, side) = Advice(i, e); return new(e.People.OrderBy(p => p.Seat).Select(Someone).ToArray(), i == _human ? e.Hopefuls.Select(Someone).ToArray() : [], Enumerable.Range(0, Content.Seats.Length).Select(s => e.Vacant.Length > 0 && e.Vacant[s] > 0 ? Math.Max(0, Content.Rules.SeatDays - (w.Day - e.Vacant[s])) : -1).ToArray(), e.Quarrel.A, e.Quarrel.B, e.Quarrel.A < 0 ? 0 : Math.Max(0, e.Quarrel.Until - w.Day), best, side); }
+        CouncilView Council(int i, Empire e) { var (best, side) = Advice(i, e); return new(e.People.OrderBy(p => p.Seat).Select(p => Someone(i, p)).ToArray(), i == _human ? e.Hopefuls.Select(p => Someone(i, p)).ToArray() : [], Enumerable.Range(0, Content.Seats.Length).Select(s => e.Vacant.Length > 0 && e.Vacant[s] > 0 ? Math.Max(0, Content.Rules.SeatDays - (w.Day - e.Vacant[s])) : -1).ToArray(), e.Quarrel.A, e.Quarrel.B, e.Quarrel.A < 0 ? 0 : Math.Max(0, e.Quarrel.Until - w.Day), best, side); }
         BannerView Banner(int i, Banner b)
         {
             var (with, coming, building) = w.Strength(i, b); var have = new int[Content.Ships.Length]; foreach (var f in w.Fleets) if (f.Owner == i && f.Banner == b.Id) for (int s = 0; s < have.Length; s++) have[s] += f.Ships[s];
