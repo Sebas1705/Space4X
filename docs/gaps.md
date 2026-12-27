@@ -30,7 +30,7 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 23 | Worlds with a nature | Nine kinds of world that only change the picture, and four facilities | Colonies on two kinds of world are built in different ways | Open |
 | 24 | A past of your own | Species and state change the start little: in year 80 all have 34 to 35 levels and nearly the same fleets | In year 80 the figures of an empire tell which past it has | Open, after row 20 |
 | 25 | Wars that leave a mark | 116 systems change hands in a game and 44 % go back to a former owner | Less than 25 % go back | Open |
-| 26 | Battles that can be read | Every shot is the same white bar, and ships are grey | Five seconds are enough to see who is winning, within 16.6 ms a frame | Open |
+| 26 | Battles that can be read | Siege shots are plain white bars, hulls are grey, and it is hard to see who fires at whom | Five seconds are enough to see who is winning, within 16.6 ms a frame | Open |
 
 Not planned: ship designer, espionage, tactical combat, multiplayer.
 
