@@ -75,6 +75,9 @@ public sealed class Appraisal
         };
     }
 
+    /// <summary>What somebody at the table is worth with a skill in hundredths and ordinary trust.</summary>
+    public long Of(World w, Person p, long skill) { var t = w.TalentOf(p); long n = Value(t.Effect, (int)(t.Percent * skill / 100)); if (p.Fault >= 0) n -= Value(w.Content.Faults[p.Fault].Effect, w.Content.Faults[p.Fault].Percent); return n; }
+
     /// <summary>Percent of the technologies in which somebody is ahead.</summary>
     private int Ahead() { int n = 0, all = 0; for (int t = 0; t < _w.Content.Techs.Length; t++) if (!_w.Content.Techs[t].IsSchool && _e.Techs[t] < _w.Content.Techs[t].Levels) { all++; if (_w.Known(_me, t)) n++; } return all == 0 ? 0 : n * 100 / all; }
 

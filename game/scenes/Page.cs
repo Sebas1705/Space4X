@@ -59,6 +59,9 @@ public partial class Page : VBoxContainer
     public void Techs(Space4X.Sim.Content c, Space4X.Host.EmpireView e, Space4X.Host.TermsView terms, int chosen, Action<int> choose) => Next<TechSky>().Set(c, e, terms, chosen, choose);
     /// <summary>Things to choose from, side by side: a model, its name, what it does and its buttons.</summary>
     public void Cards(int empire, params (string Model, string Name, string Note, Act[] Acts)[] cards) => Next<CardRow>().Set(empire, cards);
+    public void Person(Space4X.Host.PersonView who, int empire, string name, string note, string gives, string creed, Color ink) => Next<PersonRow>().Set(who, empire, name, note, gives, creed, ink);
+    /// <summary>People to choose from, or two who quarrel.</summary>
+    public void People(int empire, int height, params (Space4X.Host.PersonView Who, string Name, (string, Color)[] Lines, Act[] Acts)[] all) => Next<PeopleRow>().Set(empire, height, all);
     /// <summary>One living being, large.</summary>
     public void Being(string id, int empire, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Meet(id, empire); }
     /// <summary>All species side by side, alive; one of them is chosen.</summary>

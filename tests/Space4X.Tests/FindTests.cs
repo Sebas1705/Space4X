@@ -78,7 +78,7 @@ public class FindTests
 
     [Fact] public void A_boon_changes_the_bonus_until_its_last_day_and_one_without_days_lasts_for_ever()
     {
-        var w = Env.New(); var f = Add(w, "glass_garden"); var g = Add(w, "dead_fleet", system: w.Neighbour(0));
+        var w = Env.New(); foreach (var e in w.Empires) e.Vacant = Enumerable.Repeat(1_000_000, w.Content.Seats.Length).ToArray(); /* nobody sits down */ var f = Add(w, "glass_garden"); var g = Add(w, "dead_fleet", system: w.Neighbour(0));
         Assert.Equal(Refusal.None, w.Submit(new(CommandKind.Decide, 0, f.System, 0)));
         Assert.Equal(Refusal.None, w.Submit(new(CommandKind.Decide, 0, g.System, 0)));
         int power = w.Content.Finds[f.Def].Choices[0].Good.Percent, attack = w.Content.Finds[g.Def].Choices[0].Good.Percent; Assert.True(power > 0 && attack > 0);

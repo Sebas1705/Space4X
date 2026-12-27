@@ -12,8 +12,11 @@ namespace Space4X.Ai;
 /// <param name="Regions">How it answers its regions (for measuring whether the answers matter).</param>
 /// <param name="Avoid">A school it never takes (for measuring whether its rival is as good).</param>
 /// <param name="Glow">What it always is to the duskwings (for measuring whether the choice matters); null to choose by itself.</param>
+/// <param name="People">How it chooses who sits at its table (for measuring whether that matters).</param>
 /// <param name="Standing">Leads its navy with banners and hardly any other order (for measuring whether they are as good as orders by hand).</param>
-public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1, Glow? Glow = null);
+public sealed record Style(bool Delegate = true, bool Concentrate = false, bool Peaceful = false, Answers Finds = Answers.Best, bool Pacts = true, bool Work = true, Studies Techs = Studies.Best, int Avoid = -1, Ears Regions = Ears.Best, bool Standing = false, int Only = -1, Glow? Glow = null, Picks People = Picks.Best);
+/// <summary>How a bot fills its table: by what the people are worth to it, by chance, or badly on purpose.</summary>
+public enum Picks { Best, Random, Worst }
 public enum Answers { Best, Random, Last }
 /// <summary>How a bot treats its regions: by what they are worth, always giving in, or never listening.</summary>
 public enum Ears { Best, Open, Deaf }
@@ -21,7 +24,7 @@ public enum Studies { Best, Random, Cheapest }
 
 /// <summary>The areas of an empire that a bot can run. A player can hand over any of them.</summary>
 [Flags]
-public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 8, Shipyards = 16, Diplomacy = 32, Fleets = 64, Finds = 128, Regions = 256, All = 511 }
+public enum Duties { None = 0, Research = 1, Survey = 2, Expand = 4, Colonies = 8, Shipyards = 16, Diplomacy = 32, Fleets = 64, Finds = 128, Regions = 256, People = 512, All = 1023 }
 
 /// <summary>
 /// Plays one empire through the same commands as a person, with no hidden information or bonus. It keeps no memory of its own: every decision
@@ -39,7 +42,7 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
     {
         if (!w.Empires[me].Alive) return;
         int turn = w.Day + me; // empires think on different days
-        if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Regions)) Hear(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
+        if (turn % Economy == 0) { if (On(Duties.Research)) Research(w); if (On(Duties.People)) Appoint(w); if (On(Duties.Finds)) Decide(w); if (On(Duties.Regions)) Hear(w); if (On(Duties.Survey)) Survey(w); if (On(Duties.Expand)) Expand(w); Build(w); }
         if (turn % (3 * Economy) == 0 && w.SwarmUp && On(Duties.Diplomacy)) Shine(w);
         if (turn % Strategy == 0 && On(Duties.Diplomacy)) Diplomacy(w);
         if (style.Standing) { if (turn % (3 * Economy) == 0 && On(Duties.Fleets)) Banners(w); }
@@ -78,6 +81,25 @@ public sealed class Bot(int me, Style style, Duties duties = Duties.All)
             if (score > most) { best = step; most = score; }
         }
         if (best >= 0) Do(w, CommandKind.Research, best);
+    }
+
+    /// <summary>Weighs what each candidate brings over the years they have left against their fault, and in a quarrel takes the side that is worth more.</summary>
+    private void Appoint(World w)
+    {
+        var e = w.Empires[me]; if (e.Hopefuls.Count == 0 && e.Quarrel.A < 0) return; var plan = new Appraisal(w, me, style); var rules = w.Content.Rules;
+        for (int s = 0; s < w.Content.Seats.Length; s++)
+        {
+            int best = -1, i = 0; long most = long.MinValue;
+            foreach (var p in e.Hopefuls) if (p.Seat == s)
+            {
+                long left = Math.Max(5, (rules.PersonLeast + rules.PersonMost) / 2 - w.Age(p)), worth = plan.Of(w, p, Math.Min(World.MaxSkill * 100, p.Skill * 100 + left * 180_000 / rules.PersonMerit)) * Math.Min(left, 30);
+                long score = style.People switch { Picks.Random => Rng.Range(w.Seed, Rng.Flow.Ai, me * 64L + s * 8 + i, w.Day, 0, 1000), Picks.Worst => -worth, _ => worth }; if (score > most) { best = i; most = score; } i++;
+            }
+            if (best >= 0) Do(w, CommandKind.Appoint, s, best);
+        }
+        if (e.Quarrel.A < 0) return; var a = w.Seated(me, e.Quarrel.A)!; var b = w.Seated(me, e.Quarrel.B)!;
+        long Side(Person won, Person lost) { var boon = w.Content.Creeds[won.Creed].Boon; return plan.Value(boon.Effect, boon.Percent) + plan.Of(w, won, won.Skill * 100) * rules.QuarrelWon / 200 - plan.Of(w, lost, lost.Skill * 100) * rules.QuarrelLost / 200; }
+        Do(w, CommandKind.TakeSide, Side(a, b) >= Side(b, a) ? 0 : 1);
     }
 
     private void Survey(World w)

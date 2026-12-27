@@ -83,6 +83,20 @@
     { "id": "lances", "mix": [20, 70, 10] },
     { "id": "wall", "mix": [20, 20, 60] }
   ],
+  "seats": [
+    { "id": "steward", "opens": 360, "talents": [ { "effect": "ore", "percent": 5 }, { "effect": "power", "percent": 6 }, { "effect": "food", "percent": 7 }, { "effect": "build", "percent": 8 }, { "effect": "siteCost", "percent": 4 } ] },
+    { "id": "pathfinder", "opens": 1440, "talents": [ { "effect": "settle", "percent": 12 }, { "effect": "scouting", "percent": 8 }, { "effect": "harvest", "percent": 12 }, { "effect": "lanes", "percent": 6 } ] },
+    { "id": "scholar", "opens": 2520, "talents": [ { "effect": "insight", "percent": 6 }, { "effect": "borrow", "percent": 4 }, { "effect": "growth", "percent": 7 }, { "effect": "housing", "percent": 5 } ] },
+    { "id": "voice", "opens": 3960, "talents": [ { "effect": "stability", "percent": 3 }, { "effect": "welcome", "percent": 8 }, { "effect": "reach", "percent": 8 }, { "effect": "power", "percent": 4 } ] },
+    { "id": "admiral", "opens": 5400, "talents": [ { "effect": "attack", "percent": 4 }, { "effect": "hull", "percent": 4 }, { "effect": "shipCost", "percent": 3 }, { "effect": "supply", "percent": 8 }, { "effect": "speed", "percent": 5 } ] }
+  ],
+  "faults": [ { "effect": "ore", "percent": 6 }, { "effect": "power", "percent": 6 }, { "effect": "insight", "percent": 6 }, { "effect": "stability", "percent": 4 }, { "effect": "growth", "percent": 10 }, { "effect": "attack", "percent": 8 } ],
+  "creeds": [
+    { "id": "blade", "rival": "hand", "likes": [15, -8, -6, 5, -6, 0, 0, -4, 4], "boon": { "effect": "attack", "percent": 10 } },
+    { "id": "hand", "rival": "blade", "likes": [-20, 12, 12, -3, -3, 0, 0, 4, -4], "boon": { "effect": "stability", "percent": 5 } },
+    { "id": "horizon", "rival": "roots", "likes": [0, 0, 0, 2, -4, 3, 6, -2, 0], "boon": { "effect": "settle", "percent": 30 } },
+    { "id": "roots", "rival": "horizon", "likes": [-6, 4, 0, -2, -8, 0, -3, 12, -15], "boon": { "effect": "growth", "percent": 10 } }
+  ],
   "rules": {
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
     "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
@@ -91,7 +105,7 @@
     "dominationPercent": 60,
     "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13,
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
-    "workTechs": 34, "workStages": 5, "workInsight": 62000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35,
+    "workTechs": 34, "workStages": 5, "workInsight": 72000, "workOre": 1000000, "workPartnerPercent": 15, "schoolLevel": 2, "practicePercent": 35,
     "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30,
     "promiseKept": 20, "promiseBroken": 30,
     "mourningDays": 720, "crewsPerSystem": 4,
@@ -99,6 +113,8 @@
     "swarmYear": 90, "swarmRoll": 20, "swarmEarly": 60, "swarmHold": 45, "swarmStage": 2, "swarmWarn": 1440, "swarmRing": 20,
     "swarmLife": 180, "swarmGrow": 3, "swarmYears": 20, "swarmBrood": 1200, "swarmLoss": 10, "swarmBite": 20, "swarmSpeed": 5, "swarmBreed": 540, "swarmFlocks": 40, "swarmFeed": 4, "swarmFed": 20, "swarmHeal": 3,
     "swarmDark": 80, "swarmRally": 110, "swarmShare": 10, "swarmPrize": 300, "swarmGlass": 15, "swarmGlassDays": 7200,
-    "veilCost": 20, "veilLight": 30, "beaconLight": 150, "beaconAttack": 25, "glowDays": 360
+    "veilCost": 20, "veilLight": 30, "beaconLight": 150, "beaconAttack": 25, "glowDays": 360,
+    "seatDays": 360, "personDays": 720, "personGrudge": 8, "personMerit": 8000, "personYoung": 28, "personOld": 50, "personLeast": 62, "personMost": 82, "trustFade": 4,
+    "quarrelDays": 360, "quarrelPause": 2880, "quarrelBoon": 1800, "quarrelWon": 20, "quarrelLost": 15, "quarrelNeither": 8
   }
 }

@@ -169,7 +169,7 @@ public sealed partial class World
             int built = 0, room = 0; foreach (var c in colonies) { built += c.Built; room += Planets[c.Planet].Size; }
             r.Promise = (int)a.Promise; r.Due = Day + a.Days; r.Left = a.Promise == Promise.Guard ? GuardMonths : Math.Min(room, built + colonies.Count);
         }
-        Events.Add(new(Day, EventKind.RegionAnswered, id, r.Seat, demand * 100 + answer));
+        Events.Add(new(Day, EventKind.RegionAnswered, id, r.Seat, demand * 100 + answer)); Stir(id, Content.Demands[demand].Answers[answer].Relief >= 0 ? Deed.Granted : Deed.Refused);
     }
 
     private static void Ease(Region r, int points) => r.Tension = Math.Clamp(r.Tension - points * 10, 0, 1000);

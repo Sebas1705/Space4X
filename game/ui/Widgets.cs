@@ -114,9 +114,20 @@ public partial class Showcase : SubViewportContainer
     /// <summary>A living being: it looks at whoever looks at it.</summary>
     public void Meet(string being, int empire, bool shown = true)
     {
-        _alive = true; Being = being; Modulate = new Color(1, 1, 1, shown ? 1 : .6f); if (_key == being + empire) return; _key = being + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(being, empire));
+        _alive = true; Being = being; Modulate = new Color(1, 1, 1, shown ? 1 : .6f); if (_key == being + empire) return; _key = being + empire; _sign?.QueueFree(); _sign = null; _halo?.QueueFree(); _halo = null; _calm = 1; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(being, empire));
         _camera.Fov = 26; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height; _camera.LookAtFromPosition(new Vector3(0, .55f, 9.6f), new Vector3(0, -.04f, 0));
     }
+
+    private Craft? _sign; private MeshInstance3D? _halo; private static readonly Color[] Creeds = [new("ff6a45"), new("ffc044"), new("5fb8ff"), new("5fdc74")]; private float _calm = 1, _facing; private static readonly string[] Signs = ["crystal", "probe", "relic", "moot", "needle"];
+    /// <summary>One person and no other: a skin, a build and an age of their own, beside them a sign of what they do, and at their feet a ring in the colour of what they believe. The old move slowly.</summary>
+    /// <param name="facing">1 to look to the right, -1 to the left.</param>
+    public void Meet(Space4X.Host.PersonView who, int empire, int facing = 0)
+    {
+        int age = who.Age / 6; string being = Species[who.Species]; _facing = facing * .55f; _calm = 1 - Mathf.Clamp((who.Age - 30) / 90f, 0, .5f); string key = $"{being}{empire}:{who.Face}:{who.Seat}:{age}"; if (_key == key) return;
+        Meet(being, empire); _key = key; Art.Personal(_craft!, who.Face, who.Age); _time = who.Face % 97; _view.AddChild(_sign = Art.Model(Signs[who.Seat], empire)); float r = Art.Find<MeshInstance3D>(_sign).Max(m => m.GetAabb().Size.Length()) / 2; _sign.Scale = Vector3.One * (.62f / Mathf.Max(.1f, r)); _sign.Position = new Vector3(1.15f, -1.45f, 1.4f); _sign.Thrust = .5f;
+        _view.AddChild(_halo = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 1.36f, OuterRadius = 1.41f, Rings = 72, RingSegments = 8 }, Position = new Vector3(0, -1.72f, 0), MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = Creeds[(int)who.Creed] * 1.5f }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+    private static readonly string[] Species = ["sedari", "okhul", "velim", "tarrow"];
 
     public void Set(string model, int empire, bool wide = false, float far = 1)
     {
@@ -148,5 +159,5 @@ public partial class Showcase : SubViewportContainer
 
     public override void _Process(double delta) { if (_view.Msaa3D != Graphics.Edges) _view.Msaa3D = Graphics.Edges;
         if (Graphics.Turns == 1) { if (_view.RenderTargetUpdateMode != SubViewport.UpdateMode.WhenVisible) _view.RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible; } else if (IsVisibleInTree() && (_view.Size != _drawn || (Engine.GetProcessFrames() + GetInstanceId() / 7) % Graphics.Turns == 0)) { _drawn = _view.Size; _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once; }
-        _time += (float)delta; if (IsVisibleInTree()) Wing((float)delta); if (_craft is not null && _alive) _craft.Rotation = new Vector3(0, .5f * Mathf.Sin(_time * .33f), 0); else if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
+        _time += (float)delta * _calm; if (_sign is not null && IsVisibleInTree()) { _halo!.Scale = Vector3.One * (1 + .03f * Mathf.Sin(_time * .9f)); _halo.Rotation = new Vector3(.05f * Mathf.Sin(_time * .5f), 0, .05f * Mathf.Cos(_time * .4f)); _sign.Rotation = new Vector3(.25f, _time * .6f, 0); _sign.Position = new Vector3(1.15f, -1.45f + .07f * Mathf.Sin(_time * 1.1f), 1.4f); } if (IsVisibleInTree()) Wing((float)delta); if (_craft is not null && _alive) _craft.Rotation = new Vector3(0, _facing + (_facing == 0 ? .5f : .22f) * Mathf.Sin(_time * .33f), 0); else if (_craft is not null && IsVisibleInTree()) _craft.Rotation = new Vector3(0, _craft.Rotation.Y + (float)delta * (.45f + 5 * _react), 0); if (_react > 0) { _react = Mathf.Max(0, _react - (float)delta * .7f); _flash.LightEnergy = 7 * _react * _react; } }
 }

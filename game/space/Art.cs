@@ -119,6 +119,24 @@ public static class Art
         return new Craft(name, body);
     }
 
+    /// <summary>Makes one body out of many alike: its own shade of skin and build, and with the years less colour.</summary>
+    public static void Personal(Craft who, int face, int age)
+    {
+        float Of(int k) => ((face * 7919 + k * 104729) % 1000 + 1000) % 1000 / 1000f; float grey = Mathf.Clamp((age - 45) / 60f, 0, .55f), hue = Of(1) - .5f, deep = .82f + .36f * Of(2); var made = new Dictionary<Material, Material>();
+        Color Own(Color c, float wide = .22f) { c.ToHsv(out float h, out float s, out float v); return Color.FromHsv(Mathf.PosMod(h + hue * wide, 1), s * (1 - grey), Mathf.Clamp(v * deep + .18f * grey, 0, 1), c.A); }
+        foreach (var m in Find<MeshInstance3D>(who)) for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++)
+        {
+            var old = m.GetSurfaceOverrideMaterial(i); string part = m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0]; if (part is not ("leaf" or "hide" or "basalt" or "silk") || old is null) continue;
+            if (!made.TryGetValue(old, out var own))
+            {
+                made[old] = own = (Material)old.Duplicate(); if (own is StandardMaterial3D skin) { skin.AlbedoColor = Own(skin.AlbedoColor); skin.Emission = Own(skin.Emission); skin.Backlight = Own(skin.Backlight); }
+                else if (own is ShaderMaterial silk) { silk.SetShaderParameter("tint", Own(new Color(.62f, .58f, .95f), .75f)); silk.SetShaderParameter("inner", Own(new Color(.34f, .26f, .95f), .75f)); }
+            }
+            m.SetSurfaceOverrideMaterial(i, own);
+        }
+        float tall = .90f + .18f * Of(3), wide = .86f + .26f * Of(4); who.Scale = new Vector3(wide, tall, wide);
+    }
+
     /// <summary>One mesh with its own materials, for many of the same that move by themselves: the shader of the duskwings beats their wings.</summary>
     public static ArrayMesh Herd(string name)
     {

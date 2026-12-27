@@ -16,10 +16,10 @@ public partial class Main
     public static Color Heat(int tension) => tension >= 75 ? Bad : tension >= 40 ? Warm : Good;
     private RegionView? RegionAt(int seat) => _shown?.Me?.Regions.FirstOrDefault(r => r.Seat == seat);
 
-    private void OpenRegion(int seat) { if (RegionAt(seat) is not { Asks: >= 0 }) { _host.Resume(); return; } _swarm = false; _findAt = -1; _findDone = null; _regionAt = seat; _regionDone = null; _findPage.Arrive(); _find.Visible = true; WriteFind(); }
+    private void OpenRegion(int seat) { if (RegionAt(seat) is not { Asks: >= 0 }) { _host.Resume(); return; } ClearCard(); _regionAt = seat; _regionDone = null; _findPage.Arrive(); _find.Visible = true; WriteFind(); }
 
     /// <summary>What they made of the answer.</summary>
-    private void ShowAnswered(WorldEvent e) { if (_regionAt != e.A) _before = -1; _swarm = false; _findAt = -1; _findDone = null; _regionAt = e.A; _regionDone = e; _findPage.Arrive(); _find.Visible = true; WriteFind(); _findPage.React(C.Demands[e.B / 100].Answers[e.B % 100].Relief >= 0 ? Good : Bad); }
+    private void ShowAnswered(WorldEvent e) { if (_regionAt != e.A) _before = -1; ClearCard(); _regionAt = e.A; _regionDone = e; _findPage.Arrive(); _find.Visible = true; WriteFind(); _findPage.React(C.Demands[e.B / 100].Answers[e.B % 100].Relief >= 0 ? Good : Bad); }
 
     private void VisitRegion(int seat) { _map.Selected = seat; _host.Focus(seat); SetTab(Tab.System); _map.VisitHall(seat); WriteTexts(); }
 

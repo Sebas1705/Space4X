@@ -16,7 +16,7 @@ public partial class Main
     private void OpenSwarm(WorldEvent? done = null)
     {
         if (done is null && _shown?.Swarm is not { Stage: not SwarmStage.Over }) { _host.Resume(); return; }
-        _findAt = _regionAt = -1; _findDone = _regionDone = null; _swarm = true; _swarmDone = done; _findPage.Arrive(); _find.Visible = true; WriteFind(); if (done is not null) _findPage.React(done.Value.Empire < 0 ? Calm : Good);
+        ClearCard(); _swarm = true; _swarmDone = done; _findPage.Arrive(); _find.Visible = true; WriteFind(); if (done is not null) _findPage.React(done.Value.Empire < 0 ? Calm : Good);
     }
 
     private void SeeSwarm(int system) { _map.Selected = system; _host.Focus(system); SetTab(Tab.System); _map.VisitSwarm(system); WriteTexts(); }

@@ -63,7 +63,7 @@ public partial class Main
         try
         {
             await Frames(2); GD.Print(FormattableString.Invariant($"START {Time.GetTicksMsec() / 1000.0:F1} s until the menu")); DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); _map.Instant = true; Texts.Language = "es"; await Frames(5);
-            string only = Arg("--only", "sound,picture,opinion,guide,guide-sizes,roles,banners,species,play,finds,research,pacts,regions,work,swarm,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("guide", Guided), ("guide-sizes", GuidedElsewhere), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("swarm", Swarmed), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed), ("cost", Cost), ("picture", Pictures), ("opinion", Opinions) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
+            string only = Arg("--only", "sound,picture,opinion,guide,guide-sizes,roles,banners,species,play,finds,research,pacts,regions,work,swarm,people,sizes,saves,defeat,speed"); var parts = new (string, Func<Task>)[] { ("sound", Listen), ("guide", Guided), ("guide-sizes", GuidedElsewhere), ("roles", Roles), ("banners", Standing), ("species", Kinds), ("play", PlayGame), ("finds", Finds), ("research", Schools), ("pacts", Pacts), ("regions", Regions), ("work", Threshold), ("swarm", Swarmed), ("people", Peopled), ("sizes", Sizes), ("saves", SavesAndMenu), ("defeat", Defeat), ("speed", Speed), ("cost", Cost), ("picture", Pictures), ("opinion", Opinions) }; Expect(only.Split(',').All(o => parts.Any(x => x.Item1 == o)), "every part that was asked for exists");
             foreach (var (name, part) in parts) if (only.Split(',').Contains(name)) await part();
         }
         catch (Exception e) { Expect(false, e.ToString()); }
@@ -108,7 +108,7 @@ public partial class Main
         int wars = Now.Me!.Enemies.Length; await Push(_tabs, Texts.Get("tab.Empires")); await Push(_page, Texts.Get("war")); Expect(Now.Me!.Enemies.Length == wars, "one press on war only asks"); await Push(_page, Texts.Get("war.sure")); await Until(() => Now.Me!.Enemies.Length == wars + 1, "the second one declares it"); await Picture("empires");
         await Push(_page, Texts.Get("peace")); await Frames(10); Expect(_host.Refused.IsEmpty && _host.Error is null, "peace can be offered");
         await Push(_tabs, Texts.Get("tab.Colonies")); await Push(_page, Texts.Get("policy.1")); await Until(() => Now.Colonies.Where(c => c.Owner == 0).All(c => c.Policy == Policy.Growth), "one press governs all colonies"); await Picture("colonies");
-        await Push(_tabs, Texts.Get("tab.Advisors")); foreach (var d in new[] { Duties.Research, Duties.Expand, Duties.Colonies, Duties.Regions, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy }) await Push(_page, Texts.Get("duty." + d));
+        await Push(_tabs, Texts.Get("tab.Advisors")); foreach (var d in new[] { Duties.Research, Duties.Expand, Duties.Colonies, Duties.Regions, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy, Duties.People }) await Push(_page, Texts.Get("duty." + d));
         await Until(() => Now.Duties == Duties.All, "every area can be handed over"); await Picture("advisors");
         await Push(_page, "✓ " + Texts.Get("duty.Fleets")); await Until(() => (Now.Duties & Duties.Fleets) == 0, "and taken back"); await Push(_page, Texts.Get("duty.Fleets"));
         _host.Speed = 4; end = Time.GetTicksMsec() + 20_000; while (Now.Day < 45 * 360 && Now.Me!.Alive && Time.GetTicksMsec() < end) { _alert.Visible = false; _host.Speed = 4; await Frames(5); }
@@ -337,6 +337,7 @@ public partial class Main
         while (Now.Me!.Alive && Now.Day < 150 * 360 && Time.GetTicksMsec() < end)
         {
             if (_alert.Visible) { if (_alertButtons.GetChildren().OfType<Button>().Any(b => b.Text == Texts.Get("pact.accept"))) { await Push(_alertButtons, Texts.Get("not.now")); continue; } if (!war) { war = true; Expect(_host.Speed == 0, "a declaration of war pauses the game and tells the player"); await Picture("alert"); } await Push(_alertButtons, Texts.Get("ok")); }
+            if (_find.Visible) CloseFind(true); // an empty chair
             // The host queues an alert before it pauses, so a stopped clock without an alert is one that may start again.
             if (_host.Speed == 0 && _host.Alerts.IsEmpty && !_alert.Visible) _host.Speed = 4; await Frames(4);
         }

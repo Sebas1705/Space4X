@@ -368,15 +368,6 @@ public partial class Main
         }
     }
 
-    private void AdvisorsPage(Page p, Snapshot v)
-    {
-        p.Title(T("tab.Advisors")); p.Note(T("advisors"));
-        foreach (var d in new[] { Duties.Survey, Duties.Finds, Duties.Research, Duties.Expand, Duties.Colonies, Duties.Regions, Duties.Shipyards, Duties.Fleets, Duties.Diplomacy })
-            p.Buttons(new Act((Has(d) ? "✓ " : "") + T("duty." + d), () => { _host.Delegate(d, !Has(d)); if (d == Duties.Fleets) _map.Chosen.Clear(); }, v.Me is { Alive: true }, Has(d), Hand: d));
-        p.Line(); p.Buttons(new Act((_host.AutoPause ? "✓ " : "") + T("autopause"), () => { _host.AutoPause = !_host.AutoPause; WriteTexts(); }, On: _host.AutoPause));
-        if (v.Me is { Boons.Length: > 0 } me) { p.Line(); p.Text(T("boons"), new Color("ffd27a"), 17); foreach (var b in me.Boons) p.Note(T(b.DaysLeft > 0 ? "out.for" : "out.ever", (b.Percent > 0 ? "+" : "") + b.Percent, T("effect." + b.Effect), (b.DaysLeft + SimHost.Year - 1) / SimHost.Year)); }
-    }
-
     private static void NewsPage(Page p, Snapshot v)
     {
         p.Title(T("news")); var lines = v.News.Reverse().Select(n => (n, text: News(v, n))).Where(x => x.text is not null).Take(40).Select(x => $"{x.n.Day / 360 + 1}: {x.text}").ToArray();

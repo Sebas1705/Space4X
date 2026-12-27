@@ -209,7 +209,7 @@ public partial class Main : Control
     private int _fit; // frames left in which the alert takes the height of its wrapped text
     private void ShowAlert(WorldEvent e)
     {
-        if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; } if (e.Kind is EventKind.RegionAsked or EventKind.RegionWarned) { OpenRegion(e.A); return; } if (e.Kind == EventKind.RegionAnswered) { ShowAnswered(e); return; } if (e.Kind is EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.SwarmEnded) { OpenSwarm(e.Kind == EventKind.SwarmEnded ? e : null); return; }
+        if (e.Kind == EventKind.Decided) { ShowDecided(e); return; } if (e.Kind == EventKind.Found) { OpenFind(e.A); return; } if (e.Kind is EventKind.RegionAsked or EventKind.RegionWarned) { OpenRegion(e.A); return; } if (e.Kind == EventKind.RegionAnswered) { ShowAnswered(e); return; } if (e.Kind == EventKind.SeatOpen) { OpenSeat(e.A); return; } if (e.Kind == EventKind.Quarrelled) { OpenQuarrel(); return; } if (e.Kind is EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.SwarmEnded) { OpenSwarm(e.Kind == EventKind.SwarmEnded ? e : null); return; }
         var v = _shown!; int place = e.Kind switch { EventKind.SystemTaken or EventKind.StarDark or EventKind.WorkStage or EventKind.WorkLost or EventKind.Seceded or EventKind.PromiseBroken => e.A, EventKind.Victory when e.B == 1 => v.Empires[e.Empire].Work.At, EventKind.WarDeclared or EventKind.PactOffered => v.Empires[e.Empire].Capital, EventKind.Joined => v.Empires[e.Empire == v.Human ? e.A : e.Empire].Capital, _ => -1 };
         _alertText.Text = e.Kind == EventKind.Joined ? e.Empire == v.Human ? Texts.Get("al.Joined.me", Texts.Empire(v, e.A), Texts.Empire(v, e.B)) : Texts.Get("al.Joined.them", Texts.Empire(v, e.Empire), Texts.Empire(v, e.B))
             : e.Kind == EventKind.StarDark ? Texts.Get("al.StarDark", Texts.SystemName(v.Seed, e.A), C.Rules.SwarmDark * v.Systems[e.A].Dim / 100) : e.Kind == EventKind.PactEnded ? Texts.Get("al.PactEnded", Texts.Empire(v, e.Empire), C.Rules.TruceDays / SimHost.Year) : e.Kind == EventKind.Victory ? e.Empire == v.Human ? Texts.Get(e.B == 1 ? "al.win.1" : "al.win") : Texts.Get(e.B == 1 ? "al.lose.1" : "al.lose", Texts.Empire(v, e.Empire)) : e.Kind is EventKind.WorkStage or EventKind.WorkLost ? Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), Texts.SystemName(v.Seed, e.A), e.B, C.Rules.WorkStages) : Texts.Get("al." + e.Kind, Texts.Empire(v, e.Empire), e.Kind is EventKind.SystemTaken or EventKind.Seceded or EventKind.PromiseBroken ? Texts.SystemName(v.Seed, e.A) : "");
@@ -229,8 +229,8 @@ public partial class Main : Control
             _alertButtons.Set(Try(Texts.Get("free.let"), CommandKind.OfferPeace, e.Empire, tip: Texts.Get("free.let.tip"), icon: "peace") with { Do = () => { _alert.Visible = false; Order(CommandKind.OfferPeace, e.Empire); _host.Resume(); }, On = true },
                 new Act(Texts.Get("free.fight"), () => { _alert.Visible = false; _host.Resume(); }, Tip: Texts.Get("free.back"), Icon: "war"), new Act(Texts.Get("tab.System"), () => { _alert.Visible = false; Choose(place); _map.Centre(place); }));
         }
-        else if (e.Kind == EventKind.Victory && v.Human >= 0 && place < 0 || v.Me is { Alive: false } && !_said) _alertButtons.Set(ok, new Act(Texts.Get("say"), () => { _alert.Visible = false; OpenOpinion(); }));
-        else _alertButtons.Set(place < 0 ? [ok] : [ok, .. e.Kind == EventKind.Victory && v.Human >= 0 ? new[] { new Act(Texts.Get("say"), () => { _alert.Visible = false; OpenOpinion(); }) } : [], new Act(Texts.Get(e.Kind is EventKind.WorkStage or EventKind.Victory ? "work.see" : e.Kind is not (EventKind.SystemTaken or EventKind.PromiseBroken) ? "show" : "tab.System"), () => { _alert.Visible = false; if (e.Kind is EventKind.WorkStage or EventKind.Victory) See(place); else { Choose(place); _map.Centre(place); } })]);
+        else if (e.Kind == EventKind.Victory && v.Human >= 0 && place < 0 || v.Me is { Alive: false } && !_said && place < 0) _alertButtons.Set(ok, new Act(Texts.Get("say"), () => { _alert.Visible = false; OpenOpinion(); }));
+        else _alertButtons.Set(place < 0 ? [ok] : [ok, .. e.Kind == EventKind.Victory && v.Human >= 0 || v.Me is { Alive: false } && !_said ? new[] { new Act(Texts.Get("say"), () => { _alert.Visible = false; OpenOpinion(); }) } : [], new Act(Texts.Get(e.Kind is EventKind.WorkStage or EventKind.Victory ? "work.see" : e.Kind is not (EventKind.SystemTaken or EventKind.PromiseBroken) ? "show" : "tab.System"), () => { _alert.Visible = false; if (e.Kind is EventKind.WorkStage or EventKind.Victory) See(place); else { Choose(place); _map.Centre(place); } })]);
         _alert.Visible = true; _fit = 4; Callable.From(() => { _alert.ResetSize(); PlaceAlert(); }).CallDeferred();
     }
 
@@ -273,6 +273,12 @@ public partial class Main : Control
         {
             if (r.Asks >= 0 && !Has(Duties.Regions)) yield return new(Texts.Get(r.Warned ? "warn.region.last" : "warn.region", SystemNameOf(r.Seat)), () => OpenRegion(r.Seat), Icon: r.Warned ? "warn" : "region", Order: new(CommandKind.AnswerRegion, v.Human, r.Seat));
             if (r.Promise != Promise.None && r.PromiseDays < 360) yield return new(Texts.Get("warn.owed", SystemNameOf(r.Seat), r.PromiseDays), () => { SetTab(Tab.Colonies); WriteTexts(); }, Icon: "region");
+        }
+        if (!Has(Duties.People))
+        {
+            for (int s = 0; s < C.Seats.Length; s++) if (me.Council.Waits[s] >= 0) { int seat = s; yield return new(Texts.Get("warn.seat", PersonTexts.Office(s)), () => OpenSeat(seat), Icon: "Advisors", Order: new(CommandKind.Appoint, v.Human, seat)); }
+            if (me.Council.A >= 0) yield return new(Texts.Get("warn.quarrel"), () => OpenQuarrel(), Icon: "warn", Order: new(CommandKind.TakeSide, v.Human));
+            foreach (var p in me.Council.People) if (p.Trust < 15) yield return new(Texts.Get("warn.person", PersonTexts.Name(p)), () => { SetTab(Tab.Advisors); WriteTexts(); }, Icon: "warn");
         }
         Act Open(string text, Tab t) => new(text, () => { SetTab(t); WriteTexts(); }, Icon: "warn");
         if (me.Research < 0 && Enumerable.Range(0, C.Techs.Length).Any(t => v.Can(new(CommandKind.Research, v.Human, t)) == Refusal.None)) yield return Open(Texts.Get("warn.research"), Tab.Research);
