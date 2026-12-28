@@ -17,7 +17,7 @@
 - The interface reads snapshots and sends orders through `SimHost`. It never touches the simulation, and `Snapshot.Can` decides which buttons are on.
 - After changing the interface: run its self-check, which must keep using its own temporary saves. On the owner's PC use `tools/run-hidden.py`, so that no window appears.
 - Colours, fonts, boxes and frames come from `game/ui/Skin.cs`. Do not write a colour of the interface anywhere else without a reason.
-- After changing looks: take pictures with `--tour` and look at them. Models come from `tools/models/build.py`; change the program, never the `.glb`.
+- After changing looks: take pictures with `--tour` and look at them. The self-check part `gallery` shows every model as the cards do. Models come from `tools/models/build.py`; change the program, never the `.glb`.
 - The guide (`src/Space4X.Host/Guide.cs`) must stay enough to play: after changing rules, orders or pages run the runner mode `guide` and the self-check parts `guide` and `guide-sizes`. It finds buttons by `Act.Order` and `Act.Hand`.
 - Sounds and music are made by `src/Space4X.Sound`; add no audio files. A new order or event needs a cue in `Cues.cs` and an entry in `Hearing.cs`. After changing sounds: runner mode `sounds` with several seeds, and the self-check part `sound`. Tests on the owner's PC must be silent: `--audio-driver Dummy`.
 - Looking for updates is `src/Space4X.Host/Updates.cs`, its words `UpdateTexts.cs` and its card `game/scenes/UpdateCard.cs`: see ADR 33. After changing them or the installer: the self-check part `update`, and a real update as `docs/RELEASE.md` tells.
