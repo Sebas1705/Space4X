@@ -13,7 +13,10 @@ public enum WorldKind { Ocean, Jungle, Desert, Ice, Barren, Lava, Toxic, Gas, Co
 public static class Looks
 {
     // Colours that stay apart for colour-blind players; each empire also has its own mark, so colour is never the only clue.
-    public static readonly Color[] Empires = [new("56b4e9"), new("e69f00"), new("2fc49a"), new("e889c0"), new("f0e442"), new("7a9cff"), new("ff7f50"), new("b9b9c8")];
+    public static readonly Color[] Empires = [new("4fb8ec"), new("eb9200"), new("2cc792"), new("f07cc0"), new("eee83c"), new("7f86ff"), new("ff6250"), new("c37bff")];
+    /// <summary>The same colours, fuller: light and distance wash them out on hulls, shots and shelters.</summary>
+    private static readonly Color[] Full = [.. Empires.Select(c => Color.FromHsv(c.H, Mathf.Min(1, c.S * 1.3f + .16f), c.V))];
+    public static Color Deep(int empire) => empire < 0 ? Of(empire) : Full[empire % Full.Length];
     public static Color Of(int empire) => empire < 0 ? new Color("77809a") : Empires[empire % Empires.Length];
     public static string Mark(int empire) => ((char)('A' + empire)).ToString();
 
@@ -72,7 +75,10 @@ public static class Art
     };
 
     /// <summary>The colour of an empire glows a little, so that its ships are known in the dark too.</summary>
-    private static StandardMaterial3D Livery(int empire) { var m = Plate(Looks.Of(empire), .1f, .7f); m.EmissionEnabled = true; m.Emission = Looks.Of(empire); m.EmissionEnergyMultiplier = .35f; return m; }
+    private static StandardMaterial3D Livery(int empire) { var m = Plate(Looks.Of(empire), .1f, .7f); m.EmissionEnabled = true; m.Emission = Looks.Deep(empire); m.EmissionEnergyMultiplier = .35f; return m; }
+
+    /// <summary>The plates of the hulls take the colour of their empire too, and catch it at the edges: grey ships all look the same.</summary>
+    private static StandardMaterial3D Coat(int empire) { var m = Plate(new Color(.74f, .76f, .80f).Lerp(Looks.Deep(empire), .85f), .15f, .55f); m.EmissionEnabled = true; m.Emission = Looks.Deep(empire); m.EmissionEnergyMultiplier = .18f; m.RimEnabled = true; m.Rim = .6f; m.RimTint = .9f; return m; }
 
     private static NoiseTexture2D Grain(bool bumps) => new()
     {
@@ -85,10 +91,10 @@ public static class Art
     /// <summary>One of the materials of the models. Each empire paints its ships in its own colour.</summary>
     public static Material Metal(string part, int empire)
     {
-        var key = (part, part == "paint" ? empire : 0); if (Metals.TryGetValue(key, out var m)) return m;
+        var key = (part, part is "paint" or "coat" ? empire : 0); if (Metals.TryGetValue(key, out var m)) return m;
         return Metals[key] = part switch
         {
-            "hull" => Plate(new Color(.78f, .80f, .84f), .35f, .55f), "dark" => Plate(new Color(.20f, .21f, .25f), .5f, .8f), "paint" => Livery(empire),
+            "hull" => Plate(new Color(.78f, .80f, .84f), .35f, .55f), "dark" => Plate(new Color(.20f, .21f, .25f), .5f, .8f), "paint" => Livery(empire), "coat" => Coat(empire),
             "stone" => new StandardMaterial3D { AlbedoColor = new Color(.52f, .45f, .36f), VertexColorUseAsAlbedo = true, Roughness = .9f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.3f, Uv1Triplanar = true, Uv1Scale = Vector3.One * .9f },
             "crystal" => new StandardMaterial3D { AlbedoColor = new Color(.30f, .85f, .95f, .82f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always, Metallic = .15f, Roughness = .06f, RimEnabled = true, Rim = 1, RimTint = .2f, EmissionEnabled = true, Emission = new Color(.10f, .55f, .80f), EmissionEnergyMultiplier = .9f },
             "basalt" => new StandardMaterial3D { AlbedoColor = new Color(.34f, .33f, .37f), VertexColorUseAsAlbedo = true, Roughness = .75f, Metallic = .25f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.6f, Uv1Triplanar = true, Uv1Scale = Vector3.One * 1.3f, RimEnabled = true, Rim = .5f, RimTint = .4f },
@@ -104,9 +110,9 @@ public static class Art
         m.AlbedoTexture = Grain(false); m.NormalEnabled = true; m.NormalTexture = Grain(true); m.NormalScale = .7f; m.Uv1Triplanar = true; m.Uv1Scale = Vector3.One * 1.6f; return m;
     }
 
-    private static void Paint(MeshInstance3D m, int empire, float shadow = 1)
+    private static void Paint(MeshInstance3D m, int empire, bool war = false)
     {
-        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++) m.SetSurfaceOverrideMaterial(i, Metal(m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0], empire));
+        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++) m.SetSurfaceOverrideMaterial(i, Metal(m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0] is var part && war && part == "hull" ? "coat" : part, empire));
     }
 
     /// <summary>A whole model with its turning parts and flames.</summary>
@@ -133,8 +139,8 @@ public static class Art
             return new Craft(name, line);
         }
         var scene = Scene(name);
-        var body = scene.Instantiate<Node3D>(); foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire);
-        return new Craft(name, body);
+        var body = scene.Instantiate<Node3D>(); bool war = empire >= 0 && Array.IndexOf(Ships, name) >= 0; foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire, war);
+        var craft = new Craft(name, body); if (war) craft.Burning = Looks.Deep(empire); return craft;
     }
 
     /// <summary>Makes one body out of many alike: its own shade of skin and build, and with the years less colour.</summary>
@@ -215,6 +221,9 @@ public partial class Craft : Node3D
             var f = n.Put(Cone, Art.Shade("flame")); f.RotationDegrees = new Vector3(90, 0, 0); f.Position = new Vector3(0, 0, 2); _flames.Add(f);
         }
     }
+
+    /// <summary>The colour of its engines.</summary>
+    public Color Burning { set { foreach (var f in _flames) ((ShaderMaterial)f.MaterialOverride).SetShaderParameter("tint", value); } }
 
     public override void _Process(double delta)
     {

@@ -30,8 +30,10 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 23 | Worlds with a nature | Eight natures that each reward another way to build, and works that grow on the worlds that agree | Colonies on two kinds of world are built in different ways | **Closed in 0.24.0** (ADR 29): in year 80 the facilities alone tell the kind of a gentle world in 71 to 73 % of the colonies, 41 to 42 % before. In year 45 only in 47 % |
 | 24 | A past of your own | Five pasts with another start, a rule that grows with the years and a story of their own | In year 80 the figures of an empire tell which past it has | **Closed in 0.25.0** (ADR 30): in year 80 the figures alone tell the past in 69, 71 and 75 % of the empires, 20 % by chance. In year 50 only in 57 %. No person has played it yet |
 | 25 | Wars that leave a mark | Three things to ask for in a war, treaties that hold, ruins that heal and wrecks that stay | Less than 25 % go back | **Closed in 0.26.0** (ADR 31): 14, 20 and 15 % go back, 31 to 35 % before. Around 58 systems change hands in a game. No person has played it yet |
-| 26 | Battles that can be read | Siege shots are plain white bars, hulls are grey, and it is hard to see who fires at whom | Five seconds are enough to see who is winning, within 16.6 ms a frame | **Next** |
+| 26 | Battles that can be read | Ships, shots and shelters in the colour of their empire, a front that moves, and a board that says who is winning | Five seconds are enough to see who is winning, within 16.6 ms a frame | **Closed in 0.27.0** (ADR 32): an eye that only knows colours is right in 44 of 48 battles after five seconds, 22 before, and in all 32 with clear odds. 5 ms a frame with 665 ships, on a fast card. No person has judged it yet |
 
 Not planned: ship designer, espionage, tactical combat, multiplayer.
 
-The figures of the column "Today" were measured on 0.2.0, except rows 1 to 25, which describe 0.26.0. Row 26 was measured on 0.19.0 with 60 games of 100 systems and 4 empires.
+The figures of the column "Today" were measured on 0.2.0, except rows 1 to 26, which describe 0.27.0.
+
+Every row is closed except the half of row 14 that needs a person and a modest PC. The next step is a new comparison with the reference.

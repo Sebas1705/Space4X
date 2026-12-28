@@ -66,6 +66,7 @@ public partial class Main : Control
         _status = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center, GrowVertical = GrowDirection.Begin, MouseFilter = MouseFilterEnum.Ignore };
         var under = Skin.Plate(new Color("10131f", .94f), Skin.Brass, 10, 12, 8); _status.AddThemeStyleboxOverride("normal", under); _status.AddThemeColorOverride("font_color", new Color("ffcf70"));
         _map.AddChild(_status); _status.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide, LayoutPresetMode.Minsize, 10); _status.OffsetLeft = 140; _status.OffsetRight = -140; // the way back to the map stays in sight
+        _map.AddChild(_board = new ClashBoard()); _board.Pressed += () => _map.Approach();
         _map.Picked += Choose; _map.Sounded += _audio.Near; _map.FleetPicked += PickFleets; _map.Ordered += Send;
         var side = new VBoxContainer(); _side = new Glass(side, 12, radius: 0); _side.CustomMinimumSize = new Vector2(450, 0); body.AddChild(_side);
         side.AddChild(_tabs = new ButtonRow()); _tabs.AddThemeConstantOverride("h_separation", 3);
@@ -183,6 +184,15 @@ public partial class Main : Control
 
     private void Say(string text) { _status.Text = text; _status.Visible = text.Length > 0; _statusTime = 6; }
 
+    private ClashBoard _board = null!;
+    /// <summary>What goes on where the camera is: a battle, or else a siege.</summary>
+    private void WriteBoard(Snapshot v)
+    {
+        int at = _started ? _map.Inside : -1; var b = at < 0 ? null : Array.Find(v.Battles, x => x.System == at); if (at < 0 || b is null && v.Systems[at].SiegeBy < 0) { if (_board.Visible) _board.Close(); return; }
+        string Name(int e) => Texts.Empire(v, e); if (b is not null) _board.Set(v, b, e => Emblem(v, e), Name); else _board.Siege(v, v.Systems[at], e => Emblem(v, e), Name);
+        float wide = Math.Min(620, _map.Size.X - 24), low = _status.Visible ? _status.Size.Y + 18 : _map.Size.X < wide + 2 * 150 ? 52 : 10; _board.Size = new Vector2(wide, ClashBoard.Tall); _board.Position = new Vector2((_map.Size.X - wide) / 2, _map.Size.Y - low - ClashBoard.Tall);
+    }
+
     public override void _Process(double delta)
     {
         WatchPace(delta); _sinceText += delta; if (_statusTime > 0 && (_statusTime -= delta) <= 0) Say("");
@@ -190,7 +200,7 @@ public partial class Main : Control
         while (_host.Notices.TryDequeue(out var notice)) Hear(notice);
         while (_host.Refused.TryDequeue(out var no)) { _given = null; _audio.Press("ui.no"); Say(Why(no.Command, no.Refusal)); } while (_host.Heard.TryDequeue(out var cue)) _audio.Hear(cue);
         bool told = !_host.Alerts.IsEmpty; var now = _host.Current; bool other = _shown is null || now.Game != _shown.Game, news = !ReferenceEquals(now, _shown);
-        _map.View = _shown = now; if (other && _started || _loading && other) _audio.Galaxy(now.Seed, now.Me?.Species ?? 0); _audio.Follow(now, _started, _map.Inside, _host.Speed);
+        _map.View = _shown = now; WriteBoard(now); if (other && _started || _loading && other) _audio.Galaxy(now.Seed, now.Me?.Species ?? 0); _audio.Follow(now, _started, _map.Inside, _host.Speed);
         if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; Dress(); _tab = Tab.System; Say(Texts.Get("loaded")); }
         if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askYield = _askLeave = -1; _treeKey = ""; ForgetGuide(); }
         KeepDiary(delta, now, other);

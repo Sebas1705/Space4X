@@ -104,6 +104,7 @@ public sealed partial class World
                 places ??= []; if (!places.Contains(a.System)) places.Add(a.System);
             }
         }
+        if (Clashes.Count > 0) foreach (int gone in Clashes.Keys.Where(p => places is null || !places.Contains(p)).ToArray()) Clashes.Remove(gone);
         if (places is null) return;
         places.Sort();
         int types = Content.Ships.Length;
@@ -113,24 +114,8 @@ public sealed partial class World
             var ships = new int[n, types]; var size = new int[n]; var hungry = new int[n];
             foreach (var f in Fleets) if (!f.Moving && f.System == place)
                 for (int s = 0; s < types; s++) { ships[f.Owner, s] += f.Ships[s]; size[f.Owner] += f.Ships[s] * Content.Ships[s].Size; if (f.Supply == 0) hungry[f.Owner] += f.Ships[s] * Content.Ships[s].Size; }
-            var damage = new long[n, types];
-            for (int a = 0; a < n; a++)
-            {
-                if (size[a] == 0) continue;
-                long hull = 0;
-                for (int d = 0; d < n; d++) if (AtWar(a, d)) for (int t = 0; t < types; t++) hull += ships[d, t] * HullOf(d, t);
-                if (hull == 0) continue;
-                long factor = Force(a, place, size[a], hungry[a]);
-                for (int s = 0; s < types; s++)
-                {
-                    if (ships[a, s] == 0) continue;
-                    // Only so many ships find room to fire: a bigger pile lasts longer, but it does not hit harder.
-                    long fire = (long)ships[a, s] * Content.Ships[s].Attack * factor * Math.Min(size[a], R.CommandWidth) / size[a];
-                    for (int d = 0; d < n; d++) if (AtWar(a, d)) for (int t = 0; t < types; t++) if (ships[d, t] > 0)
-                        damage[d, t] += fire * (ships[d, t] * HullOf(d, t)) / hull * (Content.Prey[s] == t ? 150 : 100) / 100 * R.FirePercent / 100;
-                }
-            }
-            for (int d = 0; d < n; d++) if (size[d] > 0 && Content.Sheltered(size[d], Row(ships, d)) is > 0 and var cover) for (int t = 0; t < types; t++) damage[d, t] = damage[d, t] * (1000 - cover * R.CoverPercent / 100) / 1000;
+            var factor = new long[n]; for (int a = 0; a < n; a++) if (size[a] > 0) factor[a] = Force(a, place, size[a], hungry[a]);
+            var damage = Exchange(ships, size, factor); var clash = ClashAt(place);
             long wrecks = 0;
             for (int d = 0; d < n; d++) for (int t = 0; t < types; t++)
             {
@@ -139,7 +124,7 @@ public sealed partial class World
                 foreach (var f in Fleets) if (!f.Moving && f.System == place && f.Owner == d && f.Ships[t] > 0)
                 {
                     long part = left * f.Ships[t] / shipsLeft; left -= part; shipsLeft -= f.Ships[t];
-                    int dead = Hurt(f, t, part); wrecks += (long)dead * Content.Ships[t].Cost; if (dead > 0) { Systems[place].Wrecks += dead; Systems[place].WreckDay = Day; }
+                    int dead = Hurt(f, t, part); wrecks += (long)dead * Content.Ships[t].Cost; if (dead > 0) { Systems[place].Wrecks += dead; Systems[place].WreckDay = Day; clash.Lost[d, t] += dead; }
                 }
             }
             for (int a = 0; a < n; a++) if (size[a] > 0) Salvage(a, wrecks);
@@ -150,9 +135,9 @@ public sealed partial class World
     }
 
     /// <summary>What an empire makes of its attack today, in hundredths: technology, luck, hunger, pay and the ground it fights on.</summary>
-    private long Force(int a, int place, int size, int hungry)
+    private long Force(int a, int place, int size, int hungry) => Force(a, place, size, hungry, Rng.Range(Seed, Rng.Flow.Battle, place * 64L + a, Day, 80, 120));
+    private long Force(int a, int place, int size, int hungry, int luck)
     {
-        int luck = Rng.Range(Seed, Rng.Flow.Battle, place * 64L + a, Day, 80, 120);
         return (100L + Bonus(a, Effect.Attack) + (Systems[place].Owner == a ? 0 : Bonus(a, Effect.Raid))) * luck / 100 * (200 * size - 100 * hungry) / (200 * size) * Paid(a) / 100 * (Systems[place].Owner == a ? R.DefenderPercent * (100 + Bonus(a, Effect.Bastion)) / 100 : 100) / 100;
     }
 

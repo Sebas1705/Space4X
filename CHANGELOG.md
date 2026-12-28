@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0 - 2026-12-28
+
+- See who is winning. A board under the battle shows both sides as a tug of war, the ships each has left and has lost, who will win and about when. Press it to look closer.
+- Ships wear the colour of their empire, and so do their shots, their shelters and the fire of a siege.
+- The larger navy looks larger, your side is always on the left, and the front moves towards whoever is losing.
+- Needles throw darts, arcs burn with lances and aegis fire heavy balls. Ships that were hit burn, and those that fall turn black, tumble and blow up.
+- On the map of the galaxy a small bar over the star shows how each battle goes.
+- Entering a system takes you to the battle or the siege in it.
+- The eighth empire is now violet instead of grey.
+- Saves of 0.26.0 can be opened.
+
 ## 0.26.0 - 2026-12-28
 
 - Say what a war is for. Ask for two systems of their border, for tribute, or for silence. The war ends the day you have it, and the pages show how near each side is.

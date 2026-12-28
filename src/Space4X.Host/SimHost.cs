@@ -162,9 +162,26 @@ public sealed record TermsView(int[] Ships, int[] Facilities, int SurveyDays, in
 /// <param name="Human">The empire of the player, or -1 when only bots play.</param>
 /// <param name="Table">The scales the player has asked for with <see cref="SimHost.Lay"/>.</param>
 /// <param name="Options">What the player could order now, with the answer the simulation would give.</param>
+/// <summary>One empire in a battle.</summary>
+/// <param name="Camp">0 on the side of the player or of whoever owns the system, 1 on the other.</param>
+/// <param name="Lost">Ships that it has lost here since the battle began, or since the game was loaded.</param>
+/// <param name="Might">Percent of all the strength that is left on the field.</param>
+public sealed record SideView(int Empire, int Camp, int[] Ships, int[] Lost, int Size, int Might);
+/// <param name="Winner">Who would win if nobody else came, or -1; <paramref name="Days"/> until then, and <paramref name="Left"/> the percent of its fleet that it would keep.</param>
+public sealed record BattleView(int System, int Since, SideView[] Sides, int Winner, int Days, int Left)
+{
+    /// <summary>The camp that is winning, or -1.</summary>
+    public int Ahead => Winner < 0 ? -1 : Array.Find(Sides, s => s.Empire == Winner)!.Camp;
+    public int Might(int camp) => Sides.Where(s => s.Camp == camp).Sum(s => s.Might);
+    /// <summary>From -100, when the second camp is about to win, to 100, when the first one is.</summary>
+    public int Edge => Ahead < 0 ? 0 : (Ahead == 0 ? 1 : -1) * Left;
+}
+
 public sealed record Snapshot(int Game, ulong Seed, int Day, int Winner, Victory WonBy, int Human, Duties Duties, SystemView[] Systems, (int A, int B)[] Lanes, PlanetView[] Planets, ColonyView[] Colonies, EmpireView[] Empires,
     FleetView[] Fleets, WorldEvent[] News, TermsView? Terms, IReadOnlyDictionary<Command, Refusal> Options, RouteView[] Routes, SwarmView? Swarm, MootView Moot, OfferView[] Offers, TableView? Table, DealView[] Deals, DwellerView[] Dwellers, bool WayKnown)
 {
+    /// <summary>Every battle between fleets that goes on today.</summary>
+    public BattleView[] Battles { get; init; } = [];
     public EmpireView? Me => Human < 0 ? null : Empires[Human];
     public Refusal Can(Command c) => Options.TryGetValue(c, out var r) ? r : Refusal.None;
 }
@@ -559,7 +576,20 @@ public sealed class SimHost : IDisposable
         T[] Each<T>(int n, Func<int, T> of) => [.. Enumerable.Range(0, n).Select(of)]; int techs = Content.Techs.Length;
         var terms = _human < 0 ? null : new TermsView(Each(Content.Ships.Length, i => w.ShipCost(_human, i)), Each(Content.Facilities.Length, i => w.FacilityCost(_human, i)), w.SurveyDays(_human), w.StudyDays(_human), w.ColonizeDays(_human), w.ColonizeCost(_human),
             Content.Rules.SystemSupply * (100 + w.Bonus(_human, Effect.Supply)) / 100, w.FindGain(_human), Each(techs, t => w.TechCost(_human, t)), Each(techs, t => w.Practised(_human, Content.Techs[t].Practice)), Each(techs, t => w.Known(_human, t)));
-        return new Snapshot(_game, w.Seed, w.Day, w.Winner, (Victory)w.WonBy, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], terms, Options(), [.. routes], Swarm(), Moot(), Offers(), Table(), [.. _deals], Dwellers(), w.WayKnown);
+        return new Snapshot(_game, w.Seed, w.Day, w.Winner, (Victory)w.WonBy, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], terms, Options(), [.. routes], Swarm(), Moot(), Offers(), Table(), [.. _deals], Dwellers(), w.WayKnown) { Battles = Battles() };
+    }
+
+    private BattleView[] Battles()
+    {
+        var w = _world; var l = new List<BattleView>();
+        foreach (var here in w.Fleets.Where(f => !f.Moving).GroupBy(f => f.System).OrderBy(g => g.Key))
+        {
+            var who = here.Select(f => f.Owner).Distinct().Order().ToArray(); if (who.Length < 2 || !who.Any(a => who.Any(b => w.AtWar(a, b))) || w.Foresee(here.Key) is not { } end) continue;
+            var fighting = who.Where(a => who.Any(b => w.AtWar(a, b))).ToArray(); int lead = fighting.Contains(_human) ? _human : fighting.Contains(w.Systems[here.Key].Owner) ? w.Systems[here.Key].Owner : fighting[0]; w.Clashes.TryGetValue(here.Key, out var clash);
+            double Might(int a) => Math.Sqrt((double)end.Hull[a] * end.Fire[a]); double all = Math.Max(1, fighting.Sum(Might));
+            l.Add(new(here.Key, clash?.Since ?? w.Day, [.. fighting.Select(a => { var ships = new int[w.Content.Ships.Length]; foreach (var f in here) if (f.Owner == a) for (int t = 0; t < ships.Length; t++) ships[t] += f.Ships[t]; return new SideView(a, w.AtWar(lead, a) ? 1 : 0, ships, [.. Enumerable.Range(0, ships.Length).Select(t => clash?.Lost[a, t] ?? 0)], here.Where(f => f.Owner == a).Sum(w.FleetSize), (int)Math.Round(Might(a) / all * 100)); }).OrderBy(s => s.Camp).ThenBy(s => s.Empire != lead)], end.Winner, end.Days, end.Left));
+        }
+        return [.. l];
     }
 
     public void Dispose() { _stop = true; _thread?.Join(5000); }
