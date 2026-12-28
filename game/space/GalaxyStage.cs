@@ -42,7 +42,8 @@ public partial class GalaxyStage : Node3D
 
     private void Build(Snapshot v)
     {
-        _game = v.Game; int n = v.Systems.Length; float far = v.Systems.Max(s => Mathf.Sqrt((float)s.X * s.X + (float)s.Y * s.Y)); Unit = 177 / Mathf.Sqrt(n);
+        _game = v.Game; foreach (var m in _ships.Values) m.QueueFree(); _ships.Clear(); int n = v.Systems.Length; // other peoples fly other ships
+        float far = v.Systems.Max(s => Mathf.Sqrt((float)s.X * s.X + (float)s.Y * s.Y)); Unit = 177 / Mathf.Sqrt(n);
         _at = [.. v.Systems.Select((s, i) => new Vector3(s.X * Radius / far, (Looks.Roll(v.Seed, i, 9) - .5f) * Unit * .35f, s.Y * Radius / far))];
         _stars.Multimesh.InstanceCount = n; _stars.Multimesh.VisibleInstanceCount = n; _fleets.Clear(); _sparks.Clear(); _owners = 0; _change = 1; _areaNow = null; _painting = null;
         _painter.Paint(Art.Shade("haze_bake", ("seed", Looks.Roll(v.Seed, 1) * 20)), new Vector2I(1024, 1024), t => ((ShaderMaterial)_haze.MaterialOverride).SetShaderParameter("mist", t), keep: true);

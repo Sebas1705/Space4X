@@ -18,7 +18,7 @@
 | D | **Lamps are white holes.** Engines, beacons and eyes lose their colour and their shape in the cards | Flat white patches all over the gallery: needle, freighter, core taps, power, peace |
 | E | **Two of the four peoples look like toys.** The Velim has no face that can be read and the Tarrow is a set of joined tubes. Skin is one spotted colour from head to foot | Limbs are stiff pieces that turn; no skeleton, so nothing bends |
 | F | **Detail is where nobody sees it.** An aegis has 136,000 triangles and is about 100 pixels long in a battle; a raider has 8,000 and the scrap 148 | Counts of the files |
-| G | **War ships do nothing with their bodies.** No turret aims, no hatch opens, research changes nothing on the hull | Only rings and flames move |
+| G | **War ships do little with their bodies.** Turrets aim, but no hatch opens and research changes nothing on the hull | Only turrets, rings and flames move |
 | H | Some symbols are too plain for the size they are shown at: scrap, truce, vote, vaults, bastions | Gallery |
 
 ## A try with light
