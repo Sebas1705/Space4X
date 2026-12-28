@@ -49,3 +49,34 @@ Name: "{autodesktop}\Space4X"; Filename: "{app}\Space4X.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Space4X.exe"; Description: "{cm:LaunchProgram,Space4X}"; Flags: nowait postinstall skipifsilent
+; An update that the game started opens it again
+Filename: "{app}\Space4X.exe"; Flags: nowait; Check: Relaunch
+
+[CustomMessages]
+en.StillRunning=Space4X is still open. Close it and try again.
+es.StillRunning=Space4X sigue abierto. Ciérralo y vuelve a intentarlo.
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relaunch|0}') = '1');
+end;
+
+{ The game saves and closes by itself after starting an update: give it time. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while CheckForMutexes('Space4X.Running') and (Tries < 60) do
+  begin
+    Sleep(500);
+    Tries := Tries + 1;
+    if not WizardSilent and (Tries > 4) then
+      Break;
+  end;
+  if CheckForMutexes('Space4X.Running') then
+    Result := CustomMessage('StillRunning')
+  else
+    Result := '';
+end;

@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "en": [
+    "The game tells you when there is a new version, and what it brings",
+    "One button downloads it, checks it, saves your game, installs it and opens the game again",
+    "You can turn this off in the menu, or look whenever you like"
+  ],
+  "es": [
+    "El juego te avisa cuando hay una versión nueva y te cuenta qué trae",
+    "Un botón la descarga, la comprueba, guarda tu partida, la instala y vuelve a abrir el juego",
+    "Puedes apagarlo en el menú, o buscar cuando quieras"
+  ]
+}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 - 2026-12-28
+
+- The game tells you in the menu when there is a new version. A card shows what it brings and whether your saved games will open in it.
+- One button updates an installed game: it downloads the new version, checks it, saves your game, installs it and opens the game again. A copy from the zip gets a button to the download page.
+- The game asks GitHub for the newest version when it starts, and sends nothing about you or your games. You can turn it off in the menu, or look whenever you like.
+- The installer waits for the game to close instead of failing.
+- Saves of 0.1.0 can be opened. From 0.1.0 you have to update by hand once.
+
 ## 0.1.0 - 2026-12-28
 
 The first public version. It is the same game as prototype 0.27.0, and opens its saves.

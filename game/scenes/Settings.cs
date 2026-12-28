@@ -17,13 +17,14 @@ public partial class Main
         _audio.Music = Volume("music", _audio.Music); _audio.Effects = Volume("effects", _audio.Effects); var mute = f.GetValue("sound", "mute", false); _audio.Mute = mute.VariantType == Variant.Type.Bool && mute.AsBool();
         string language = f.GetValue("game", "language", "").ToString(); if (language is "es" or "en") Texts.Language = language;
         var guide = f.GetValue("game", "guide", true); _guide = guide.VariantType != Variant.Type.Bool || guide.AsBool();
+        var look = f.GetValue("game", "updates", true); _lookOnStart = look.VariantType != Variant.Type.Bool || look.AsBool(); string trying = f.GetValue("game", "trying", "").ToString(); _trying = Updates.Number(trying) is null ? "" : trying;
         int Level(string key) { var v = f.GetValue("picture", key, -1); return v.VariantType == Variant.Type.Int && v.AsInt32() is >= 0 and <= 2 and var n ? n : -1; }
         _quality = Level("quality"); _found = f.GetValue("picture", "card", "").ToString() == RenderingServer.GetVideoAdapterName() ? Level("found") : -1; var full = f.GetValue("picture", "full", false); _full = full.VariantType == Variant.Type.Bool && full.AsBool();
     }
 
     private void KeepSettings()
     {
-        var f = new ConfigFile(); f.SetValue("sound", "music", _audio.Music); f.SetValue("sound", "effects", _audio.Effects); f.SetValue("sound", "mute", _audio.Mute); f.SetValue("game", "language", Texts.Language); f.SetValue("game", "guide", _guide);
+        var f = new ConfigFile(); f.SetValue("sound", "music", _audio.Music); f.SetValue("sound", "effects", _audio.Effects); f.SetValue("sound", "mute", _audio.Mute); f.SetValue("game", "language", Texts.Language); f.SetValue("game", "guide", _guide); f.SetValue("game", "updates", _lookOnStart); if (_trying.Length > 0) f.SetValue("game", "trying", _trying);
         f.SetValue("picture", "quality", _quality); f.SetValue("picture", "found", _found); f.SetValue("picture", "card", RenderingServer.GetVideoAdapterName()); f.SetValue("picture", "full", _full);
         if (f.Save(SettingsPath) is var e && e != Error.Ok) GD.PushWarning("The settings were not kept: " + e);
     }

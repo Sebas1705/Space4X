@@ -17,11 +17,13 @@ Get it for Windows 10 or later (64 bits) from the [latest release](https://githu
 - `Space4X-…-windows-setup.exe` installs it for you alone, without an administrator.
 - `Space4X-…-windows.zip` needs no installation: unpack it and open `Space4X.exe`.
 
-The files are not signed, so Windows may warn you: "More info" and "Run anyway". `SHA256SUMS` lets you check the download. The game never goes online, and your saves are in `%APPDATA%\Space4X`.
+The files are not signed, so Windows may warn you: "More info" and "Run anyway". `SHA256SUMS` lets you check the download. Your saves are in `%APPDATA%\Space4X`.
+
+The game tells you when there is a newer version, and an installed one updates with a button. For that it asks GitHub when it starts, and sends nothing about you or your games. You can turn it off in the menu.
 
 ## State
 
-**0.1.0, a first public base.** The galaxy and its systems are a living 3D world. You choose where your people come from, and run one empire against bots, by hand or with those you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake, fly to whoever shines most and show that there is a way out of the galaxy: then the end begins. A guide shows new players what to do next. A card in the game asks players what bored them.
+**0.2.0, an early public base.** The galaxy and its systems are a living 3D world. You choose where your people come from, and run one empire against bots, by hand or with those you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake, fly to whoever shines most and show that there is a way out of the galaxy: then the end begins. A guide shows new players what to do next. A card in the game asks players what bored them.
 
 Bots have played thousands of games to balance it, but hardly any person has, and it was only measured on one fast PC. Saves may stop working from one version to the next.
 

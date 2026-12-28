@@ -19,7 +19,7 @@ public static class Program
         var many = new ParallelOptions { MaxDegreeOfParallelism = threads };
         switch (mode)
         {
-            case "run": return Run();
+            case "run": return Run(); case "save-key": Console.WriteLine(Space4X.Host.SimHost.SaveKey(Space4X.Host.SimHost.LoadContent())); return 0;
             case "delegation": return Delegation();
             case "fleets": return FleetTest();
             case "banners": return BannerTest();

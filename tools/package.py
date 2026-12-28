@@ -1,12 +1,13 @@
-"""Makes the Windows packages of the game: a folder that needs nothing installed, a zip of it, an installer and their checksums.
+"""Makes the Windows packages of the game: a folder that needs nothing installed, a zip of it, an installer, what the game reads to update itself, and their checksums.
 
 Usage: python tools/package.py [--godot PATH] [--iscc PATH] [--out FOLDER]
 Godot is the .NET console executable of the version in game/Space4X.Game.csproj, from --godot or the variable GODOT.
 Its export templates must be installed. The installer needs Inno Setup 6 (ISCC.exe), from --iscc, the variable ISCC or its usual folders;
-without it only the installer is left out. Nothing is uploaded anywhere.
+without it the installer and the update file are left out. What is new comes from tools/installer/news.json. Nothing is uploaded anywhere.
 """
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -22,12 +23,12 @@ README = """Space4X {version}
 ES  Haz doble clic en Space4X.exe. No necesita nada más. Deja todos los archivos juntos en esta carpeta.
     Si Windows avisa de que no conoce el programa, es porque no lleva firma: "Más información" y "Ejecutar de todas formas".
     Si va lento, abre el menu (Esc) y baja la calidad de imagen.
-    Las partidas y los ajustes se guardan en %APPDATA%\\Space4X, y siguen ahí si desinstalas el juego. El juego no se conecta a internet.
+    Las partidas y los ajustes se guardan en %APPDATA%\\Space4X, y siguen ahí si desinstalas el juego. Al abrirse, el juego solo pregunta a GitHub si hay una versión nueva; se apaga en el menú.
 
 EN  Double-click Space4X.exe. It needs nothing else. Keep all files together in this folder.
     If Windows says that it does not know the program, that is because it is not signed: "More info" and "Run anyway".
     If it is slow, open the menu (Esc) and lower the picture quality.
-    Games and settings are kept in %APPDATA%\\Space4X, and stay there if you uninstall the game. The game never goes online.
+    Games and settings are kept in %APPDATA%\\Space4X, and stay there if you uninstall the game. On start the game only asks GitHub for a newer version; you can turn that off in the menu.
 
 ----
 Space4X is copyright (c) 2026 Sebas1705, under the MIT License. The folder "licenses" has it, and those of everything else inside.
@@ -84,6 +85,10 @@ def main() -> int:
     if f'config/version="{version}"' not in (ROOT / "game/project.godot").read_text(encoding="utf-8"):
         print("Directory.Build.props and game/project.godot have different versions.")
         return 1
+    news = json.loads((ROOT / "tools/installer/news.json").read_text(encoding="utf-8"))
+    if news["version"] != version or not all(0 < len(news[x]) <= 5 and all(0 < len(line) <= 140 for line in news[x]) for x in ("en", "es")):
+        print(f"tools/installer/news.json must tell what is new in {version}: up to five lines of 140 letters in each language.")
+        return 1
     name = f"Space4X-{version}-windows"
     folder = a.out.resolve() / name
     if folder.exists():
@@ -126,6 +131,15 @@ def main() -> int:
             return 1
         made.append(setup)
         print(f"{setup}  {setup.stat().st_size / 1e6:.0f} MB")
+        key = subprocess.run(["dotnet", "run", "-c", "Release", "--project", str(ROOT / "tools/Space4X.Runner"), "--", "save-key"], capture_output=True, text=True, env=env).stdout.strip()
+        if not re.fullmatch(r"\d+\.\d+\.[0-9a-f]{16}", key):
+            print("The runner did not tell which saves this version opens.")
+            return 1
+        update = folder.parent / "Space4X-update.json"  # the game asks for it by this name
+        about = {"version": version, "size": setup.stat().st_size, "sha256": hashlib.sha256(setup.read_bytes()).hexdigest(), "saves": key, "en": news["en"], "es": news["es"]}
+        update.write_text(json.dumps(about, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+        made.append(update)
+        print(update)
     else:
         print("Inno Setup 6 was not found, so there is no installer.")
     sums = folder.parent / f"Space4X-{version}-SHA256SUMS.txt"

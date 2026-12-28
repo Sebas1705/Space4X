@@ -198,6 +198,9 @@ public sealed class SimHost : IDisposable
     /// <summary>Days per second for each speed; the last one has no limit.</summary>
     public static readonly int[] Speeds = [0, 5, 15, 60, int.MaxValue];
 
+    /// <summary>Two versions with the same key open each other's saves: it has both formats and the rules.</summary>
+    public static string SaveKey(Content rules) => $"{FormatVersion}.{SaveGame.FormatVersion}.{rules.Hash:x16}";
+
     public static Content LoadContent()
     {
         using var s = typeof(SimHost).Assembly.GetManifestResourceStream("core.json")!; using var r = new StreamReader(s);

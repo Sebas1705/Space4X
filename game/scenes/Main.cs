@@ -38,14 +38,14 @@ public partial class Main : Control
         _folder = check || tour ? System.IO.Directory.CreateTempSubdirectory("space4x-check").FullName : ProjectSettings.GlobalizePath("user://");
         Texts.Language = OS.GetLocaleLanguage() == "es" ? "es" : "en";
         _host = new SimHost(new Setup(1), autosave: AutosavePath);
-        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); if (!check && !tour) Move(_folder); ReadSettings(); if (check || tour) { _guide = false; _quality = int.TryParse(Arg("--quality", "2"), out int q) ? q : 2; } else _watch = true; Theme = Skin.Make(); Build(); SetPicture(); if (_full) SetFull(true); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu();
+        GetTree().AutoAcceptQuit = false; AddChild(_audio = new Audio(check || tour)); if (!check && !tour) Move(_folder); ReadSettings(); if (check || tour) { _guide = false; _quality = int.TryParse(Arg("--quality", "2"), out int q) ? q : 2; } else _watch = true; Theme = Skin.Make(); Build(); SetPicture(); if (_full) SetFull(true); FitScale(); GetWindow().SizeChanged += FitScale; OpenMenu(); StartUpdates(check || tour);
         if (check) _ = Check(); else if (demo) _ = Demo(); else if (tour) _ = Tour();
     }
 
-    private async void Quit(int code = 0) { await _audio.End(); GetTree().Quit(code); }
+    private bool _noQuit; private async void Quit(int code = 0) { if (_noQuit) return; await _audio.End(); GetTree().Quit(code); }
     public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Leave(); }
 
-    public override void _ExitTree() => _host.Dispose();
+    public override void _ExitTree() { EndUpdates(); _host.Dispose(); }
 
     /// <summary>Text keeps its physical size on large screens, and the interface shrinks a little on very small ones.</summary>
     private void FitScale() { var s = GetWindow().Size; GetWindow().ContentScaleFactor = Mathf.Clamp(Mathf.Min(s.X / 1600f, s.Y / 900f), 0.85f, 3f); Graphics.Fit(GetViewport()); }
@@ -80,7 +80,7 @@ public partial class Main : Control
 
         _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
         _menu = new Menu(_host.Content, _audio) { Quality = () => _quality, Full = () => _full }; _menu.Fine += SetQuality; _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { Skin.Wear(s); _guest.Meet(C.Species[s].Id, 0); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
-        _shade.Resized += PlaceMenu; BuildOpinion();
+        _shade.Resized += PlaceMenu; BuildOpinion(); BuildUpdate();
     }
 
     /// <summary>In the middle of the map, below the warnings.</summary>
@@ -135,7 +135,7 @@ public partial class Main : Control
 
     private void Hear(SimHost.Notice what)
     {
-        if (what == SimHost.Notice.LoadFailed) _loading = false;
+        if (SavedFirst(what)) return; if (what == SimHost.Notice.LoadFailed) _loading = false;
         string text = Texts.Get(what switch { SimHost.Notice.Saved => "saved", SimHost.Notice.SaveFailed => "nosave", _ => "badsave" });
         _audio.Press(what == SimHost.Notice.Saved ? "ui.saved" : "ui.no"); if (_shade.Visible) OpenMenu(text); else Say(text);
     }
@@ -169,6 +169,7 @@ public partial class Main : Control
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (k.Keycode == Key.M) { _audio.Mute = !_audio.Mute; KeepSettings(); if (_shade.Visible) _menu.Refresh(); else Say(Texts.Get(_audio.Mute ? "sound.off" : "sound.on")); GetViewport().SetInputAsHandled(); return; }
         if (k.Keycode == Key.F11 || k is { Keycode: Key.Enter, AltPressed: true }) { MenuChoice("full"); GetViewport().SetInputAsHandled(); return; }
+        if (_newShade.Visible) { if (k.Keycode == Key.Escape) CloseNew(); GetViewport().SetInputAsHandled(); return; }
         if (_opinion.Visible) { if (k.Keycode == Key.Escape && !_leaving) CloseOpinion(); GetViewport().SetInputAsHandled(); return; }
         if (_shade.Visible) { if (k.Keycode == Key.Escape && _started) MenuChoice("back"); return; }
         if (k.Keycode == Key.Space) _host.Speed = _host.Speed == 0 ? 2 : 0;
@@ -195,7 +196,7 @@ public partial class Main : Control
 
     public override void _Process(double delta)
     {
-        WatchPace(delta); _sinceText += delta; if (_statusTime > 0 && (_statusTime -= delta) <= 0) Say("");
+        WatchPace(delta); WatchNew(); _sinceText += delta; if (_statusTime > 0 && (_statusTime -= delta) <= 0) Say("");
         if (_host.Error != _error) { _error = _host.Error; if (_error is not null && _host.Notices.IsEmpty) Say(Texts.Get("error", _error)); }
         while (_host.Notices.TryDequeue(out var notice)) Hear(notice);
         while (_host.Refused.TryDequeue(out var no)) { _given = null; _audio.Press("ui.no"); Say(Why(no.Command, no.Refusal)); } while (_host.Heard.TryDequeue(out var cue)) _audio.Hear(cue);

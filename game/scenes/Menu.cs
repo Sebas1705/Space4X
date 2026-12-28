@@ -15,6 +15,8 @@ public partial class Menu : Glass
     public event Action<int>? Fine; public Func<int> Quality = () => -1; public Func<bool> Full = () => false;
     public bool Playing, HasAutosave, HasSave;
     public string Message = "";
+    /// <summary>What Main writes near the top, and among the settings.</summary>
+    public Action<Page>? Notice, Settings;
 
     private readonly Page _page = new();
     private readonly LineEdit _seed = new() { CustomMinimumSize = new Vector2(150, 32), MaxLength = 18 };
@@ -47,9 +49,9 @@ public partial class Menu : Glass
         if (Playing) go.Add(new(Texts.Get("back"), () => Chosen?.Invoke("back"))); else if (HasAutosave) go.Add(new(Texts.Get("continue"), () => Chosen?.Invoke("continue")));
         if (Playing) go.Add(new(Texts.Get("save"), () => Chosen?.Invoke("save")));
         go.Add(new(Texts.Get("load"), () => Chosen?.Invoke("load"), HasSave)); go.Add(new(Texts.Get("language"), () => Chosen?.Invoke("language"))); go.Add(new(Texts.Get("say"), () => Chosen?.Invoke("say"))); go.Add(new(Texts.Get("quit"), () => Chosen?.Invoke("quit")));
-        p.Buttons([.. go]); if (Message.Length > 0) p.Text(Message, new Color("ffcf70"));
+        p.Buttons([.. go]); if (Message.Length > 0) p.Text(Message, new Color("ffcf70")); Notice?.Invoke(p);
         p.Slide(Texts.Get("music"), _audio.Mute ? 0 : _audio.Music, v => { Hear(); _audio.Music = v; Chosen?.Invoke("sound"); }); p.Slide(Texts.Get("effects"), _audio.Mute ? 0 : _audio.Effects, v => { Hear(); _audio.Effects = v; _audio.Press("ui.star"); Chosen?.Invoke("sound"); });
-        p.Text(Texts.Get("picture")); p.Buttons([.. new[] { -1, 0, 1, 2 }.Select(n => new Act(Texts.Get("picture." + n), () => Fine?.Invoke(n), On: Quality() == n, Tip: Texts.Get(n < 0 ? "picture.auto" : "picture.tip"))), new Act(Texts.Get("full"), () => Chosen?.Invoke("full"), On: Full(), Tip: "F11")]); p.Line();
+        p.Text(Texts.Get("picture")); p.Buttons([.. new[] { -1, 0, 1, 2 }.Select(n => new Act(Texts.Get("picture." + n), () => Fine?.Invoke(n), On: Quality() == n, Tip: Texts.Get(n < 0 ? "picture.auto" : "picture.tip"))), new Act(Texts.Get("full"), () => Chosen?.Invoke("full"), On: Full(), Tip: "F11")]); Settings?.Invoke(p); p.Line();
         p.Title(Texts.Get("choose"));
         p.Beings([.. _content.Species.Select(x => (x.Id, Texts.Get("being." + x.Id)))], _species, i => { _species = i; Refresh(); });
         var s = _content.Species[_species]; static string Sign(int v) => (v - 100).ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture) + " %";

@@ -1,6 +1,6 @@
 # Working on Space4X
 
-- Everything in the repository is in English, except the Spanish texts in `src/Space4X.Host/Texts.cs`, `FindTexts.cs`, `RegionTexts.cs`, `SpeciesTexts.cs`, `BannerTexts.cs`, `GuideTexts.cs`, `SwarmTexts.cs`, `PersonTexts.cs`, `TemperTexts.cs`, `StateTexts.cs`, `DwellerTexts.cs`, `WorkTexts.cs` and `GroundTexts.cs`, and the stories in `content/stories`. Every text needs both languages.
+- Everything in the repository is in English, except the Spanish texts in `src/Space4X.Host/Texts.cs`, `FindTexts.cs`, `RegionTexts.cs`, `SpeciesTexts.cs`, `BannerTexts.cs`, `GuideTexts.cs`, `SwarmTexts.cs`, `PersonTexts.cs`, `TemperTexts.cs`, `StateTexts.cs`, `DwellerTexts.cs`, `WorkTexts.cs`, `UpdateTexts.cs` and `GroundTexts.cs`, what is new in `tools/installer/news.json`, and the stories in `content/stories`. Every text needs both languages.
 - The game is original. Do not copy names, texts, numbers, art or interface from other games.
 - **The world, the interface and the models are 3D and alive.** Flat or still screens are a defect: see `docs/adr/0008-living-3d.md`.
 - **Work in rounds against `docs/gaps.md`:** compare with the reference of the genre, close the first open gap, measure it, update the page.
@@ -20,5 +20,6 @@
 - After changing looks: take pictures with `--tour` and look at them. Models come from `tools/models/build.py`; change the program, never the `.glb`.
 - The guide (`src/Space4X.Host/Guide.cs`) must stay enough to play: after changing rules, orders or pages run the runner mode `guide` and the self-check parts `guide` and `guide-sizes`. It finds buttons by `Act.Order` and `Act.Hand`.
 - Sounds and music are made by `src/Space4X.Sound`; add no audio files. A new order or event needs a cue in `Cues.cs` and an entry in `Hearing.cs`. After changing sounds: runner mode `sounds` with several seeds, and the self-check part `sound`. Tests on the owner's PC must be silent: `--audio-driver Dummy`.
+- Looking for updates is `src/Space4X.Host/Updates.cs`, its words `UpdateTexts.cs` and its card `game/scenes/UpdateCard.cs`: see ADR 33. After changing them or the installer: the self-check part `update`, and a real update as `docs/RELEASE.md` tells.
 - Releases: follow `docs/RELEASE.md`. Tags and releases need the OK of the owner.
 - Commits: short imperative subject, conventional commits, no trailers.
