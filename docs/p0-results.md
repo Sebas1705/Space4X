@@ -7,7 +7,7 @@ Measured on 2026-12-24 on a Ryzen 9 7950X with an RTX 4080 SUPER, Windows 11, .N
 | Criterion | Target | Result |
 | --- | --- | --- |
 | Bot games of 200 years without errors, broken state or blocked economies | 100 of 100 | 200 of 200 (seeds 5000–5199); 200 of 200 with 0.8.0 (seeds 5000–5199) |
-| Same seed, same checksum | Windows and Linux | Windows yes; **Linux not run yet** (the CI workflow does it) |
+| Same seed, same checksum | Windows and Linux | Yes on both (the CI workflow, since 0.1.0) |
 | Save, load and continue equals never saving | equal | equal at 4 different days |
 | Output of governors against direct orders | ≥ 80 % | 102 % on average, 96 % at worst (20 seeds, 0.8.0) |
 | Balanced wars won by a single pile | ≤ 60 % | 14 % (14 decided wars of 20, 0.8.0) |
