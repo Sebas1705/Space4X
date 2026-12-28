@@ -778,7 +778,8 @@ def threshold(m):
 
 SHIPS = (needle, arc, aegis, explorer, freighter, station, yard, threshold)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal) + __import__("schools").schools(sys.modules[__name__]) + __import__("regions").regions(sys.modules[__name__]) + __import__("species").species(sys.modules[__name__]) + __import__("duskwings").duskwings(sys.modules[__name__]) + __import__("states").states(sys.modules[__name__]) + __import__("deals").deals(sys.modules[__name__]) + __import__("stories").stories(sys.modules[__name__]) + __import__("dwellers").dwellers(sys.modules[__name__]) + __import__("ends").ends(sys.modules[__name__]) + __import__("grounds").grounds(sys.modules[__name__]) + __import__("pasts").pasts(sys.modules[__name__]) + __import__("wrecks").wrecks(sys.modules[__name__])}
+FLEETS = __import__("fleets").fleets(sys.modules[__name__])
+MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal) + __import__("schools").schools(sys.modules[__name__]) + __import__("regions").regions(sys.modules[__name__]) + __import__("species").species(sys.modules[__name__]) + __import__("duskwings").duskwings(sys.modules[__name__]) + __import__("states").states(sys.modules[__name__]) + __import__("deals").deals(sys.modules[__name__]) + __import__("stories").stories(sys.modules[__name__]) + __import__("dwellers").dwellers(sys.modules[__name__]) + __import__("ends").ends(sys.modules[__name__]) + __import__("grounds").grounds(sys.modules[__name__]) + __import__("pasts").pasts(sys.modules[__name__]) + __import__("wrecks").wrecks(sys.modules[__name__]) + FLEETS}
 
 
 def textures(folder):
@@ -840,4 +841,4 @@ if __name__ == "__main__":
         if not names or name in names:
             model = Model(name, 11 + i)
             build(model)
-            model.finish(folder, far=build in SHIPS, far_triangles=300 if build is threshold else 2600)
+            model.finish(folder, far=build in SHIPS + FLEETS, far_triangles=300 if build is threshold else 2600)

@@ -201,7 +201,7 @@ public partial class Main : Control
         while (_host.Notices.TryDequeue(out var notice)) Hear(notice);
         while (_host.Refused.TryDequeue(out var no)) { _given = null; _audio.Press("ui.no"); Say(Why(no.Command, no.Refusal)); } while (_host.Heard.TryDequeue(out var cue)) _audio.Hear(cue);
         bool told = !_host.Alerts.IsEmpty; var now = _host.Current; bool other = _shown is null || now.Game != _shown.Game, news = !ReferenceEquals(now, _shown);
-        _map.View = _shown = now; WriteBoard(now); if (other && _started || _loading && other) _audio.Galaxy(now.Seed, now.Me?.Species ?? 0); _audio.Follow(now, _started, _map.Inside, _host.Speed);
+        if (other) Art.Peoples = [.. now.Empires.Select(e => C.Species[e.Species].Id)]; _map.View = _shown = now; WriteBoard(now); if (other && _started || _loading && other) _audio.Galaxy(now.Seed, now.Me?.Species ?? 0); _audio.Follow(now, _started, _map.Inside, _host.Speed);
         if (other && _loading) { _loading = false; _started = true; _shade.Visible = false; Dress(); _tab = Tab.System; Say(Texts.Get("loaded")); }
         if (other) { _map.Chosen.Clear(); _map.ResetView(); _map.Selected = now.Me?.Capital ?? -1; _title = !_started; _home = _started && now.Me is not null; _alert.Visible = false; CloseFind(false); _askYield = _askLeave = -1; _treeKey = ""; ForgetGuide(); }
         KeepDiary(delta, now, other);

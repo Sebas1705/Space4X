@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- Every people flies ships of its own: the Sedari float in bells, the Okhul hew theirs out of rock, the Velim grow them and the Tarrow build them of plates. War ships, explorers, freighters and shipyards.
 - Ships, stations and buildings look built: bare metal beside paint, worn edges, dirt in the corners, and stone with layers and cracks.
 - Portraits and cards have shadows and reflections, and their lamps keep their colour instead of burning white.
 

@@ -61,6 +61,16 @@ public static class Art
     private static readonly Dictionary<(string, int), ArrayMesh> Far = [];
     public static readonly string[] Ships = ["needle", "arc", "aegis"];
 
+    /// <summary>The people of every empire of the game on screen: each one flies ships of its own.</summary>
+    public static string[] Peoples = [];
+    private static readonly string[] Fleet = ["needle", "arc", "aegis", "explorer", "freighter", "yard"], Builders = ["sedari", "okhul", "velim"]; // the Tarrow fly the plain ones
+
+    /// <summary>So that no people looks stronger than another: ships of a class cover about the same part of the picture. The self-check part `outlines` measures it.</summary>
+    private static readonly Dictionary<string, float> Girth = new() { ["needle_sedari"] = 1.05f, ["arc_sedari"] = .95f, ["aegis_sedari"] = 1.16f, ["needle_okhul"] = .95f, ["arc_okhul"] = .96f, ["needle_velim"] = .90f, ["aegis_velim"] = 1.08f };
+
+    /// <summary>The model of a ship as the people of an empire build it.</summary>
+    public static string Own(string name, int empire) => empire >= 0 && empire < Peoples.Length && Array.IndexOf(Fleet, name) >= 0 && Array.IndexOf(Builders, Peoples[empire]) >= 0 ? name + "_" + Peoples[empire] : name;
+
     public static ShaderMaterial Shade(string name, params (string Key, Variant Value)[] values)
     {
         if (!Shaders.TryGetValue(name, out var s)) Shaders[name] = s = GD.Load<Shader>($"res://shaders/{name}.gdshader");
@@ -77,6 +87,10 @@ public static class Art
     /// <summary>The plates of the hulls take the colour of their empire too, and catch it at the edges: grey ships all look the same.</summary>
     private static ShaderMaterial Coat(int empire) => Plate(new Color(.74f, .76f, .80f).Lerp(Looks.Deep(empire), .85f), .55f, ("glow", Looks.Deep(empire)), ("glowing", .28f), ("bare", 0f), ("rim", 1f), ("metal", .05f), ("age", .35f));
 
+    /// <summary>The same colour on a ship that was not built of plates but grew.</summary>
+    private static ShaderMaterial Skin(int empire) { var m = (ShaderMaterial)Coat(empire).Duplicate(); m.SetShaderParameter("plated", 0f); m.SetShaderParameter("rough", .34f); return m; }
+    private static bool Grown(string model) => model.EndsWith("_sedari") || model.EndsWith("_velim");
+
     private static NoiseTexture2D Grain(bool bumps) => new()
     {
         Width = 512, Height = 512, Seamless = true, AsNormalMap = bumps, BumpStrength = 9, GenerateMipmaps = true, Noise = new FastNoiseLite { Seed = 4, Frequency = .012f, FractalOctaves = 6, FractalGain = .62f },
@@ -88,10 +102,10 @@ public static class Art
     /// <summary>One of the materials of the models. Each empire paints its ships in its own colour.</summary>
     public static Material Metal(string part, int empire)
     {
-        var key = (part, part is "paint" or "coat" ? empire : 0); if (Metals.TryGetValue(key, out var m)) return m;
+        var key = (part, part is "paint" or "coat" or "skin" ? empire : 0); if (Metals.TryGetValue(key, out var m)) return m;
         return Metals[key] = part switch
         {
-            "hull" => Plate(new Color(.56f, .60f, .66f), .55f), "dark" => Plate(new Color(.17f, .18f, .21f), .8f, ("metal", .75f), ("bare", .35f), ("rough", .38f)), "paint" => Livery(empire), "coat" => Coat(empire),
+            "hull" => Plate(new Color(.56f, .60f, .66f), .55f), "dark" => Plate(new Color(.17f, .18f, .21f), .8f, ("metal", .75f), ("bare", .35f), ("rough", .38f)), "paint" => Livery(empire), "coat" => Coat(empire), "skin" => Skin(empire), "pearl" => Plate(new Color(.62f, .62f, .84f), .55f, ("plated", 0f), ("bare", 0f), ("rough", .24f), ("metal", .25f), ("rim", 1f)), "pod" => Plate(new Color(.60f, .62f, .30f), .55f, ("plated", 0f), ("bare", 0f), ("rough", .5f), ("metal", 0f), ("rim", .6f)),
             "stone" => Rock(new(.22f, .165f, .125f), new(.47f, .385f, .30f), new(.66f, .60f, .52f), .9f, 1, .05f),
             "crystal" => new StandardMaterial3D { AlbedoColor = new Color(.30f, .85f, .95f, .82f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always, Metallic = .15f, Roughness = .06f, RimEnabled = true, Rim = 1, RimTint = .2f, EmissionEnabled = true, Emission = new Color(.10f, .55f, .80f), EmissionEnergyMultiplier = .9f },
             "basalt" => Rock(new(.085f, .08f, .095f), new(.24f, .23f, .26f), new(.42f, .40f, .41f), 1.3f, .25f, .14f),
@@ -107,14 +121,16 @@ public static class Art
         m.AlbedoTexture = Grain(false); m.NormalEnabled = true; m.NormalTexture = Grain(true); m.NormalScale = .7f; m.Uv1Triplanar = true; m.Uv1Scale = Vector3.One * 1.6f; return m;
     }
 
-    private static void Paint(MeshInstance3D m, int empire, bool war = false)
+    private static void Paint(MeshInstance3D m, int empire, bool war = false, string model = "")
     {
-        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++) m.SetSurfaceOverrideMaterial(i, Metal(m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0] is var part && war && part == "hull" ? "coat" : part, empire));
+        string hull = !Grown(model) || model.StartsWith("port_") ? war ? "coat" : "hull" : war ? "skin" : model.EndsWith("_sedari") ? "pearl" : "pod";
+        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++) m.SetSurfaceOverrideMaterial(i, Metal(m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0] is var part && part == "hull" ? hull : part, empire));
     }
 
     /// <summary>A whole model with its turning parts and flames.</summary>
     public static Craft Model(string name, int empire)
     {
+        name = Own(name, empire);
         if (name.StartsWith("threshold")) { var ring = new Halo(empire, 4.6f) { Tall = name.EndsWith("/open") ? 9 : 0 }; ring.Set(float.Parse(name.Split('/')[1], System.Globalization.CultureInfo.InvariantCulture), false, false, name.EndsWith("/open") ? .6f : 0); ring.Put(Ball(1), Shade("star", ("tint", new Color(1, .82f, .55f)))).Scale = Vector3.One * 4.4f; return new Craft("threshold", ring); }
         if (name == "ware_system")
         {
@@ -136,7 +152,8 @@ public static class Art
             return new Craft(name, line);
         }
         var scene = Scene(name);
-        var body = scene.Instantiate<Node3D>(); bool war = empire >= 0 && Array.IndexOf(Ships, name) >= 0; foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire, war);
+        var body = scene.Instantiate<Node3D>(); bool war = empire >= 0 && Array.IndexOf(Ships, name.Split('_')[0]) >= 0; foreach (var m in Find<MeshInstance3D>(body)) Paint(m, empire, war, name);
+        if (Girth.TryGetValue(name, out float girth)) body.Scale = Vector3.One * girth;
         var craft = new Craft(name, body); if (war) craft.Burning = Looks.Deep(empire); return craft;
     }
 
@@ -177,7 +194,7 @@ public static class Art
     /// <summary>One light mesh with its materials, for maps with hundreds of them.</summary>
     public static ArrayMesh FarMesh(string name, int empire)
     {
-        if (Far.TryGetValue((name, empire), out var mesh)) return mesh;
+        name = Own(name, empire); if (Far.TryGetValue((name, empire), out var mesh)) return mesh;
         var body = Scene(name + "_far").Instantiate<Node3D>(); mesh = (ArrayMesh)Find<MeshInstance3D>(body).First().Mesh.Duplicate(); body.Free();
         for (int i = 0; i < mesh.GetSurfaceCount(); i++) { string part = mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0]; mesh.SurfaceSetMaterial(i, part == "glow" ? Metal(part, empire) : Sign(empire, part == "paint" ? 1 : part == "hull" ? .45f : .2f)); }
         return Far[(name, empire)] = mesh;
@@ -204,13 +221,14 @@ public partial class Craft : Node3D
 {
     private readonly List<(Node3D Node, string Kind, Transform3D Still, float Phase)> _turning = []; private readonly List<MeshInstance3D> _flames = [];
     private static readonly CylinderMesh Cone = new() { TopRadius = .12f, BottomRadius = .82f, Height = 4, CapTop = false, CapBottom = false, RadialSegments = 20, Rings = 1 };
+    public readonly string Kind; // the model it was made from
     public float Thrust = 1, Work = 1; /// <summary>How far the beam of the scales leans to the left, in radians.</summary>
     public float Tilt; private float _time = GD.Randf() * 100;
     public Vector3? Aim; // where its guns point, in the space of the world
 
     public Craft(string name, Node3D body)
     {
-        Name = name; AddChild(body);
+        Name = Kind = name; AddChild(body);
         foreach (var n in Art.Find<Node3D>(body).ToArray())
         {
             string s = n.Name;
@@ -232,7 +250,7 @@ public partial class Craft : Node3D
             var rest = still.Basis;
             if (Breathe(n, kind, still, phase)) continue; if (kind == "beam") { n.Basis = new Basis(Vector3.Back, Tilt) * rest; continue; } if (kind == "pan") { n.Basis = new Basis(Vector3.Back, -Tilt) * rest; continue; }
             if (kind == "wheel") n.Basis = new Basis(Vector3.Up, (_time * .3f + phase) * Work * ((n.Name.ToString()[^1] & 1) == 0 ? 1 : -1)) * rest;
-            else if (kind == "ring") n.Basis = rest * new Basis(Name == "station" ? Vector3.Up : Vector3.Back, _time * .22f * Work);
+            else if (kind == "ring") n.Basis = rest * new Basis(Kind == "station" ? Vector3.Up : Vector3.Back, _time * .22f * Work);
             else if (kind == "crane") n.Position = new Vector3(0, n.Position.Y, 2.6f * Mathf.Sin(_time * .5f * Work + phase));
             else if (kind == "dish") n.Basis = rest * new Basis(Vector3.Up, Mathf.Sin(_time * .4f + phase) * 1.1f);
             else if (Aim is { } a)
