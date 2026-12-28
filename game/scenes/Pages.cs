@@ -17,7 +17,7 @@ public partial class Main
     private static readonly Color Good = new("7fe0a0"), Bad = new("ff9a8a");
     private static readonly RulesDef Rules = SimHost.LoadContent().Rules;
     private int _askLeave = -1; // the same for the button that leaves a pact
-    private int _askWar = -1; // the empire whose war button waits for a second press
+    private int _askYield = -1; // the empire to which the player would give in, until the second press
 
     private static string T(string key, params object[] args) => Texts.Get(key, args); // Godot objects have a Get of their own
     private static string Amount(long thousandths) => Short(thousandths / 1000);
@@ -29,15 +29,15 @@ public partial class Main
     private void Give(Command c) { _diary.Order(_shown!.Day / SimHost.Year); _given = c; _host.Submit(c); _sinceText = 1; } // its effect is shown with the next picture of the game
 
     /// <summary>A button for a command: off, and explaining why, when the simulation would refuse it.</summary>
-    private Act Try(string text, CommandKind kind, int a, int b = 0, string? tip = null, string? icon = null)
+    private Act Try(string text, CommandKind kind, int a, int b = 0, string? tip = null, string? icon = null, int c = 0)
     {
-        var c = new Command(kind, _shown!.Human, a, b); var no = _shown.Can(c);
-        return new(text, () => Give(c), no == Refusal.None, Tip: no == Refusal.None ? tip : Why(c, no) + (tip is null ? "" : "\n" + tip), Icon: icon, Order: c);
+        var order = new Command(kind, _shown!.Human, a, b, c); var no = _shown.Can(order);
+        return new(text, () => Give(order), no == Refusal.None, Tip: no == Refusal.None ? tip : Why(order, no) + (tip is null ? "" : "\n" + tip), Icon: icon, Order: order);
     }
 
     private string Why(Command c, Refusal r) => (c.Kind, r) switch
     {
-        (CommandKind.DeclareWar, Refusal.NotAllowed) => _shown?.Moot.Laws.Any(l => l.Motion == (int)Motion.LongTruce) == true ? T("no.war.long") : T(_shown?.Me?.Rule is { State: State.Round, Change: 0 } ? "no.round" : "no.truce"), (CommandKind.Reform, Refusal.Busy) => T("no.reform.busy"), (CommandKind.Reform, Refusal.NotAllowed) => T("no.reform.war"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", _shown?.Me?.Rule.PactRoom ?? World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"), (CommandKind.BeginWork, Refusal.NotAllowed) => _shown?.WayKnown == false && _shown?.Me?.Techs >= Rules.WorkTechs ? T("no.work.known") : T("no.work", Rules.WorkTechs), (CommandKind.BeginWork, Refusal.BadTarget) => T("no.work.place"),
+        (CommandKind.DeclareWar, Refusal.OutOfReach) => T("aim.Border.none"), (CommandKind.DeclareWar, Refusal.NotAllowed) => _shown?.Me is { SilentDays: > 0 } quiet ? T("no.silent", WarTexts.Years(quiet.SilentDays)) : _shown?.Moot.Laws.Any(l => l.Motion == (int)Motion.LongTruce) == true ? T("no.war.long") : T(_shown?.Me?.Rule is { State: State.Round, Change: 0 } ? "no.round" : "no.truce"), (CommandKind.Reform, Refusal.Busy) => T("no.reform.busy"), (CommandKind.Reform, Refusal.NotAllowed) => T("no.reform.war"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", _shown?.Me?.Rule.PactRoom ?? World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"), (CommandKind.BeginWork, Refusal.NotAllowed) => _shown?.WayKnown == false && _shown?.Me?.Techs >= Rules.WorkTechs ? T("no.work.known") : T("no.work", Rules.WorkTechs), (CommandKind.BeginWork, Refusal.BadTarget) => T("no.work.place"),
         (CommandKind.Approach, _) => WhyDweller(c, r), (CommandKind.Claim, Refusal.NotAllowed) => T("no.dw.claim"), (CommandKind.OfferBargain or CommandKind.AnswerBargain, _) => T("no.OfferBargain." + r), (CommandKind.Vote, _) => T("no.Vote"), (CommandKind.ClearSite, Refusal.NotAllowed) => T("no.clear"), (CommandKind.Propose, Refusal.Full) => T("no.Propose.Full", C.Rules.LawRoom), (CommandKind.Propose, Refusal.Busy or Refusal.NotAllowed) => T("no.Propose." + r),
         (CommandKind.Survey or CommandKind.Claim or CommandKind.Move, Refusal.OutOfReach) => T("no.reach." + c.Kind), _ => T("no." + r),
     };
@@ -73,7 +73,7 @@ public partial class Main
     private static Sight WorldSight(Snapshot v, int planet)
     {
         var w = v.Planets[planet]; var kind = Looks.Kind(v.Seed, planet, w); var (seed, sea) = Looks.Terrain(v.Seed, planet, kind); var c = w.Colony >= 0 ? v.Colonies[w.Colony] : null; var s = v.Systems[w.System];
-        return new("orb", $"world{v.Seed}.{planet}", [("star", false), ("kind", (int)kind), ("seed", seed), ("sea", sea), ("glow", Rgb(Looks.Air[(int)kind]))], [("people", c is null ? 0f : Looks.Lights(c.Population)), ("fire", c is null || s.SiegeBy < 0 ? 0f : s.SiegePercent / 100f)]);
+        return new("orb", $"world{v.Seed}.{planet}", [("star", false), ("kind", (int)kind), ("seed", seed), ("sea", sea), ("glow", Rgb(Looks.Air[(int)kind]))], [("people", c is null ? 0f : Looks.Lights(c.Population)), ("fire", c is null || s.SiegeBy < 0 ? 0f : s.SiegePercent / 100f), ("scar", c is null ? 0f : s.Scar / 100f)]);
     }
 
     private void Near(int system, int planet) { if (_map.Inside == system) _map.Follow(planet); else { _map.Selected = system; _map.Enter(system); _map.Then(planet); } }
@@ -99,7 +99,7 @@ public partial class Main
         if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", v.Terms!.SurveyDays), CommandKind.Survey, id, icon: "survey")); }
         else if (me is { Alive: true } && s.Owner < 0) p.Buttons(Try(T("do.claim", C.Rules.ClaimCost / 1000, C.Rules.ClaimDays), CommandKind.Claim, id, icon: "claim"));
 
-        PastHere(p, v, s);
+        PastHere(p, v, s); WarHere(p, v, id, s);
         foreach (var g in v.Fleets.Where(f => f.From == id && f.To == id).GroupBy(f => f.Owner).OrderBy(g => g.Key))
         {
             p.Text(T("fleet", Empire(v, g.Key), g.Sum(f => f.Ships[0]), g.Sum(f => f.Ships[1]), g.Sum(f => f.Ships[2]), g.Min(f => f.Supply)), Looks.Of(g.Key).Lightened(.2f)); if (g.Key != v.Human) continue;
@@ -339,7 +339,7 @@ public partial class Main
             p.Text(T("state.ruled", StateTexts.Name(e.Rule.State)), Skin.Gold, own ? 17 : 15); p.Note(own ? StateTexts.Now(C, e) : StateTexts.Rule(C, e.Rule.State));
             p.Text(T("past.of", PastTexts.Name(e.Past.From)), Skin.Gold, own ? 17 : 15); p.Note(own ? PastTexts.Now(C, e) : e.Past.From is { } from ? PastTexts.Rule(C, from) : PastTexts.About(null));
             var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));
-            if (!own) Crown(p, v, e, false);
+            if (!own) { Crown(p, v, e, false); TreatyPart(p, v, e); }
             if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : Skin.Gold); if (at.Open) p.Text(T("work.open.left", WorkTexts.Years(at.OpenDays), Empire(v, e.Id)), Bad); if (v.Me is { Alive: true } && at.Asks(v.Human)) p.Buttons(new Act(T("leave", Empire(v, e.Id)), () => OpenLeave(e.Id), On: true, Icon: "threshold")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }
             if (v.Me is not { Alive: true } me || e.Id == v.Human) { if (v.Me is null && e.Pacts.Length > 0) p.Note(T("pacts", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With))))); if (e.Enemies.Length > 0) p.Note(T("wars", string.Join(", ", e.Enemies.Select(x => Empire(v, x))))); continue; }
             Regarded(p, e); { int to = e.Id; bool asks0 = v.Offers.Any(o => o.With == to && !o.Mine); if (asks0) p.Text(T("warn.deal", Empire(v, to)), Good); p.Buttons(new Act(T("deal"), () => OpenDeal(to), !Has(Duties.Diplomacy), asks0, Has(Duties.Diplomacy) ? T("locked") : T("deal.tip"), "deal")); }
@@ -355,14 +355,12 @@ public partial class Main
             }
             p.Text(war ? T("rel.war", since / 30) : truce > 0 && me.Since[e.Id] > 0 ? T("rel.truce", truce / 30 + 1) : T("rel.peace"), war ? Bad : null);
             int id = e.Id; var show = new Act(T("show"), () => { Choose(e.Capital); _map.Centre(e.Capital); }, Icon: "enter");
-            if (war && me.Wars.First(x => x.With == e.Id) is var mine && e.Wars.First(x => x.With == v.Human) is var theirs) { p.Note(e.Parent == v.Human ? T("free.back") : T("war.limits", theirs.Limit - theirs.Lost, mine.Limit - mine.Lost)); if (mine.HelpingWith >= 0) p.Note(T("war.helping", Empire(v, mine.HelpingWith))); }
-            if (!war && _askWar == id && e.Pacts.Length > 0) p.Text(T("war.defended", string.Join(", ", e.Pacts.Select(x => Empire(v, x.With)))), Bad);
+            if (war && me.Wars.First(x => x.With == e.Id) is var mine && e.Wars.First(x => x.With == v.Human) is var theirs) { p.Note(e.Parent == v.Human ? T("free.back") : T("war.limits", theirs.Limit - theirs.Lost, mine.Limit - mine.Lost)); WarPart(p, v, e, mine, theirs); if (mine.HelpingWith >= 0) p.Note(T("war.helping", Empire(v, mine.HelpingWith))); }
             bool asks = e.Offers.Contains(v.Human), asked = me.Offers.Contains(id); if (!war && asks) p.Text(T("pact.asks"), Good); else if (!war && asked) p.Note(T("pact.sent"));
             var deal = asked && !asks ? Try(T("pact.undo"), CommandKind.LeavePact, id) : Try(T(asks ? "pact.accept" : "pact"), CommandKind.OfferPact, id, tip: T("pact.tip", me.Rule.PactRoom), icon: "pact") with { On = asks };
             if (war && e.GotOffer) p.Note(T("peace.sent"));
-            if (war) p.Buttons(Try(T(e.OffersPeace ? "peace.accept" : "peace"), CommandKind.OfferPeace, id, icon: "peace"), show);
-            else if (_askWar == id) p.Buttons(Try(T("war.sure"), CommandKind.DeclareWar, id, icon: "war") with { On = true }, deal, show);
-            else p.Buttons(Try(T("war"), CommandKind.DeclareWar, id, icon: "war") with { Do = () => { _askWar = id; WriteTexts(); } }, deal, show);
+            if (war) p.Buttons(Try(T(e.OffersPeace ? "peace.accept" : "peace"), CommandKind.OfferPeace, id, icon: "peace"), Yield(e), show);
+            else p.Buttons(WarButton(id), deal, show);
         }
     }
 

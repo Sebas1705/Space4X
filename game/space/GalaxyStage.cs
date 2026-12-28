@@ -221,6 +221,24 @@ public partial class GalaxyStage : Node3D
             }
         }
     }
+    private MultiMeshInstance3D[]? _graves; private const int GraveFrom = 5;
+    /// <summary>How many fields of wrecks can be seen.</summary>
+    public int Graveyards { get; private set; }
+    /// <summary>Broken hulls turn slowly under the stars where many ships were lost: the more, the more of them.</summary>
+    private void Bones(Snapshot v)
+    {
+        _graves ??= [.. new[] { "hulk_stern", "hulk_bow" }.Select(x => this.Many(Art.Herd(x), null, 256, custom: false))]; int[] n = [0, 0]; Graveyards = 0;
+        for (int i = 0; i < v.Systems.Length; i++)
+        {
+            int lost = v.Systems[i].Wrecks; if (lost < GraveFrom || v.Me is { } me && !me.Surveyed[i]) continue; Graveyards++; int many = Math.Min(7, 2 + lost / 12);
+            for (int k = 0; k < many; k++)
+            {
+                int type = k % 2; if (n[type] >= 256) continue; float a = 2.4f + (k - many / 2f) * .30f + (float)_time * .012f, r = (.27f + .05f * (Looks.Roll(v.Seed, i, 6000 + k) - .5f)) * Unit, turn = Looks.Roll(v.Seed, i, 6100 + k) * Mathf.Tau;
+                _graves[type].Multimesh.SetInstanceTransform(n[type]++, new Transform3D(new Basis(new Vector3(1, turn, .4f).Normalized(), turn * 3 + (float)_time * .16f).Scaled(Vector3.One * Unit * .030f), _at[i] + new Vector3(Mathf.Cos(a) * r, -.03f * Unit, Mathf.Sin(a) * r)));
+            }
+        }
+        for (int k = 0; k < 2; k++) _graves[k].Multimesh.VisibleInstanceCount = n[k];
+    }
     private const int Freighter = 9, Ring_ = 10; private double _spin;
 
     /// <summary>The Thresholds around their stars, as far as they have come.</summary>
@@ -281,7 +299,7 @@ public partial class GalaxyStage : Node3D
         }
         Fly(v); foreach (var m in _ships.Values) m.Multimesh.VisibleInstanceCount = 0;
         Convoys(v, delta);
-        Works(v, delta); Finish(v, delta); Swarm(v, delta, snap); Dwell(v, _content, delta, snap);
+        Works(v, delta); Finish(v, delta); Swarm(v, delta, snap); Dwell(v, _content, delta, snap); Bones(v);
         foreach (var k in _fleets.Values)
         {
             if (!_ships.TryGetValue((k.Type, k.Owner), out var m)) _ships[(k.Type, k.Owner)] = m = this.Many(Art.FarMesh(Art.Ships[k.Type], k.Owner), null, 512, custom: false);

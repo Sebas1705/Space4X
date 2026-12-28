@@ -69,7 +69,7 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
         if ((int)want != w.Empires[me].Glow) Do(w, CommandKind.SetGlow, (int)want);
     }
 
-    private void Do(World w, CommandKind k, int a, int b = 0, int c = 0) => w.Submit(new Command(k, me, a, b, c));
+    private bool Do(World w, CommandKind k, int a, int b = 0, int c = 0) => w.Submit(new Command(k, me, a, b, c)) == Refusal.None;
 
     private void Research(World w)
     {
@@ -288,7 +288,7 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
         {
             if (!w.AtWar(me, o)) continue;
             war = true;
-            int days = w.Day - e.Since[o];
+            int days = w.Day - e.Since[o]; if (Yields(w, o, mine, days)) { Do(w, CommandKind.OfferPeace, o, 1); continue; }
             if (style.Peaceful || (late && !Last(w, o)) || (w.SwarmAwake && !Selfish(w)) || e.Parent == o || (days > 360 && mine * 10 < Strength(w, o) * 7) || days > its.Weary) Do(w, CommandKind.OfferPeace, o);
         }
         if (style.Pacts) Partners(w, mine);
@@ -298,8 +298,18 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
         // A clear advantage is worth a war; after decades of peace an even chance is enough.
         int largest = Largest(w), target = -1; long weakest = mine * 10 / Math.Max(9, its.Edge - (w.Ruled(me, State.Watch) ? 1 : 0) - quiet / its.Bored);
         for (int o = 0; o < w.Empires.Count; o++)
-            if (o != me && w.Empires[o].Alive && (!late || Last(w, o)) && !w.AtWar(me, o) && w.MayAttack(me, o) == Refusal.None && Touches(w, o) && (!its.Wronged || w.Regard(me, o) < 0 || Close(w, o)) && (Last(w, o) ? Defence(w, o) * 4 / its.Edge : Close(w, o) ? Defence(w, o) * 8 / its.Edge : Defence(w, o)) * (100 + w.Regard(me, o) * its.Grudge / 300) / 100 * (Array.IndexOf(w.Empires[o].AtWar, true) >= 0 ? its.Prey : 100) / 100 * (o == largest ? its.Greed : 100) / 100 is var s && s < weakest) { target = o; weakest = s; }
-        if (target >= 0) Do(w, CommandKind.DeclareWar, target);
+            if (o != me && w.Empires[o].Alive && (!late || Last(w, o)) && !w.AtWar(me, o) && w.MayAttack(me, o) == Refusal.None && Touches(w, o) && (!its.Wronged || w.Regard(me, o) < 0 || Close(w, o)) && (Last(w, o) ? Defence(w, o) * 4 / its.Edge : Close(w, o) ? Defence(w, o) * 8 / its.Edge : Defence(w, o)) * (100 + w.Regard(me, o) * its.Grudge / 300) / 100 * (Array.IndexOf(w.Empires[o].AtWar, true) >= 0 ? its.Prey : 100) / 100 * (o == largest ? its.Greed : 100) / 100 * (w.TreatyOf(me, o) is not null && !Close(w, o) ? its.Word : 100) / 100 is var s && s < weakest) { target = o; weakest = s; }
+        if (target >= 0 && Wish(w, target) is var (aim, first) && !Do(w, CommandKind.DeclareWar, target, aim, first)) Do(w, CommandKind.DeclareWar, target, (int)Aim.Tribute);
+    }
+
+    /// <summary>Whether it gives the enemy what it asks for: after a year and a half of a war that it cannot win, and never to somebody who is about to win the galaxy.</summary>
+    private bool Yields(World w, int o, long mine, int days) => days > 540 && w.GoalOf(o, me) is not null && w.Empires[me].Helping[o] == 0 && !Last(w, o) && w.Winner < 0 && mine * 10 < Strength(w, o) * 4;
+
+    /// <summary>What a character fights for. Whoever is about to win is stopped where it is building.</summary>
+    private (int Aim, int First) Wish(World w, int other)
+    {
+        var its = w.Empires[other]; if (Last(w, other) && its.Work.At >= 0 && w.SystemOf(its.Capital) != its.Work.At) return ((int)Aim.Border, its.Work.At + 1);
+        return (Temper)w.Empires[me].Temper switch { Temper.Reckoner => ((int)Aim.Tribute, 0), Temper.Oathkeeper or Temper.Recluse => ((int)Aim.Silence, 0), Temper.Hunter when Last(w, other) => ((int)Aim.Silence, 0), _ => ((int)Aim.Border, 0) };
     }
 
     /// <summary>The empire with the most systems, or -1 while nobody has clearly more than its share.</summary>

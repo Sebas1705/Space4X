@@ -6,7 +6,11 @@ using Space4X.Sim;
 namespace Space4X.Host;
 
 /// <param name="Dim">Percent of the light of its star that the duskwings have taken.</param>
-public sealed record SystemView(int X, int Y, int Owner, int SiegeBy, int SiegePercent, int Colonies, long Population, int[] Planets, int Dim = 0);
+public sealed record SystemView(int X, int Y, int Owner, int SiegeBy, int SiegePercent, int Colonies, long Population, int[] Planets, int Dim = 0)
+{
+    /// <summary>What wars have left here: percent in ruins and what that costs, ships lost for ever and the day of the last, and the one who signed it away with the days that still binds.</summary>
+    public int Scar { get; init; } public int ScarCost { get; init; } public int Wrecks { get; init; } public int WreckDay { get; init; } public int SignedBy { get; init; } = -1; public int SignedDays { get; init; }
+}
 public sealed record PlanetView(int System, int Size, int Habitability, int[] Richness, int Colony, Ground Ground);
 public sealed record OrderView(bool Ship, int Def, int DaysLeft);
 public sealed record ColonyView(int Id, int Planet, int System, int Owner, int Species, int Size, int Habitability, long Population, long Housing, int Stability, int AutonomistPercent, long Unemployed,
@@ -24,7 +28,13 @@ public sealed record PactView(int With, int Trust, long Trade, int Days);
 /// <param name="Way">The systems the freighters of two partners pass, both capitals included.</param>
 public sealed record RouteView(int A, int B, int[] Way, long Trade);
 /// <param name="Lost">Systems lost to that enemy in this war; at <paramref name="Limit"/> the war is over.</param>
-public sealed record WarView(int With, int Lost, int Limit, int HelpingWith);
+/// <param name="Aim">What this empire wants from it, or null.</param>
+/// <param name="Has">Systems it has of the <paramref name="Needs"/> that win the war.</param>
+public sealed record WarView(int With, int Lost, int Limit, int HelpingWith, Aim? Aim, int Has, int Needs, int[] Named);
+/// <summary>A treaty in force, seen by one of its two sides. Without an aim nobody won.</summary>
+public sealed record TreatyView(int With, bool Won, Aim? Aim, int DaysLeft, int[] Systems);
+/// <summary>What the player would ask for in a war over the border, beginning with the system it has chosen (1 + system, or 0).</summary>
+public sealed record WantView(int First, int[] Systems);
 /// <summary>The Threshold of an empire.</summary>
 /// <param name="At">Its system, or -1 if there is none.</param>
 /// <param name="Percent">Of the stage under way; 0 while nobody works on it. While the way is open, how much of its time it has stood.</param>
@@ -58,7 +68,10 @@ public sealed record RegionView(int Seat, int Tension, int Goal, int Asks, int D
 /// <param name="Precedent">Thousandths: how much its regions have seen that asking works.</param>
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
     int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer, FindView[] Finds, int FindScale, (Effect Effect, int Percent, int DaysLeft)[] Boons,
-    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners, GlowView Light, CouncilView Council, RuleView Rule, int Regard, int Precedent, Temper Temper, bool Met, TaleView[] Tales, int Reign, OriginView Past);
+    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners, GlowView Light, CouncilView Council, RuleView Rule, int Regard, int Precedent, Temper Temper, bool Met, TaleView[] Tales, int Reign, OriginView Past)
+{
+    public TreatyView[] Treaties { get; init; } = []; public int SilentDays { get; init; } public WantView Want { get; init; } = new(0, []);
+}
 
 /// <summary>Something that lies on the table between the player and another empire.</summary>
 /// <param name="Mine">The player has proposed it and waits for the answer.</param>
@@ -372,7 +385,7 @@ public sealed class SimHost : IDisposable
                 _world.Submit(new(CommandKind.SetGovernor, _human, i, (int)_newPolicy, _newBudget));
         bool alert = e.Kind switch
         {
-            EventKind.WarDeclared => e.A == _human, EventKind.Joined => mine || e.A == _human, EventKind.PactEnded => e.A == _human,
+            EventKind.WarDeclared => e.A == _human, EventKind.TreatySigned => mine || e.A == _human, EventKind.Joined => mine || e.A == _human, EventKind.PactEnded => e.A == _human,
             EventKind.PactOffered => e.A == _human && (_duties & Duties.Diplomacy) == 0 && e.Day - _offerDay.GetValueOrDefault(e.Empire, -OfferPause) >= OfferPause, EventKind.EmpireFell => mine, EventKind.Found or EventKind.Decided => mine && (_duties & Duties.Finds) == 0, EventKind.Victory => true,
             EventKind.SwarmStirred or EventKind.SwarmWoke or EventKind.SwarmEnded => _world.Empires[_human].Alive, EventKind.StarDark => mine && e.Day - _darkDay >= Year,
             EventKind.WorkStage => !mine && e.B == Content.Rules.WorkStages - 2, EventKind.WorkLost or EventKind.AnchorLost or EventKind.CrownLost => mine,
@@ -392,6 +405,9 @@ public sealed class SimHost : IDisposable
         _due.Add(e); _pause |= AutoPause;
     }
 
+    /// <summary>The system a war over the border would begin with, as commands say it: the one the player looks at, if it can be asked for, or 0 for the best one.</summary>
+    private int First(int other) => _focus >= 0 && _focus < _world.Systems.Count && _world.Systems[_focus].Owner == other && _world.Named(_human, other, _focus).Count > 0 ? _focus + 1 : 0;
+
     private Dictionary<Command, Refusal> Options()
     {
         var o = new Dictionary<Command, Refusal>(); if (_human < 0) return o;
@@ -400,7 +416,7 @@ public sealed class SimHost : IDisposable
         if (_world.SwarmUp) for (int g = 0; g < 3; g++) Ask(CommandKind.SetGlow, g);
         Ask(CommandKind.RaiseWork, 0); Ask(CommandKind.BeginWork, _world.SystemOf(_world.Empires[_human].Capital)); if (_world.BestAnchor(_human) is >= 0 and var tie) Ask(CommandKind.SetAnchor, tie);
         for (int e = 0; e < _world.Empires.Count; e++) if (_world.Asks(e, _human)) { Ask(CommandKind.GiveLeave, e, World.Yes); Ask(CommandKind.GiveLeave, e, World.No); }
-        for (int e = 0; e < _world.Empires.Count; e++) if (e != _human) { Ask(CommandKind.DeclareWar, e); Ask(CommandKind.OfferPeace, e); Ask(CommandKind.OfferPact, e); Ask(CommandKind.LeavePact, e); }
+        for (int e = 0; e < _world.Empires.Count; e++) if (e != _human) { foreach (var aim in Content.Aims) Ask(CommandKind.DeclareWar, e, (int)aim.Id, aim.Id == Aim.Border ? First(e) : 0); Ask(CommandKind.OfferPeace, e); Ask(CommandKind.OfferPeace, e, 1); Ask(CommandKind.OfferPact, e); Ask(CommandKind.LeavePact, e); }
         foreach (var f in _world.Empires[_human].Finds)
         {
             if (!f.Open) { Ask(CommandKind.Study, f.System); continue; }
@@ -436,7 +452,7 @@ public sealed class SimHost : IDisposable
         var systems = w.Systems.Select((s, i) =>
         {
             int n = 0; long people = 0; foreach (int p in s.Planets) if (w.Planets[p].Colony >= 0) { n++; people += w.Colonies[w.Planets[p].Colony].Population; }
-            return new SystemView(s.X, s.Y, s.Owner, s.SiegeBy, s.Siege == 0 ? 0 : (int)(s.Siege * 100 / w.SiegeNeeded(i)), n, people, [.. s.Planets], s.Dim / 10);
+            return new SystemView(s.X, s.Y, s.Owner, s.SiegeBy, s.Siege == 0 ? 0 : (int)(s.Siege * 100 / w.SiegeNeeded(i)), n, people, [.. s.Planets], s.Dim / 10) { Scar = s.Scar / 10, ScarCost = w.ScarCost(i), Wrecks = s.Wrecks, WreckDay = s.WreckDay, SignedBy = s.From >= 0 && s.Owner >= 0 && w.SignedAway(i, s.From) ? s.From : -1, SignedDays = Math.Max(0, s.Signed + Content.Rules.SignedDays - w.Day) };
         }).ToArray();
         var planets = w.Planets.Select(p => new PlanetView(p.System, p.Size, p.Habitability, p.Richness, p.Colony, (Ground)p.Ground)).ToArray();
         var colonies = w.Colonies.Select((c, i) =>
@@ -453,7 +469,12 @@ public sealed class SimHost : IDisposable
             e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft, p.Days)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
             e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray(),
             Others(o => e.Pact[o] > 0).Select(o => new PactView(o, w.Trust(i, o), w.Trade(i, o), w.Day + 1 - e.Pact[o])).ToArray(), Others(o => e.PactOffer[o] == 1).ToArray(),
-            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray(), new GlowView((Glow)e.Glow, e.GlowSince == 0 ? 0 : Math.Max(0, Content.Rules.GlowDays - (w.Day - e.GlowSince)), w.SwarmUp ? w.LightOf(i) : 0, w.SwarmUp && w.Hunted(i)), Council(i, e), new((State)e.State, Math.Max(0, e.Settled - w.Day), Math.Max(0, w.NextReform(i) - w.Day), w.PeaceLeft(i), w.Interest(i, Res.Power), w.Interest(i, Res.Ore), w.PactRoom(i), w.Truce(i)), _human < 0 || i == _human ? 0 : w.Regard(i, _human), e.Precedent, (Temper)e.Temper, _human >= 0 && e.Met[_human], e.Tales.Select(t => new TaleView(t.Story, t.System, t.Other, t.Next < 0, t.Past.Count > 0 || !e.Finds.Exists(f => f.Def == t.Next && !f.Open), [.. Enumerable.Range(0, t.Past.Count / 3).Select(k => new PastView(t.Past[k * 3], t.Past[k * 3 + 1] / 2, t.Past[k * 3 + 1] % 2 == 0, t.Past[k * 3 + 2]))])).ToArray(), e.Reign, PastOf(i, e))).ToArray();
+            Others(o => e.AtWar[o]).Select(o => War(i, o, e)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray(), new GlowView((Glow)e.Glow, e.GlowSince == 0 ? 0 : Math.Max(0, Content.Rules.GlowDays - (w.Day - e.GlowSince)), w.SwarmUp ? w.LightOf(i) : 0, w.SwarmUp && w.Hunted(i)), Council(i, e), new((State)e.State, Math.Max(0, e.Settled - w.Day), Math.Max(0, w.NextReform(i) - w.Day), w.PeaceLeft(i), w.Interest(i, Res.Power), w.Interest(i, Res.Ore), w.PactRoom(i), w.Truce(i)), _human < 0 || i == _human ? 0 : w.Regard(i, _human), e.Precedent, (Temper)e.Temper, _human >= 0 && e.Met[_human], e.Tales.Select(t => new TaleView(t.Story, t.System, t.Other, t.Next < 0, t.Past.Count > 0 || !e.Finds.Exists(f => f.Def == t.Next && !f.Open), [.. Enumerable.Range(0, t.Past.Count / 3).Select(k => new PastView(t.Past[k * 3], t.Past[k * 3 + 1] / 2, t.Past[k * 3 + 1] % 2 == 0, t.Past[k * 3 + 2]))])).ToArray(), e.Reign, PastOf(i, e))
+        {
+            Treaties = [.. w.Treaties.Where(t => w.Stands(t) && (t.A == i || t.B == i)).Select(t => new TreatyView(t.A == i ? t.B : t.A, t.Winner == i, t.Aim < 0 ? null : (Aim)t.Aim, t.Until - w.Day, [.. t.Systems]))], SilentDays = Math.Max(0, w.SilentUntil(i) - w.Day), Want = Want(i),
+        }).ToArray();
+        WarView War(int i, int o, Empire e) { var g = w.GoalOf(i, o); return new(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1, g is null ? null : (Aim)g.Aim, g is null ? 0 : w.GoalHas(g, i), g is null ? 0 : w.GoalNeeds(g, i), g is null ? [] : [.. g.Systems]); }
+        WantView Want(int i) { if (_human < 0 || i == _human || !w.Empires[i].Alive || !w.Empires[_human].Alive || w.AtWar(_human, i)) return new(0, []); int first = First(i); return new(first, [.. w.Named(_human, i, first - 1)]); }
         PersonView Someone(int i, Person p) { var t = w.TalentOf(p); int fault = p.Fault; return new(p.Species, p.Face, p.Seat, t.Effect, w.Gives(i, p), fault < 0 ? null : Content.Faults[fault].Effect, fault < 0 ? 0 : Content.Faults[fault].Percent, (Creed)p.Creed, p.Skill, p.Trust, w.Age(p), (w.Day - p.Since) / Year, p.Skill >= World.MaxSkill ? 0 : Math.Max(1, (Content.Rules.PersonMerit - p.Merit) / (50 + p.Trust) / 12), p.Until - w.Day < 3 * Year); }
         (int[], int) Advice(int i, Empire e)
         {

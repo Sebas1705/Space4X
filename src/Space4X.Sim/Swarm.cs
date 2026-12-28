@@ -132,7 +132,7 @@ public sealed partial class World
     private void Wake()
     {
         int nest = Swarm.Nest; if (Systems[nest].Planets.Exists(p => Planets[p].Colony >= 0)) { nest = FindNest(); if (nest < 0) { Swarm.Stage = (int)SwarmStage.Asleep; return; } Swarm.Nest = nest; }
-        Swarm.Stage = (int)SwarmStage.Awake; Swarm.Since = Day; Systems[nest].Owner = -1; Systems[nest].Siege = 0; Systems[nest].SiegeBy = -1; Systems[nest].Dim = 1000;
+        Swarm.Stage = (int)SwarmStage.Awake; Swarm.Since = Day; int old = Systems[nest].Owner; Systems[nest].Owner = -1; Systems[nest].Siege = 0; Systems[nest].SiegeBy = -1; Systems[nest].Dim = 1000; if (old >= 0) LoseWork(nest, old, -1);
         Swarm.Brood = Swarm.BroodFull = Math.Max(500_000, Light() * R.SwarmBrood / 1000); Events.Add(new(Day, EventKind.SwarmWoke, -1, nest)); Hatch();
     }
 

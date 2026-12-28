@@ -78,7 +78,8 @@ public class PastTests
     [Fact] public void A_region_that_leaves_has_no_past_yet()
     {
         var w = Env.Played(1); w.Empires[0].Past = World.NoPast; Assert.Null(w.PastOf(0)); Assert.Equal(0, w.Echoes(0)); w.Steps(5 * 360); Assert.DoesNotContain(w.Empires[0].Tales, t => C.Stories[t.Story].Past is not null);
-        Assert.Contains(Enumerable.Range(1, 6), s => { var x = Env.Played(90 * 360, (ulong)s, 80, 4); return x.Empires.Any(e => e.Parent >= 0) && x.Empires.Where(e => e.Parent >= 0).All(e => e.Past == World.NoPast && e.Twin < 0); });
+        var born = new System.Collections.Concurrent.ConcurrentBag<Empire>(); Parallel.For(1, 41, new ParallelOptions { MaxDegreeOfParallelism = 6 }, s => { if (born.IsEmpty) foreach (var e in Env.Played(90 * 360, (ulong)s, 80, 4).Empires) if (e.Parent >= 0) born.Add(e); });
+        Assert.NotEmpty(born); Assert.All(born, e => Assert.True(e.Past == World.NoPast && e.Twin < 0));
     }
 
     [Theory, MemberData(nameof(Each))] public void A_past_survives_a_save(Past past)

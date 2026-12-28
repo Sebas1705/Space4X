@@ -4,7 +4,7 @@ shader_type spatial;
 #include "sphere.gdshaderinc"
 uniform sampler2D colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
-uniform float people; uniform float fire; uniform float lava; uniform float gas; uniform float clouds_at; uniform float ready = 1.;
+uniform float people; uniform float fire; uniform float scar; uniform float lava; uniform float gas; uniform float clouds_at; uniform float ready = 1.;
 uniform vec3 plain : source_color = vec3(.3);
 varying vec3 o; varying vec3 world;
 void vertex() { o = VERTEX; world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
@@ -23,9 +23,13 @@ void fragment() {
 	// Lights gather in the best places first and spread as people come.
 	float town = smoothstep(1. - people * .8, 1.35 - people * .8, d.w) * step(.001, people);
 	float web = smoothstep(.10, .0, abs(noise3(p * 26.) - .5)) * .35, lamps = smoothstep(.70, .95, noise3(p * 190.)) * 1.3 * smoothstep(.35, .75, noise3(p * 34.)) + web * noise3(p * 150.) + .03; lamps *= .85 + .15 * sin(TIME * 2. + noise3(p * 40.) * 40.);
-	vec3 e = vec3(1., .66, .30) * town * lamps * night * 3.2 * (1. - .6 * shade);
+	// Where a war has been the ground is black, the cities are dark and embers glow until all is built again.
+	float hurt = scar > .001 && gas < .5 ? smoothstep(.64 - scar * .24, .72 - scar * .24, noise3(p * 4. + 11.) * .62 + noise3(p * 13. + 4.) * .26 + noise3(p * 41.) * .12) * step(d.z, .5) : 0.; ALBEDO = mix(ALBEDO, vec3(.030, .025, .024) + .055 * noise3(p * 31.) * noise3(p * 9. + 2.), hurt * .92);
+	vec3 e = vec3(1., .66, .30) * town * (1. - hurt) * lamps * night * 3.2 * (1. - .6 * shade);
 	e += vec3(1., .22, .03) * lava * d.w * (1.6 + 1.1 * noise3(p * 9. + vec3(0., TIME * .12, 0.)));
 	float burn = smoothstep(.62, .9, noise3(p * 40. + TIME * .05)) * smoothstep(.50, .72, noise3(p * 6. + 3.)) * step(d.z, .5); e += vec3(1., .30, .05) * fire * burn * (.6 + 3.4 * noise3(p * 70. + vec3(0., TIME * 2.5, 0.)));
+	float edge = hurt * (1. - hurt) * 4., vein = pow(1. - min(1., abs(noise3(p * 15. + noise3(p * 33.) * .6) - .5) * 9.), 3.) * smoothstep(.42, .72, noise3(p * 7. + 9.)); // embers in the cracks, and a front that still burns
+	e += vec3(1., .22, .03) * scar * (edge * smoothstep(.35, .75, noise3(p * 22. + vec3(0., TIME * .25, 0.))) * .8 + hurt * vein * 1.9) * (.65 + .5 * noise3(p * 12. + vec3(0., TIME * .7, 0.)));
 	EMISSION = e * ready;
 }
 

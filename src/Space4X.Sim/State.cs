@@ -9,9 +9,10 @@ public enum GovernorReason { None, Shortage, Priority, NoWorkers, NoBudget, Full
 public sealed class StarSystem : ISynced
 {
     public int X, Y, Owner = -1, SiegeBy = -1, Dim; // Dim: thousandths of its light that the duskwings have taken
+    public int Scar, Wrecks, WreckDay, From = -1, Fell, Signed; // thousandths of it that lie in ruins, the ships that died here and the day of the last one; who had it before the last conquest, the day it fell and the day it was signed over
     public long Siege;
     public List<int> Lanes = [], Planets = [];
-    public void Sync(Archive a) { a.Sync(ref X); a.Sync(ref Y); a.Sync(ref Owner); a.Sync(ref SiegeBy); a.Sync(ref Dim); a.Sync(ref Siege); a.Sync(Lanes); a.Sync(Planets); }
+    public void Sync(Archive a) { a.Sync(ref X); a.Sync(ref Y); a.Sync(ref Owner); a.Sync(ref SiegeBy); a.Sync(ref Dim); a.Sync(ref Scar); a.Sync(ref Wrecks); a.Sync(ref WreckDay); a.Sync(ref From); a.Sync(ref Fell); a.Sync(ref Signed); a.Sync(ref Siege); a.Sync(Lanes); a.Sync(Planets); }
 }
 
 public sealed class Planet : ISynced
@@ -79,6 +80,7 @@ public sealed class Empire : ISynced
     public int[] Since = []; // the day of the last change between war and peace with each empire
     public int[] Pact = [], PactOffer = []; // with each empire: the day after it was signed, or 0
     public int[] Stake = [], Lost = [], Helping = []; // for each war: systems when it began, systems lost to that enemy, and 1 + the partner it is fought for
+    public List<Goal> Goals = []; // what it wants from the wars it has begun
     public Work Work = new(); public int Reign; // days for which it has held most of the galaxy
     public bool[] Seen = []; // kinds of finds
     public List<Project> Projects = []; public List<Find> Finds = []; public List<Boon> Boons = []; public List<Tale> Tales = []; public List<Region> Regions = []; public List<Banner> Banners = [];
@@ -96,7 +98,7 @@ public sealed class Empire : ISynced
         a.Sync(ref Seen); a.Sync(Finds); a.Sync(Boons); a.Sync(ref Pact); a.Sync(ref PactOffer); a.Sync(ref Stake); a.Sync(ref Lost); a.Sync(ref Helping); Work.Sync(a); a.Sync(ref Reign);
         a.Sync(Regions); a.Sync(ref Parent); a.Sync(ref Seat); a.Sync(Banners); a.Sync(ref Glow); a.Sync(ref GlowSince); a.Sync(ref Deed);
         a.Sync(People); a.Sync(Hopefuls); a.Sync(ref Vacant); Quarrel.Sync(a); a.Sync(ref State); a.Sync(ref Settled);
-        a.Sync(ref Regard); a.Sync(Bargains); a.Sync(ref Taught); a.Sync(ref Vote); a.Sync(ref Pledged); a.Sync(ref Precedent); a.Sync(ref Temper); a.Sync(ref Met); a.Sync(Tales); a.Sync(ref Past); a.Sync(ref Twin);
+        a.Sync(ref Regard); a.Sync(Bargains); a.Sync(ref Taught); a.Sync(ref Vote); a.Sync(ref Pledged); a.Sync(ref Precedent); a.Sync(ref Temper); a.Sync(ref Met); a.Sync(Tales); a.Sync(ref Past); a.Sync(ref Twin); a.Sync(Goals);
     }
 }
 

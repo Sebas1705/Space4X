@@ -89,6 +89,17 @@ public class SwarmTests
         f.System = f.Target = w.CapitalSystem(0); Assert.True(w.LightAt(f.System) > 0); return w;
     }
 
+    [Fact] public void An_anchor_or_a_ring_is_lost_where_the_nest_wakes()
+    {
+        foreach (bool ring in new[] { false, true })
+        {
+            var w = Env.New(3, 40, 2); int nest = Enumerable.Range(0, w.Systems.Count).First(s => w.Systems[s].Owner < 0 && w.Systems[s].Planets.All(p => w.Planets[p].Colony < 0) && w.DwellerAt(s) < 0);
+            w.Systems[nest].Owner = 0; w.Empires[0].Work = new Work { At = ring ? nest : w.CapitalSystem(0), Stage = (int)WorkPart.Anchors, Anchors = ring ? [] : [nest] };
+            w.Swarm.Stage = (int)SwarmStage.Stirring; w.Swarm.Nest = nest; w.Swarm.Since = w.Day - R.SwarmWarn; w.Step();
+            Assert.True(w.SwarmAwake); Assert.Equal(-1, w.Systems[nest].Owner); Assert.Empty(w.Empires[0].Work.Anchors); if (ring) Assert.Equal(-1, w.Empires[0].Work.At); Assert.Empty(w.Problems());
+        }
+    }
+
     [Fact] public void A_waiting_fleet_stops_the_daily_feeding()
     {
         var w = Feeding(); int home = w.CapitalSystem(0); w.Step(); Assert.Equal(R.SwarmFeed, w.Systems[home].Dim);

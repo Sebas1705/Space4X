@@ -129,7 +129,7 @@ public class BargainTests
         Assert.Equal(Refusal.NotAllowed, w.CanGive(0, 1, war)); w.Day += R.TruceDays;
         Deal(w, war); Assert.True(w.AtWar(0, 2));
         Assert.Equal(Refusal.BadTarget, w.CanGive(0, 1, war));
-        Assert.Contains(new WorldEvent(w.Day, EventKind.WarDeclared, 0, 2), w.Events);
+        Assert.Contains(w.Events, e => e is { Kind: EventKind.WarDeclared, Empire: 0, A: 2 } && e.Day == w.Day);
         Assert.Equal(-R.WarRegard, w.Regard(2, 0));
     }
 

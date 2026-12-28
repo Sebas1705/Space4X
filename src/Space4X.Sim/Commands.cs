@@ -8,7 +8,7 @@ public sealed partial class World
     /// Checks a command and applies it at once. A refused command changes nothing.
     /// SetGovernor: A colony, B policy, C ore per month. BuildFacility / BuildShip: A colony, B definition. Survey / Claim: A system. Colonize: A planet.
     /// Research: A tech. Move: A fleet, B system. Split: A fleet, B percent that leaves. Merge: A fleet that stays, B fleet that joins.
-    /// DeclareWar / OfferPeace / OfferPact: A empire. LeavePact: A empire; it also takes back an offer.
+    /// DeclareWar: A empire, B an <see cref="Aim"/>, C 1 + the system a war for the border is about, or 0 for the best one. OfferPeace: A empire, B 1 to give it what it asks for. OfferPact: A empire. LeavePact: A empire; it also takes back an offer.
     /// BeginWork: A system with a colony. RaiseWork: gives the next stage what it asks for. SetAnchor: A system. GiveLeave: A who builds, B 1 yes or 2 no. Research with <see cref="WorkResearch"/>: work on it. Study: A system with a signal. Decide: A system with an open find, B answer.
     /// RaiseBanner: A fleet or -1 for a new one, B template, C size. PlanBanner: A banner, B template, C size. OrderBanner: A banner, B stance, C system to rest in or -1. DropBanner: A banner. SetGlow: A how it shows itself to the duskwings.
     /// Appoint: A seat, B which of its candidates. Dismiss: A seat. TakeSide: A 0 or 1 for one of the two who quarrel, 2 for neither. Reform: A the state it changes to.
@@ -124,11 +124,14 @@ public sealed partial class World
             case CommandKind.DeclareWar:
                 if (c.A < 0 || c.A >= Empires.Count || c.A == me || !Empires[c.A].Alive || e.AtWar[c.A]) return Refusal.BadTarget;
                 if (MayAttack(me, c.A) is var peace && peace != Refusal.None) return peace;
+                if (MayAsk(me, c.A, c.B, c.C) is var ask && ask != Refusal.None) return ask;
                 if (dry) return Refusal.None;
-                Attack(me, c.A); return Refusal.None;
+                Attack(me, c.A, c.B, c.C); return Refusal.None;
             case CommandKind.OfferPeace:
                 if (c.A < 0 || c.A >= Empires.Count || !AtWar(me, c.A)) return Refusal.BadTarget;
+                if (c.B is < 0 or > 1 || (c.B == 1 && GoalOf(c.A, me) is null)) return Refusal.BadTarget;
                 if (dry) return Refusal.None;
+                if (c.B == 1) { MakePeace(me, c.A, c.A); return Refusal.None; }
                 e.PeaceOffer[c.A] = 1;
                 if (Empires[c.A].PeaceOffer[me] == 1) MakePeace(me, c.A);
                 return Refusal.None;
@@ -205,13 +208,14 @@ public sealed partial class World
 
     private void SetWar(int a, int b, bool war)
     {
-        foreach (var (x, y) in new[] { (a, b), (b, a) }) { Empires[x].AtWar[y] = war; Empires[x].Since[y] = Day; Empires[x].PeaceOffer[y] = 0; Empires[x].PactOffer[y] = 0; Empires[x].Helping[y] = 0; Empires[x].Lost[y] = 0; Empires[x].Stake[y] = war ? Holds(x) : 0; }
+        foreach (var (x, y) in new[] { (a, b), (b, a) }) { Empires[x].AtWar[y] = war; Empires[x].Since[y] = Day; Empires[x].PeaceOffer[y] = 0; Empires[x].PactOffer[y] = 0; Empires[x].Helping[y] = 0; Empires[x].Lost[y] = 0; Empires[x].Stake[y] = war ? Holds(x) : 0; Empires[x].Goals.RemoveAll(g => g.Against == y); }
     }
 
     public int Holds(int empire) { int n = 0; foreach (var s in Systems) if (s.Owner == empire) n++; return n; }
 
-    private void MakePeace(int a, int b)
+    private void MakePeace(int a, int b, int winner = -1)
     {
+        Sign(a, b, winner);
         SetWar(a, b, false);
         Events.Add(new(Day, EventKind.PeaceSigned, a, b)); Stir(a, Deed.Peace); Stir(b, Deed.Peace); GoHome(a, b);
         // Whoever only came to help goes home as well.

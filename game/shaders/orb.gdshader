@@ -2,7 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 // A small live world, or a star, for the panels: it turns, and its clouds, cities and fires are those of the game.
 #include "world.gdshaderinc"
-uniform bool star; uniform vec3 glow = vec3(.1, .25, .62); uniform float people; uniform float fire; uniform float lit = 1.; uniform float dim;
+uniform bool star; uniform vec3 glow = vec3(.1, .25, .62); uniform float people; uniform float fire; uniform float scar; uniform float lit = 1.; uniform float dim;
 void fragment() {
 	vec2 q = (UV * 2. - 1.) * 1.22; float r = length(q), px = fwidth(r); vec3 c = vec3(0.); float a = 0.;
 	if (star) {
@@ -19,6 +19,7 @@ void fragment() {
 			c = mix(paint(o, h), kind == 6 ? vec3(.72, .62, .30) : kind == 5 ? vec3(.2, .16, .15) : vec3(.93), cl * .9) * day * 1.35 + vec3(1.) * wet * (1. - cl) * pow(max(dot(reflect(-sun, n), vec3(0., 0., 1.)), 0.), 40.) * .6;
 			if (kind == 5) c += vec3(1., .32, .06) * place * 1.2;
 			c += vec3(1., .66, .3) * smoothstep(1. - people * .8, 1.3 - people * .8, place) * step(.001, people) * (1. - day) * smoothstep(.45, .8, noise3(o * 44.)) * 1.8;
+			float hurt = smoothstep(.64 - scar * .24, .72 - scar * .24, noise3(o * 4. + 11.) * .62 + noise3(o * 13. + 4.) * .38) * step(.001, scar) * (1. - wet); c = mix(c, vec3(.05, .04, .04) * day, hurt * .9) + vec3(1., .26, .04) * scar * hurt * (1. - hurt + .8 * pow(1. - min(1., abs(noise3(o * 9.) - .5) * 9.), 3.)) * (.8 + .3 * sin(TIME * 3.));
 			c += vec3(1., .3, .05) * fire * smoothstep(.55, .8, noise3(o * 9. + TIME * .2)) * (1.2 + sin(TIME * 8.) * .4);
 			c += glow * pow(1. - n.z, 2.5) * (.25 + 1.5 * day) + vec3(.012, .016, .028);
 		}

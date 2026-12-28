@@ -152,7 +152,7 @@ public static class Texts
         ["saved"] = ("Game saved", "Partida guardada"), ["loaded"] = ("Game loaded", "Partida cargada"), ["error"] = ("It did not work: {0}", "No ha funcionado: {0}"),
     };
 
-    static Texts() { foreach (var (k, t) in PastTexts.All) All.Add(k, t); foreach (var (k, t) in GroundTexts.All) All.Add(k, t); foreach (var (k, t) in WorkTexts.All) All.Add(k, t); foreach (var (k, t) in DwellerTexts.All) All.Add(k, t); foreach (var (k, t) in DealTexts.All) All.Add(k, t); foreach (var (k, t) in StateTexts.All) All.Add(k, t); foreach (var (k, t) in TemperTexts.All) All.Add(k, t); foreach (var (k, t) in StoryTexts.All) All.Add(k, t); foreach (var (k, t) in PersonTexts.All) All.Add(k, t); foreach (var (k, t) in OpinionTexts.All) All.Add(k, t); foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); foreach (var (k, t) in SpeciesTexts.All) All.Add(k, t); foreach (var (k, t) in BannerTexts.All) All.Add(k, t); foreach (var (k, t) in SwarmTexts.All) All.Add(k, t); foreach (var (k, t) in GuideTexts.All) All.Add(k, t); }
+    static Texts() { foreach (var (k, t) in PastTexts.All) All.Add(k, t); foreach (var (k, t) in WarTexts.All) All.Add(k, t); foreach (var (k, t) in GroundTexts.All) All.Add(k, t); foreach (var (k, t) in WorkTexts.All) All.Add(k, t); foreach (var (k, t) in DwellerTexts.All) All.Add(k, t); foreach (var (k, t) in DealTexts.All) All.Add(k, t); foreach (var (k, t) in StateTexts.All) All.Add(k, t); foreach (var (k, t) in TemperTexts.All) All.Add(k, t); foreach (var (k, t) in StoryTexts.All) All.Add(k, t); foreach (var (k, t) in PersonTexts.All) All.Add(k, t); foreach (var (k, t) in OpinionTexts.All) All.Add(k, t); foreach (var (k, t) in FindTexts.All) All.Add(k, t); foreach (var (k, t) in RegionTexts.All) All.Add(k, t); foreach (var (k, t) in SpeciesTexts.All) All.Add(k, t); foreach (var (k, t) in BannerTexts.All) All.Add(k, t); foreach (var (k, t) in SwarmTexts.All) All.Add(k, t); foreach (var (k, t) in GuideTexts.All) All.Add(k, t); }
 
     public static string Get(string key, params object[] args) { var (en, es) = All[key]; string s = Language == "es" ? es : en; return args.Length == 0 ? s : One(string.Format(System.Globalization.CultureInfo.InvariantCulture, s, args)); }
 
@@ -200,6 +200,7 @@ public static class Texts
     public static string? News(Snapshot s, WorldEvent e)
     {
         if (PersonTexts.News(s, e) is { } person) return person; if (DealTexts.News(s, e) is { } deal) return deal; if (DwellerTexts.About(e.Kind)) return DwellerTexts.News(s, e); if (e.Kind == EventKind.BargainStruck) return null; if (e.Kind == EventKind.Reformed) return Get("ev.Reformed", Empire(s, e.Empire), StateTexts.Name((State)e.A));
+        if (WarTexts.Key(e) is { } war) return Get(war, Empire(s, e.Empire), "", Empire(s, e.A));
         string key = e is { Kind: EventKind.Victory, B: 1 } ? "ev.Victory.1" : e.Kind == EventKind.GlowChanged ? "ev.GlowChanged." + e.A : e is { Kind: EventKind.SwarmEnded, Empire: < 0 } ? "ev.SwarmEnded.left" : "ev." + e.Kind; if (!All.ContainsKey(key)) return null;
         if (e.Kind is EventKind.Signal or EventKind.Found or EventKind.Decided)
         {

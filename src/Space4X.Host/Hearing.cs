@@ -15,7 +15,7 @@ public static class Hearing
             EventKind.Surveyed or EventKind.Claimed or EventKind.Colonized or EventKind.TechDone or EventKind.Signal or EventKind.Found or EventKind.RegionAsked or EventKind.RegionWarned or EventKind.RegionAnswered or EventKind.PromiseKept or EventKind.PromiseBroken or EventKind.SeatOpen or EventKind.PersonGrew or EventKind.PersonLeft or EventKind.Quarrelled => mine ? name : null,
             EventKind.Reformed => mine || watch ? name : null,
             EventKind.Decided => !mine ? null : e.B % 2 == 0 ? name : "event.DecidedBadly",
-            EventKind.WarDeclared or EventKind.PeaceSigned or EventKind.PactSigned or EventKind.PactEnded => me || watch ? name : null,
+            EventKind.WarDeclared or EventKind.TreatySigned or EventKind.TreatyBroken or EventKind.PeaceSigned or EventKind.PactSigned or EventKind.PactEnded => me || watch ? name : null,
             EventKind.Joined => me || watch || e.B == human ? name : null,
             EventKind.PactOffered or EventKind.BargainOffered or EventKind.BargainRefused => human >= 0 && e.A == human ? name : null, EventKind.BargainStruck => human >= 0 && (mine || e.A == human) ? name : null,
             EventKind.SystemCeded => watch || mine || e.B == human ? name : null, EventKind.ChairTaken => mine ? name : null,
@@ -42,9 +42,9 @@ public static class Hearing
     /// <summary>When several things happen at once only the most important is heard. A higher number wins.</summary>
     public static int Weight(string cue) => cue switch
     {
-        "event.Victory" or "event.Defeat" => 9, "event.WayOpening" or "event.CrownTaken" or "event.SwarmWoke" or "event.SwarmStirred" or "event.SwarmEnded" or "event.SwarmLeft" => 8, "event.StarDark" => 7, "event.FlockSlain" or "event.GlowChanged" => 5, "event.WarDeclared" or "event.AnchorLost" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
+        "event.Victory" or "event.Defeat" => 9, "event.WayOpening" or "event.CrownTaken" or "event.SwarmWoke" or "event.SwarmStirred" or "event.SwarmEnded" or "event.SwarmLeft" => 8, "event.StarDark" => 7, "event.FlockSlain" or "event.GlowChanged" => 5, "event.WarDeclared" or "event.TreatySigned" or "event.AnchorLost" or "event.WorkLost" or "event.Seceded" or "event.EmpireFell" => 8, "event.SystemLost" or "event.RegionWarned" or "event.Joined" => 7,
         "event.MootOpened" or "event.MotionPassed" or "event.MotionFailed" or "event.BargainStruck" or "event.SystemTaken" or "event.PeaceSigned" or "event.PactOffered" or "event.PactSigned" or "event.PactEnded" or "event.WorkStage" or "event.WorkBegun" or "event.LeaveAsked" or "event.CrownLost" => 6,
-        "event.AnchorSet" or "event.LeaveGiven" or "event.LeaveRefused" or "event.BargainOffered" or "event.BargainRefused" or "event.MotionMoved" or "event.ChairTaken" or "event.MootClosed" or "event.SystemCeded" or "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.Reformed" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
+        "event.AnchorSet" or "event.LeaveGiven" or "event.LeaveRefused" or "event.TreatyBroken" or "event.BargainOffered" or "event.BargainRefused" or "event.MotionMoved" or "event.ChairTaken" or "event.MootClosed" or "event.SystemCeded" or "event.Found" or "event.Decided" or "event.DecidedBadly" or "event.RegionAsked" or "event.SeatOpen" or "event.PersonLeft" or "event.Quarrelled" or "event.Reformed" or "event.RegionAnswered" or "event.PromiseKept" or "event.PromiseBroken" => 5,
         "event.Met" or "event.DwellerMet" or "event.RaidSent" or "event.Raided" or "event.GuardianHeard" or "event.FolkJoined" or "event.FolkTaken" or "event.LairBroken" or "event.GuardianBroken" => 7, "event.RaidBeaten" or "event.RaidSold" or "event.Defied" or "event.FolkFriend" => 6, "event.TechDone" or "event.Colonized" or "event.Signal" => 4, "event.Claimed" or "event.Battle" => 3, "event.Surveyed" => 2, _ => 1,
     };
 }

@@ -13,7 +13,7 @@ public partial class SystemStage : Node3D
     public sealed class Globe
     {
         public int Planet; public Node3D Root = null!, Tilt = null!; public MeshInstance3D Ball = null!; public MeshInstance3D? Clouds, Path; public ShaderMaterial Paint = null!; public WorldKind Kind;
-        public float Radius, Orbit, Angle, Speed, Spin, People, Fire, Shown; public Craft? Port, Yard; public Craft? Hull; public ShaderMaterial? Work; public int HullType = -1, HullDays; public Texture2D? Colour; public Vector3[]? Sites;
+        public float Radius, Orbit, Angle, Speed, Spin, People, Fire, Scar, Shown; public Craft? Port, Yard; public Craft? Hull; public ShaderMaterial? Work; public int HullType = -1, HullDays; public Texture2D? Colour; public Vector3[]? Sites;
     }
     private sealed class Boat { public Craft Craft = null!; public Vector3 Goal, Way = Vector3.Forward; public bool Seen, Fresh = true; public int Owner, Type, Fleet; public float Shell, Hit = 1; public Vector3 Side = Vector3.Up; }
     private sealed class Trader { public Craft Craft = null!; public int From, To; public float T, Speed; }
@@ -59,7 +59,7 @@ public partial class SystemStage : Node3D
         _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _tilled.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _reign = ""; _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _old = _scout = _settler = _post = _thing = _moot = _call = _assembly = null; _lawRings.Clear(); _torch = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _seed = v.Seed; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
-        _tint = tint; _sunSize = size; _dim = s.Dim / 100f; Forget(); Vacate(); Unmoor(); _all.Put(Unit, _sun = Art.Shade("star", ("tint", tint), ("dim", _dim))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, _corona = Art.Shade("corona", ("tint", tint), ("core", .19f), ("dim", _dim))).Scale = Vector3.One * size / .19f;
+        _tint = tint; _sunSize = size; _dim = s.Dim / 100f; Forget(); Vacate(); Unmoor(); Bury(); _all.Put(Unit, _sun = Art.Shade("star", ("tint", tint), ("dim", _dim))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, _corona = Art.Shade("corona", ("tint", tint), ("core", .19f), ("dim", _dim))).Scale = Vector3.One * size / .19f;
         float edge = First + 4;
         if (_known) for (int i = 0; i < s.Planets.Length; i++) edge = Add(v, s.Planets[i], i, edge); Edge = Mathf.Max(46, edge + 9);
         foreach (var (a, b) in v.Lanes) if (a == system || b == system)
@@ -132,7 +132,7 @@ public partial class SystemStage : Node3D
         foreach (var g in _globes)
         {
             var w = v.Planets[g.Planet]; var c = w.Colony >= 0 ? v.Colonies[w.Colony] : null; g.People = c is null ? 0 : Looks.Lights(c.Population);
-            g.Fire = c is null ? 0 : Mathf.Max(s.SiegeBy >= 0 ? s.SiegePercent / 100f : 0, Mathf.Max(c.Stability < 40 ? (40 - c.Stability) / 60f : 0, unrest > 60 ? (unrest - 60) / 110f : 0));
+            g.Scar = c is null ? 0 : s.Scar / 100f; g.Fire = c is null ? 0 : Mathf.Max(s.SiegeBy >= 0 ? s.SiegePercent / 100f : 0, Mathf.Max(c.Stability < 40 ? (40 - c.Stability) / 60f : 0, unrest > 60 ? (unrest - 60) / 110f : 0));
             Keep(ref g.Port, c is { Population: > 2500 }, c is null ? "" : "port_" + _content.Species[v.Empires[s.Owner].Capital == _system ? v.Empires[s.Owner].Species : c.Species].Id, s.Owner, (.24f + (c is null ? 0 : Mathf.Min(.2f, c.Population / 120_000f))) * (w.Habitability < _content.Rules.MinHabitability ? 1.4f : 1), g.Root); // on a harsh world the port is the better home
             Till(g, v, fresh);
             var q = c?.Queue.FirstOrDefault(o => o.Ship); Keep(ref g.Yard, q is not null || c?.Facilities.Sum() >= 8, "yard", s.Owner, .2f, g.Root);
@@ -145,7 +145,7 @@ public partial class SystemStage : Node3D
         }
         foreach (var gate in _gates) ((StandardMaterial3D)gate.Ring.MaterialOverride).AlbedoColor = Looks.Of(v.Systems[gate.System].Owner) * 1.5f;
         Work(v, s, size: 5.2f * Looks.StarSize(v.Seed, _system)); Moor(v, s); Keep(ref _post, _halo is null && s.Owner >= 0 && _globes.All(g => g.Port is null), s.Owner < 0 ? "" : "port_" + _content.Species[v.Empires[s.Owner].Species].Id, s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
-        Roost(v); House(v); Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s); Assembly(v); Remember(v, s);
+        Roost(v); House(v); Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s); Assembly(v); Remember(v, s); Mourn(v, s);
     }
 
     /// <summary>What an empire believes in can be seen: every school has its machine at the capital, forts guard every system and drills work where nobody lives.</summary>
@@ -349,7 +349,7 @@ public partial class SystemStage : Node3D
             float a = Turn(g); g.Root.Position = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * g.Orbit; g.Ball.Rotation = new Vector3(0, (float)_clock * g.Spin, 0); ((ShaderMaterial)g.Path!.MaterialOverride).SetShaderParameter("lead", a / Mathf.Tau);
             if (g.Clouds is not null) { g.Clouds.Rotation = new Vector3(0, (float)_clock * g.Spin * 1.25f, 0); g.Paint.SetShaderParameter("clouds_at", (float)_clock * g.Spin * .25f / Mathf.Tau); }
             if (g.Shown is > 0 and <= 1) { g.Shown = Mathf.Min(1, g.Shown + delta * 1.6f); g.Paint.SetShaderParameter("ready", g.Shown); if (g.Shown >= 1) g.Shown = 2; }
-            float s = snap ? 1 : 1 - Mathf.Exp(-1.5f * delta); g.Paint.SetShaderParameter("people", g.People * .999f); g.Paint.SetShaderParameter("fire", g.Fire);
+            float s = snap ? 1 : 1 - Mathf.Exp(-1.5f * delta); g.Paint.SetShaderParameter("people", g.People * .999f); g.Paint.SetShaderParameter("fire", g.Fire); g.Paint.SetShaderParameter("scar", g.Scar);
             foreach (var n in g.Root.GetChildren()) if (n is Node3D m && m.HasMeta("speed")) m.RotateObjectLocal(Vector3.Up, delta * _rate * (float)m.GetMeta("speed"));
             if (g.Port is not null) { float q = (float)_clock * .16f + g.Angle; g.Port.Position = new Vector3(Mathf.Cos(q), .22f, Mathf.Sin(q)) * g.Radius * 1.75f; g.Port.Rotation = new Vector3(.2f, 0, .15f); }
             if (g.Yard is not null)
@@ -379,7 +379,7 @@ public partial class SystemStage : Node3D
             float s = snap || b.Fresh ? 1 : 1 - Mathf.Exp(-1.6f * delta); var sway = new Vector3(Mathf.Sin((float)_time * .5f + b.Goal.X), Mathf.Sin((float)_time * .37f + b.Goal.Z), Mathf.Cos((float)_time * .43f + b.Goal.Y)) * (fight ? .35f : .07f); if (fight) sway = b.Type switch { 0 => Weave(b), 2 => sway * .3f, _ => sway }; var before = b.Craft.Position;
             b.Craft.Position = b.Craft.Position.Lerp(b.Goal + sway, s); float moved = b.Craft.Position.DistanceTo(before) / Mathf.Max(delta, .001f); if (b.Fresh) { b.Craft.Basis = Basis.LookingAt(b.Way, Vector3.Up).Scaled(b.Craft.Scale); b.Fresh = false; } else Face(b.Craft, b.Way, delta * 1.5f); b.Craft.Thrust = Mathf.Clamp(.25f + moved * .3f, 0, 1.2f);
         }
-        Shells(v, boats, fight, delta); Fight(v, boats, war, delta); Flutter(v, boats, delta, snap); Prowl(v, boats, delta, snap); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); TurnAssembly(); TurnPast(v, delta); Draw();
+        Shells(v, boats, fight, delta); Fight(v, boats, war, delta); Flutter(v, boats, delta, snap); Prowl(v, boats, delta, snap); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); TurnAssembly(); TurnPast(v, delta); TurnGraves(delta); Draw();
     }
 
     private MeshInstance3D? _lode; private float _cut;

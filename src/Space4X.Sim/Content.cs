@@ -26,7 +26,7 @@ public sealed record RulesDef(
     int ColonizeCost, int ColonyPops, int SystemUpkeep, int ColonyBaseOre, int StorageBase, int StoragePerColony, int FoodPerPop, int GrowthPerMille, int MinHabitability, int NatureLow, int NatureHigh, int HarshHigh, int HeatReach, int ForestLeave, int ForestPeople, int ForestPercent, int TechCostPerColonyPercent, int TechLast,
     int CommandWidth, int FirePercent, int CoverPercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent,
     int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent, int FindDeck, int StoryDeck, int StoriesAtOnce, int StoryYear, int StoryPercent, int PastYear,
-    int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin,
+    int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin, int ScarTaken, int ScarBattle, int ScarFade, int ScarCost, int SignedDays, int BreakRegard,
     int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent, int WorkAnchors, int AnchorJumps, int WorkPower, int LeaveDays, int LeavePace, int LeaveInsight, int LeaveRegard, int HoldDays,
     int SchoolLevel, int PracticePercent,
     int RegionJumps, int RegionVoices, int RegionMonths, int RegionBase, int RegionMood, int RegionApart, int RegionPride, int RegionAsk, int RegionLast, int RegionPause, int RegionDays, int RegionGuard, int RegionMilitia, int RegionExample, int RegionGrudge, int PrecedentWeight, int PrecedentMonths, int PrecedentLevy,
@@ -58,6 +58,7 @@ public sealed class Content
     public required TalentDef[] Faults { get; init; }
     public required CreedDef[] Creeds { get; init; }
     public required StateDef[] States { get; init; }
+    public required AimDef[] Aims { get; init; }
     public required PastDef[] Pasts { get; init; }
     public required MotionDef[] Motions { get; init; }
     public required DwellerDef[] Dwellers { get; init; }
@@ -102,7 +103,7 @@ public sealed class Content
         catch (JsonException e) { throw new InvalidDataException("Invalid content: " + e.Message, e); }
         c.AddChapters(); c.Validate();
         // Hash the parsed rules, not the text: line endings and spacing do not matter.
-        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Templates, c.Seats, c.Faults, c.Creeds, c.States, c.Pasts, c.Motions, c.Dwellers, c.Rules, Waits = c.Finds.Select(f => new { f.Story, f.From, f.To, f.Other, f.At }) }));
+        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Templates, c.Seats, c.Faults, c.Creeds, c.States, c.Aims, c.Pasts, c.Motions, c.Dwellers, c.Rules, Waits = c.Finds.Select(f => new { f.Story, f.From, f.To, f.Other, f.At }) }));
         return c;
     }
 
@@ -127,6 +128,8 @@ public sealed class Content
         FacilityFor = Enum.GetValues<Res>().Select(r => Array.FindIndex(Facilities, f => f.Output == r)).ToArray();
         Need(FacilityFor.All(i => i >= 0), "every resource needs a facility");
         Need(Facilities.All(f => f is { PerWorker: > 0, Jobs: > 0, Cost: > 0, Days: > 0, Upkeep: >= 0 }), "facility values must be positive");
+        Need(Aims.Length == Enum.GetValues<Aim>().Length && Aims.Select((a, i) => (int)a.Id == i && a.Days > 0 && a.Amount is >= 0 and <= 50 && (a.Systems > 0) == (a.Id == Aim.Border)).All(x => x), "every aim of a war must be there, in order");
+        Need(Rules.ScarCost <= 60 && Rules.ScarFade > 0, "a scar heals and never takes everything");
         Need(Rules.CoverPercent < 100, "sheltered ships must still take damage");
         Need(Ships.Length > 0 && Ships.All(s => s is { Attack: > 0, Hull: > 0, Cost: > 0, Days: > 0, Size: > 0, Speed: > 0, Upkeep: >= 0, Siege: > 0, Cover: >= 0 }), "ship values must be positive");
         Need(Species.Length > 0 && Species.All(s => s is { Growth: > 0, Food: > 0, Ore: > 0, Power: > 0, Insight: > 0 } && (s.Trait == Trait.None) == (s.Amount == 0) && s.Amount is >= 0 and < 5000 && (s.Trait != Trait.AnyWorld || s.Amount < Rules.MinHabitability) && (s.Trait != Trait.OneMind || s.Amount <= 100)), "species values must be positive, and a trait needs an amount");

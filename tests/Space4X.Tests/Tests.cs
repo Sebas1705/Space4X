@@ -22,13 +22,14 @@ public static class Env
     }
     /// <summary>Gives a system next to the capital of an empire to it, or finds one that already is.</summary>
     public static int Neighbour(this World w, int e) => w.Systems[w.CapitalSystem(e)].Lanes[0];
-    public static void War(this World w, int a, int b) => Assert.Equal(Refusal.None, w.Submit(new(CommandKind.DeclareWar, a, b)));
+    /// <summary>A war without a goal: it ends by the losses, by the years or at the table.</summary>
+    public static void War(this World w, int a, int b) { Assert.Equal(Refusal.None, w.Submit(new(CommandKind.DeclareWar, a, b, (int)Aim.Silence))); w.Empires[a].Goals.Clear(); w.Empires[b].Goals.Clear(); }
 }
 
 public class DeterminismTests
 {
     // The same number must come out on Windows and Linux. Update it only when a change of rules or content is intended.
-    private const ulong Golden = 0x1BAAFDB325E3F363;
+    private const ulong Golden = 0x1D16FD7AB0C6E74D;
 
     [Fact] public void Golden_game_has_the_expected_checksum() => Assert.Equal(Golden.ToString("X16"), Env.Played(60 * 360, 12345, 100, 4).Checksum().ToString("X16"));
 
@@ -363,8 +364,8 @@ public class WarTests
         w.Submit(new(CommandKind.OfferPeace, 0, 1)); Assert.True(w.AtWar(0, 1));
         w.Submit(new(CommandKind.OfferPeace, 1, 0)); Assert.False(w.AtWar(0, 1)); Assert.False(w.AtWar(1, 0));
         Assert.Equal(w.CapitalSystem(0), f.Path[^1]); w.Steps(700); Assert.Equal(w.CapitalSystem(0), f.System);
-        Assert.Equal(Refusal.NotAllowed, w.Submit(new(CommandKind.DeclareWar, 1, 0)));
-        w.Steps(Env.Content.Rules.TruceDays); Assert.Equal(Refusal.None, w.Submit(new(CommandKind.DeclareWar, 1, 0)));
+        Assert.Equal(Refusal.NotAllowed, w.Submit(new(CommandKind.DeclareWar, 1, 0, (int)Aim.Silence)));
+        w.Steps(Env.Content.Rules.TruceDays); Assert.Equal(Refusal.None, w.Submit(new(CommandKind.DeclareWar, 1, 0, (int)Aim.Silence)));
     }
 
     [Fact] public void Wars_end_by_themselves()

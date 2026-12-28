@@ -103,6 +103,11 @@
     { "id": "ledger", "creed": "horizon", "amount": 10, "price": 0, "gifts": [ { "effect": "power", "percent": 6 }, { "effect": "shipCost", "percent": -20 } ] },
     { "id": "watch", "creed": "blade", "amount": 100, "price": 10, "gifts": [ { "effect": "shipCost", "percent": 10 }, { "effect": "insight", "percent": -5 } ] }
   ],
+  "aims": [
+    { "id": "border", "systems": 2, "percent": 0, "amount": 0, "days": 9000 },
+    { "id": "tribute", "systems": 0, "percent": 15, "amount": 15, "days": 5400 },
+    { "id": "silence", "systems": 0, "percent": 25, "amount": 0, "days": 7200 }
+  ],
   "pasts": [
     { "id": "hearth", "size": 27, "people": 15000, "amount": 15, "deepen": 2, "price": 0, "known": 0, "ships": [0, 0, 0], "gifts": [ { "effect": "settle", "percent": -33 } ] },
     { "id": "cradles", "size": 13, "people": 12000, "amount": 6, "deepen": 2, "price": 15, "known": 0, "ships": [0, 0, 0], "gifts": [] },
@@ -139,6 +144,7 @@
     "dominationPercent": 55,
     "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13, "findDeck": 11, "storyDeck": 11, "storiesAtOnce": 3, "pastYear": 3, "storyYear": 6, "storyPercent": 60,
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
+    "scarTaken": 400, "scarBattle": 4, "scarFade": 4, "scarCost": 30, "signedDays": 21600, "breakRegard": 15,
     "workTechs": 34, "workStages": 5, "workInsight": 36000, "workOre": 1000000, "workPartnerPercent": 15, "workAnchors": 3, "anchorJumps": 2, "workPower": 600000, "leaveDays": 360, "leavePace": 8, "leaveInsight": 5, "leaveRegard": 15, "holdDays": 2160, "schoolLevel": 2, "practicePercent": 35,
     "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30, "precedentWeight": 40, "precedentMonths": 200, "precedentLevy": 25,
     "promiseKept": 20, "promiseBroken": 30,

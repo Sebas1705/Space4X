@@ -14,7 +14,7 @@ public sealed partial class World
             WorkQueue(c);
             if ((Day + i) % R.DaysPerMonth == 0) Review(c);
         }
-        Convene(); if (Day % R.DaysPerMonth == 0) { ShareOut(); Encounters(); }
+        Convene(); if (Day % R.DaysPerMonth == 0) { ShareOut(); Encounters(); Heal(); }
         for (int e = 0; e < Empires.Count; e++) if (Empires[e].Alive && (Day + e) % R.DaysPerMonth == 0) CloseMonth(e);
         for (int e = 0; e < Empires.Count; e++) if (Empires[e] is { Alive: true, Banners.Count: > 0 }) { if ((Day + e) % MusterDays == 0) FillBanners(e); if ((Day + e) % MarchDays == 0) March(e); }
         if (Winner < 0 && Day % R.DaysPerMonth == 0) CheckVictory();
@@ -139,10 +139,11 @@ public sealed partial class World
                 foreach (var f in Fleets) if (!f.Moving && f.System == place && f.Owner == d && f.Ships[t] > 0)
                 {
                     long part = left * f.Ships[t] / shipsLeft; left -= part; shipsLeft -= f.Ships[t];
-                    wrecks += (long)Hurt(f, t, part) * Content.Ships[t].Cost;
+                    int dead = Hurt(f, t, part); wrecks += (long)dead * Content.Ships[t].Cost; if (dead > 0) { Systems[place].Wrecks += dead; Systems[place].WreckDay = Day; }
                 }
             }
             for (int a = 0; a < n; a++) if (size[a] > 0) Salvage(a, wrecks);
+            Scar(place, R.ScarBattle);
             if (Day % 10 == 0) Events.Add(new(Day, EventKind.Battle, -1, place));
         }
         RemoveEmptyFleets();
@@ -175,7 +176,7 @@ public sealed partial class World
             foreach (var f in Fleets) if (!f.Moving && f.System == i)
             {
                 if (f.Owner == s.Owner || (Allied(f.Owner, s.Owner) && s.SiegeBy >= 0 && AtWar(f.Owner, s.SiegeBy))) defended = true;
-                else if (AtWar(f.Owner, s.Owner) && (by < 0 || f.Owner < by)) by = f.Owner;
+                else if (AtWar(f.Owner, s.Owner) && (by < 0 || f.Owner < by) && MayBesiege(i, f.Owner)) by = f.Owner;
             }
             if (by < 0 || defended) { if (s.Siege > 0) { s.Siege = Math.Max(0, s.Siege - 50); if (s.Siege == 0) s.SiegeBy = -1; } continue; }
             if (s.SiegeBy != by) { s.SiegeBy = by; s.Siege = 0; }
@@ -186,9 +187,10 @@ public sealed partial class World
         }
     }
 
-    private void Take(int system, int by)
+    /// <summary>A system and the people on it change hands, by force or at the table.</summary>
+    private void Pass(int system, int by)
     {
-        var s = Systems[system]; int old = s.Owner;
+        var s = Systems[system]; int old = s.Owner; s.From = old; s.Fell = Day; s.Signed = 0;
         s.Owner = by; s.Siege = 0; s.SiegeBy = -1; Empires[by].Surveyed[system] = true;
         foreach (int p in s.Planets) if (Planets[p].Colony >= 0)
         {
@@ -196,8 +198,14 @@ public sealed partial class World
             c.Owner = by; c.Queue.Clear(); c.Policy = (int)Policy.Direct; c.Budget = 0; c.Funds = 0; c.LastReason = 0; c.LastBuilt = -1;
             foreach (var g in c.Pops.ToArray()) if (g.Leaning == (int)Leaning.Loyal && !OneMind(by, g)) Shift(c, g, Leaning.Autonomist, g.Amount * (100 - Bonus(by, Effect.Welcome)) / 200);
         }
+        LoseWork(system, old, by);
+    }
+
+    private void Take(int system, int by)
+    {
+        int old = Systems[system].Owner; Pass(system, by); Scar(system, R.ScarTaken);
         Events.Add(new(Day, EventKind.SystemTaken, by, system, old)); Stir(by, Deed.Conquest); Think(old, by, -R.LossRegard); if (old >= 0) Stir(old, Deed.Loss);
-        Mourn(old); Loot(by, system); LoseWork(system, old, by); CheckAlive(old); if (Empires[old].Alive) Tally(by, old);
+        Mourn(old); Loot(by, system); CheckAlive(old); if (Empires[old].Alive) { Tally(by, old); CheckGoal(by, old); }
     }
 
     private void CheckAlive(int empire)
@@ -309,6 +317,7 @@ public sealed partial class World
         Forage(c, wild);
         int dim = Systems[planet.System].Dim, lit = (1000 - dim * R.SwarmDark / 100) * (e.Glow == (int)Glow.Veiled ? 100 - R.VeilCost : 100) / 100;
         if (lit < 1000) for (int r = 0; r < c.LastOutput.Length; r++) c.LastOutput[r] = c.LastOutput[r] * lit / 1000;
+        if (ScarCost(planet.System) is > 0 and var ruins) for (int r = 0; r < c.LastOutput.Length; r++) c.LastOutput[r] = c.LastOutput[r] * (100 - ruins) / 100;
         c.Unemployed = Math.Max(0, people - jobs - wild);
         int kept = KeptAt(planet.System); // what a region keeps for itself
         for (int r = 0; r < c.LastOutput.Length; r++) Gain(e, (Res)r, c.LastOutput[r] * (100 - kept) / 100);
@@ -443,7 +452,7 @@ public sealed partial class World
         }
         HoldOpen(id);
         for (int o = 0; o < Empires.Count; o++) if (e.AtWar[o] && Day - e.Since[o] >= R.MaxWarDays) MakePeace(id, o);
-        Exchange(id); Harvest(id); foreach (var r in (ReadOnlySpan<Res>)[Res.Power, Res.Ore]) if (Interest(id, r) is var earned and > 0) Gain(e, r, earned); if (CrewOre(id) is var crews and > 0) Gain(e, Res.Ore, crews); Listen(id); HearRegions(id); Forget(id); Lapse(id); Govern(id);
+        PayTribute(id); Exchange(id); Harvest(id); foreach (var r in (ReadOnlySpan<Res>)[Res.Power, Res.Ore]) if (Interest(id, r) is var earned and > 0) Gain(e, r, earned); if (CrewOre(id) is var crews and > 0) Gain(e, Res.Ore, crews); Listen(id); HearRegions(id); Forget(id); Lapse(id); Govern(id);
         long room = Storage(id); for (int r = 0; r < 4; r++) e.Stock[r] = Math.Min(e.Stock[r], room);
         Array.Copy(e.Accumulating, e.Income, 4); Array.Clear(e.Accumulating);
     }

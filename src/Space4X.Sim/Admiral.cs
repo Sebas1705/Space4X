@@ -63,7 +63,7 @@ public sealed partial class World
                 continue;
             }
             if (own && f.Supply < 90) continue;
-            if (!own && attack && AtWar(me, Systems[f.System].Owner)) { taken.Add(f.System); continue; } // keep the siege going
+            if (!own && attack && AtWar(me, Systems[f.System].Owner) && MayBesiege(f.System, me)) { taken.Add(f.System); continue; } // keep the siege going
             // The single pile picks up its reinforcements when they are worth the trip.
             if (concentrate && mine.Count > 1 && mine[1].System == home && !mine[1].Moving && FleetSize(mine[1]) * 3 > size && Room(me, home, f) >= size) { order(CommandKind.Move, f.Id, home); continue; }
             int target = Target(me, f, taken, attack);
@@ -126,13 +126,14 @@ public sealed partial class World
         for (int s = 0; s < Systems.Count; s++)
         {
             var sys = Systems[s];
-            bool defend = sys.SiegeBy >= 0 && (sys.Owner == empire || (Allied(empire, sys.Owner) && AtWar(empire, sys.SiegeBy))), attack = mayAttack && AtWar(empire, sys.Owner);
+            bool defend = sys.SiegeBy >= 0 && (sys.Owner == empire || (Allied(empire, sys.Owner) && AtWar(empire, sys.SiegeBy))), attack = mayAttack && AtWar(empire, sys.Owner) && MayBesiege(s, empire);
             if ((!defend && !attack) || taken.Contains(s) || d[s] == 99) continue;
             if (attack && !sys.Lanes.Exists(v => Systems[v].Owner == empire)) continue; // stay within reach of supply
             long enemy = 0; foreach (var o in Fleets) if (o.System == s && AtWar(empire, o.Owner)) enemy += FleetValue(o);
             if (enemy * 11 > mine * 10) continue;
             long score = (defend ? sys.Owner == empire ? 300 : 100 : 0) - 40L * d[s];
             foreach (int p in sys.Planets) if (Planets[p].Colony >= 0) score += 60 + Colonies[Planets[p].Colony].Population / 500;
+            if (attack && GoalOf(empire, sys.Owner) is { } goal && goal.Systems.Contains(s)) score += 300;
             if (attack && Empires[sys.Owner].Work.At == s) score += 400;
             if (attack && Empires[sys.Owner].Work.Anchors.Contains(s)) score += 150;
             if (score > bestScore) { best = s; bestScore = score; }

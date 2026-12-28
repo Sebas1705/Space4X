@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.0 - 2026-12-28
+
+- Say what a war is for. Ask for two systems of their border, for tribute, or for silence. The war ends the day you have it, and the pages show how near each side is.
+- Every war ends in a treaty. What was signed away can only be taken back in a war for that very system, tribute is paid for 15 years, and whoever was silenced begins no war for 20.
+- You can give in: they get what they came for and the war ends today. Rivals do it too when they cannot win.
+- Break a treaty and everybody trusts you less, unless you do it to stop somebody who is about to win.
+- Systems remember. Battles leave ruins that cost output until they are rebuilt, and the page says how many ships were lost there and when.
+- New sights in 3D: broken hulls and scrap drift for ever where ships were lost, and burn for three years. Worlds in ruins are black, with embers in the cracks and dark cities. Old battlefields can be seen on the map of the galaxy.
+- New alerts, news and sounds for treaties.
+- Fixed: an anchor or a ring of the Threshold went on counting after the duskwings had woken in its system.
+- Saves of earlier versions cannot be opened.
+
 ## 0.25.0 - 2026-12-28
 
 - Choose where your people come from. There are five pasts, and each is another start, a rule that lasts the whole game and a story that nobody else lives.

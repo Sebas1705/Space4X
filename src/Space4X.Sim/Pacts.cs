@@ -69,7 +69,7 @@ public sealed partial class World
         if (!AtWar(winner, loser)) return;
         if (Empires[winner].Lost[loser] > 0) { Empires[winner].Lost[loser]--; return; } // taken back
         var e = Empires[loser]; e.Lost[winner]++;
-        if (e.Lost[winner] >= WarLimit(loser, winner)) MakePeace(winner, loser);
+        if (e.Lost[winner] >= WarLimit(loser, winner)) MakePeace(winner, loser, winner);
     }
 
     /// <summary>Systems an empire can lose to another in the war they are fighting.</summary>
