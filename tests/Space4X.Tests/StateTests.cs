@@ -16,7 +16,7 @@ public class StateTests
     {
         int[] Others(ulong seed, State first)
         {
-            var w = new World(Env.Content, new Setup(seed, 60, 6, FirstState: (int)first, Player: 0));
+            var w = new World(Env.Content, new Setup(seed, 60, 6, FirstState: (int)first, Player: 0, FirstPast: Setup.NoPasts));
             Assert.True(w.Ruled(0, first));
             return w.Empires.Skip(1).Select(e => e.State).ToArray();
         }
@@ -26,7 +26,7 @@ public class StateTests
         Assert.Equal(others, Others(1, State.Watch));
         Assert.Contains(Enumerable.Range(2, 8), seed => !others.SequenceEqual(Others((ulong)seed, State.Watch)));
         foreach (int bad in new[] { -1, Env.Content.States.Length })
-            Assert.Throws<ArgumentException>(() => new World(Env.Content, new Setup(1, FirstState: bad)));
+            Assert.Throws<ArgumentException>(() => new World(Env.Content, new Setup(1, FirstState: bad, FirstPast: Setup.NoPasts)));
     }
 
     [Fact] public void The_Helm_strengthens_a_talent()
@@ -268,7 +268,7 @@ public class StateTests
 
     [Fact] public void A_reform_survives_saving_and_replaying()
     {
-        var setup = new Setup(3, 60, 3, FirstState: (int)State.Ledger);
+        var setup = new Setup(3, 60, 3, FirstState: (int)State.Ledger, FirstPast: Setup.NoPasts);
         var w = new World(Env.Content, setup);
         w.Steps(R.StateDays);
         Assert.Equal(Refusal.None, w.Submit(Reform(State.Watch)));
@@ -325,7 +325,7 @@ public class StateTests
 
     [Fact] public void The_player_sees_the_change_and_what_the_state_does_today()
     {
-        var h = SimHost.ByHand(new Setup(1, 60, 3, FirstState: (int)State.Ledger), 0, Duties.All);
+        var h = SimHost.ByHand(new Setup(1, 60, 3, FirstState: (int)State.Ledger, FirstPast: Setup.NoPasts), 0, Duties.All);
         h.Advance(30);
         var me = h.Current.Me!;
         Assert.Equal(State.Ledger, me.Rule.State);
@@ -339,7 +339,7 @@ public class StateTests
 
     [Fact] public void The_guide_names_the_Round_only_when_a_region_is_about_to_leave()
     {
-        using var h = SimHost.ByHand(new Setup(1, 40, 2, FirstState: (int)State.Ledger), 0, Duties.All);
+        using var h = SimHost.ByHand(new Setup(1, 40, 2, FirstState: (int)State.Ledger, FirstPast: Setup.NoPasts), 0, Duties.All);
         while (h.Current.Day < R.StateDays || h.Current.Me!.Enemies.Length > 0) h.Advance(30);
         var v = h.Current; var me = v.Me!;
         var torn = new RegionView(me.Capital, 900, 900, -1, 0, true, 40, 50, 20, 6000, 0, 0, 0, false, 0, Promise.None, 0, 0, 0, 10, [], []);

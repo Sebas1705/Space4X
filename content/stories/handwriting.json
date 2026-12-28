@@ -1,0 +1,56 @@
+{
+  "id": "handwriting", "past": "ember", "look": "past_ember",
+  "name": {"en": "In our own hand", "es": "De nuestro puño y letra"},
+  "chapters": [
+    { "id": "note", "at": "home", "world": true,
+      "name": {"en": "A shopping list", "es": "La lista de la compra"},
+      "text": {"en": "The first of our ships to land on a moon where nobody has ever been finds a note under a stone. It is in our writing. It says: eggs, string, the thing for the door. It is about nine thousand years old, and the eggs are underlined.", "es": "La primera nave que baja a una luna donde nunca ha estado nadie encuentra una nota bajo una piedra. Es nuestra letra. Pone: huevos, cordel, lo de la puerta. Tiene unos nueve mil años, y los huevos están subrayados."},
+      "answers": [
+        {"id": "buy", "label": {"en": "Buy what it says", "es": "Comprar lo que pone"}, "good": {"ore": 85000, "mark": "hand_eggs", "next": "door"}, "goodText": {"en": "We put it all under the stone. In the morning the string has gone.", "es": "Lo dejamos todo debajo de la piedra. Por la mañana falta el cordel."}},
+        {"id": "study", "label": {"en": "Compare the handwriting", "es": "Comparar la letra"}, "good": {"insight": 85000, "mark": "hand_match", "next": "name"}, "goodText": {"en": "It belongs to a family of plumbers. They have never been able to write an R either.", "es": "Es de una familia de fontaneros. A ellos tampoco les ha salido nunca bien la R."}}
+      ] },
+    { "id": "door", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": {"en": "The thing for the door", "es": "Lo de la puerta"},
+      "text": {"en": "On another moon there is a door, standing by itself. It lacks a hinge. We have brought eggs and string, but we did not know what the thing for the door was. Now we do. An old locksmith weeps a little and takes out a screwdriver.", "es": "En otra luna hay una puerta, ella sola, de pie. Le falta una bisagra. Traíamos huevos y cordel, pero no sabíamos qué era lo de la puerta. Ya lo sabemos. Un cerrajero viejo llora un poquito y saca el destornillador."},
+      "answers": [
+        {"id": "mend", "label": {"en": "Mend it and go through", "es": "Arreglarla y pasar"}, "good": {"reveal": 6, "mark": "hand_door", "next": "lesson"}, "goodText": {"en": "There is a passage with coat hooks. Over each one is a little drawing: a boat, a pear, a snail.", "es": "Hay un pasillo con percheros. Encima de cada gancho, un dibujito: un barco, una pera, un caracol."}},
+        {"id": "knock", "label": {"en": "Mend it and knock", "es": "Arreglarla y llamar"}, "good": {"effect": "stability", "percent": 5, "days": 2880, "mark": "hand_knock", "next": "lesson"}, "goodText": {"en": "Nobody answers. Behind it we hear somebody, very quietly, pretending to be out.", "es": "No contesta nadie. Detrás se oye a alguien que, muy bajito, hace como que no está."}}
+      ] },
+    { "id": "name", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": {"en": "The plumbers' moon", "es": "La luna de los fontaneros"},
+      "text": {"en": "The family of plumbers is taken to the ruins to have a look. They walk straight to a wall, open it, and say what they always say: who on earth did this? Then they find the signature, and go a little pale.", "es": "Llevamos a la familia de fontaneros a echar un vistazo a las ruinas. Van derechos a una pared, la abren y dicen lo de siempre: ¿quién ha hecho esta chapuza? Entonces ven la firma y se quedan un poco pálidos."},
+      "answers": [
+        {"id": "tap", "label": {"en": "Turn on the tap", "es": "Abrir el grifo"}, "good": {"power": 130000, "mark": "hand_tap", "next": "lesson"}, "goodText": {"en": "It coughs for nine thousand years' worth, and then it runs warm.", "es": "Tose lo de nueve mil años y luego sale caliente."}},
+        {"id": "bill", "label": {"en": "Look for the bill", "es": "Buscar la factura"}, "good": {"insight": 130000, "mark": "hand_bill", "next": "lesson"}, "goodText": {"en": "It was never paid. It lists every pipe between here and the next star.", "es": "No se pagó. Vienen detalladas todas las tuberías de aquí a la estrella siguiente."}}
+      ] },
+    { "id": "lesson", "from": 12, "to": 15, "at": "home", "world": true,
+      "name": {"en": "Corrected in red", "es": "Corregido en rojo"},
+      "text": {"en": "In a drowned school we find our own mathematics on the blackboard. It is what we discovered last spring, to great applause. Somebody has corrected it in red. In the margin it says: good, but look at line four again.", "es": "En una escuela inundada encontramos en la pizarra nuestras propias matemáticas. Son las que descubrimos la primavera pasada, con muchos aplausos. Alguien las ha corregido en rojo. Al margen pone: bien, pero repasa la línea cuatro."},
+      "answers": [
+        {"id": "four", "odds": 70, "label": {"en": "Look at line four again", "es": "Repasar la línea cuatro"}, "good": {"insight": 195000, "mark": "hand_four", "next": "fall"}, "goodText": {"en": "It should have been a minus. Four laboratories move their furniture to the other wall.", "es": "Era un menos. Cuatro laboratorios cambian los muebles de pared."}, "bad": {"power": 70000, "unrest": 4, "mark": "hand_clever", "next": "fall"}, "badText": {"en": "We prove that line four was right. It is a beautiful proof. The roof comes down during the toast.", "es": "Demostramos que la línea cuatro estaba bien. Es una demostración preciosa. El techo se cae durante el brindis."}},
+        {"id": "chalk", "label": {"en": "Leave a question on the board", "es": "Dejar una pregunta en la pizarra"}, "good": {"effect": "build", "percent": 7, "days": 2880, "mark": "hand_ask", "next": "fall"}, "goodText": {"en": "Next day it has been answered with a drawing of a crane. The crane works.", "es": "Al día siguiente la han contestado con el dibujo de una grúa. La grúa funciona."}}
+      ] },
+    { "id": "fall", "from": 14, "to": 18, "at": "home", "world": true,
+      "name": {"en": "How it went last time", "es": "Cómo acabó la otra vez"},
+      "text": {"en": "At last we find the last page. We had always wondered what ended us: a war, a star, a plague. It says that everybody was very tired, that nobody wanted to be the one to do the washing up, and that it would surely keep until tomorrow.", "es": "Por fin damos con la última página. Siempre nos hemos preguntado qué acabó con nosotros: una guerra, una estrella, una peste. Dice que todo el mundo estaba cansadísimo, que nadie quería fregar los platos y que seguro que podía esperar a mañana."},
+      "recall": [
+        {"mark": "hand_eggs", "en": "Beside it lies a frying pan. So that is what the eggs were for.", "es": "Al lado hay una sartén. Conque para eso eran los huevos."},
+        {"mark": "hand_four", "en": "Someone has added in red: this time look at line four sooner.", "es": "Alguien ha añadido en rojo: esta vez mirad antes la línea cuatro."} ],
+      "answers": [
+        {"id": "wash", "needs": "hand_door", "label": {"en": "Go back through the door and wash up", "es": "Volver por la puerta y fregar"}, "good": {"insight": 150000, "mark": "hand_clean", "next": "again", "effect": "stability", "percent": 6, "days": 2880}, "goodText": {"en": "It takes the whole fleet a week. Under the last plate there is a tip.", "es": "A toda la flota le lleva una semana. Debajo del último plato hay una propina."}},
+        {"id": "rota", "label": {"en": "Draw up a rota", "es": "Hacer un cuadro de turnos"}, "good": {"effect": "stability", "percent": 6, "days": 2880, "mark": "hand_rota", "next": "again"}, "goodText": {"en": "It hangs in every kitchen. The minister of war has Thursdays.", "es": "Está colgado en todas las cocinas. Al ministro de la guerra le tocan los jueves."}},
+        {"id": "sleep", "label": {"en": "Give everybody a day off", "es": "Dar un día libre a todo el mundo"}, "good": {"effect": "growth", "percent": 7, "days": 2880, "mark": "hand_rest", "next": "again"}, "goodText": {"en": "Nothing happens, for a whole day, on fourteen worlds. It is the first thing we have done better.", "es": "No pasa nada, durante un día entero, en todos nuestros mundos. Es lo primero que hacemos mejor."}}
+      ] },
+    { "id": "again", "from": 15, "to": 18, "at": "home", "world": true,
+      "name": {"en": "The next note", "es": "La nota siguiente"},
+      "text": {"en": "It is our turn to put a note under the stone. The commission has been sitting for eight months. It has a first draft of nine hundred pages. The plumber has read it, and says that whoever comes will want to know where the tap is.", "es": "Nos toca dejar una nota debajo de la piedra. La comisión lleva ocho meses reunida. Tiene un primer borrador de novecientas páginas. El fontanero lo ha leído y dice que quien venga querrá saber dónde está el grifo."},
+      "recall": [
+        {"mark": "hand_match", "en": "The family have written it out fair. Nobody can read it, but it is unmistakable.", "es": "La familia la ha pasado a limpio. No hay quien la lea, pero es inconfundible."},
+        {"mark": "hand_ask", "en": "On the blackboard of the drowned school somebody has written: at last.", "es": "En la pizarra de la escuela inundada alguien ha escrito: por fin."} ],
+      "answers": [
+        {"id": "kept", "needs": "hand_clean", "label": {"en": "Write: this time we washed up", "es": "Poner: esta vez hemos fregado"}, "good": {"effect": "stability", "percent": 10}, "goodText": {"en": "We leave it, and a clean plate on top so that it does not blow away.", "es": "La dejamos con un plato limpio encima, para que no se vuele."}},
+        {"id": "all", "label": {"en": "Write down everything we know", "es": "Escribir todo lo que sabemos"}, "good": {"effect": "insight", "percent": 10}, "goodText": {"en": "It needs a much bigger stone. While we look for it we remember several more things.", "es": "Hace falta una piedra mucho más grande. Mientras la buscamos nos acordamos de unas cuantas cosas más."}},
+        {"id": "tap", "label": {"en": "Write where the tap is", "es": "Poner dónde está el grifo"}, "good": {"effect": "power", "percent": 9}, "goodText": {"en": "Third wall on the left, a quarter turn, and mind the R.", "es": "Tercera pared a la izquierda, un cuarto de vuelta, y ojo con la R."}}
+      ] }
+  ]
+}

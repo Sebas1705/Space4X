@@ -243,7 +243,7 @@ public sealed partial class World
                         Systems[p.Target].Owner = id; Events.Add(new(Day, EventKind.Claimed, id, p.Target)); Stir(id, Deed.Claim);
                         break;
                     case ProjectKind.Colonize:
-                        if (!Settle(id, p.Target)) e.Stock[(int)Res.Ore] += R.ColonizeCost;
+                        if (!Settle(id, p.Target)) e.Stock[(int)Res.Ore] += ColonizeCost(id);
                         break;
                 }
             }
@@ -288,7 +288,7 @@ public sealed partial class World
         // Work. With too few people every kind of facility gets its share; inside that share the best suited group goes first.
         int kinds = Content.Facilities.Length;
         Span<long> open = stackalloc long[kinds]; long jobs = 0;
-        for (int f = 0; f < kinds; f++) { open[f] = (long)c.Facilities[f] * Content.Facilities[f].Jobs; jobs += open[f]; }
+        for (int f = 0; f < kinds; f++) { open[f] = JobsAt(c, f); jobs += open[f]; }
         if (people < jobs) for (int f = 0; f < kinds; f++) open[f] = open[f] * people / jobs;
         Span<long> free = stackalloc long[c.Pops.Count];
         for (int g = 0; g < free.Length; g++) free[g] = c.Pops[g].Amount;
@@ -305,6 +305,7 @@ public sealed partial class World
                 * (100 + Bonus(c.Owner, (Effect)res)) / 100 * (50 + c.Stability / 2) / 100 * Paid(c.Owner) / 100;
         }
         long wild = Foresters(c); if (Yield(c) is not 100 and var yield) for (int r = 0; r < c.LastOutput.Length; r++) c.LastOutput[r] = c.LastOutput[r] * yield / 100;
+        if (Homely(c) is not 100 and var homely) for (int r = 0; r < c.LastOutput.Length; r++) c.LastOutput[r] = c.LastOutput[r] * homely / 100;
         Forage(c, wild);
         int dim = Systems[planet.System].Dim, lit = (1000 - dim * R.SwarmDark / 100) * (e.Glow == (int)Glow.Veiled ? 100 - R.VeilCost : 100) / 100;
         if (lit < 1000) for (int r = 0; r < c.LastOutput.Length; r++) c.LastOutput[r] = c.LastOutput[r] * lit / 1000;
@@ -368,7 +369,7 @@ public sealed partial class World
         if (FreeSites(c) <= 0) { c.LastReason = (int)GovernorReason.Full; return; }
         if (LeaveWild(c)) { c.LastReason = (int)GovernorReason.Wild; return; }
         foreach (var o in c.Queue) if (!o.Ship) { c.LastReason = (int)GovernorReason.Busy; return; }
-        long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += (long)c.Facilities[f] * Content.Facilities[f].Jobs;
+        long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += JobsAt(c, f);
         if (c.Population < jobs) { c.LastReason = (int)GovernorReason.NoWorkers; return; }
         var (res, reason) = Wanted(c.Owner, PolicyWeights[c.Policy], c);
         int def = Content.FacilityFor[(int)res];

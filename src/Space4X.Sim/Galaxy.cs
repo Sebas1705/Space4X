@@ -2,8 +2,15 @@ namespace Space4X.Sim;
 
 /// <param name="FirstSpecies">Species of empire 0; the others follow in the order of the content.</param>
 /// <param name="Player">The empire of a person, who has no character of its own; -1 when all are bots.</param>
+/// <param name="FirstPast">Where empire 0 comes from, AnyPast or NoPasts; for the others it is chance.</param>
 /// <param name="FirstState">How empire 0 is ruled; for the others it is chance.</param>
-public sealed record Setup(ulong Seed, int Systems = 100, int Empires = 4, int FirstSpecies = 0, int FirstState = 0, int Player = -1);
+public sealed record Setup(ulong Seed, int Systems = 100, int Empires = 4, int FirstSpecies = 0, int FirstState = 0, int Player = -1, int FirstPast = Setup.AnyPast)
+{
+    /// <summary>The past of every empire is chance.</summary>
+    public const int AnyPast = -1;
+    /// <summary>A galaxy where nobody has a past, to compare with.</summary>
+    public const int NoPasts = -2;
+}
 
 internal static class Galaxy
 {
@@ -32,6 +39,7 @@ internal static class Galaxy
             }
         }
         for (int e = 0; e < setup.Empires; e++) w.FoundEmpire(e, homes[e], setup.Empires, (e + setup.FirstSpecies) % w.Content.Species.Length, e == 0 ? setup.FirstState : Rng.Range(seed, Rng.Flow.Home, e, 3, 0, w.Content.States.Length - 1));
+        for (int e = 0; e < setup.Empires && setup.FirstPast != Setup.NoPasts; e++) w.Remember(e, e == 0 && setup.FirstPast >= 0 ? setup.FirstPast : Rng.Range(seed, Rng.Flow.Home, e, 4, 0, w.Content.Pasts.Length - 1));
         w.GiveTempers(setup.Player); w.Populate(); w.DealFinds();
     }
 

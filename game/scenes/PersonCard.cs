@@ -50,7 +50,7 @@ public partial class Main
     /// <summary>The table: who sits where, how they do, and what each may run without asking.</summary>
     private void AdvisorsPage(Page p, Snapshot v)
     {
-        if (v.Me is { Alive: true } ruler) RulePart(p, v, ruler);
+        if (v.Me is { Alive: true } ruler) { RulePart(p, v, ruler); PastPart(p, ruler); }
         p.Title(T("council")); p.Note(T("council.text")); if (v.Me is not { } me) return; bool lives = me.Alive;
         Act Switch(Duties d) => new((Has(d) ? "✓ " : "") + T("duty." + d), () => { _host.Delegate(d, !Has(d)); if (d == Duties.Fleets) _map.Chosen.Clear(); }, lives, Has(d), Hand: d);
         if (me.Council.A >= 0) p.Buttons(new Act(T("quarrel"), () => OpenQuarrel(), !Has(Duties.People), true, Has(Duties.People) ? T("locked") : null, "warn"));

@@ -44,7 +44,8 @@ public static class StateTexts
     }
 
     /// <summary>What it adds and takes away besides its rule.</summary>
-    public static string Also(Content c, State state) => Texts.Get("state.also", string.Join(", ", c.States[(int)state].Gifts.Select(g => $"state.gift.{g.Effect}." + (g.Percent > 0 ? "up" : "down") is var key && All.ContainsKey(key)
+    public static string Also(Content c, State state) => Also(c.States[(int)state].Gifts);
+    internal static string Also(TalentDef[] gifts) => Texts.Get("state.also", string.Join(", ", gifts.Select(g => $"gift.{g.Effect}." + (g.Percent > 0 ? "up" : "down") is var end && (All.ContainsKey("state." + end) ? "state." + end : "past." + end) is var key && Texts.All.ContainsKey(key)
         ? Texts.Get(key, Math.Abs(g.Percent)) : $"{Texts.Get("effect." + g.Effect)} {(g.Percent > 0 ? "+" : "−")}{Math.Abs(g.Percent)} %")));
 
     /// <summary>What it does for an empire today.</summary>

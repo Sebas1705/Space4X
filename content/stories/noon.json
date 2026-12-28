@@ -1,0 +1,56 @@
+{
+  "id": "noon", "past": "cradles", "look": "past_cradles",
+  "name": {"en": "Two noons", "es": "Dos mediodías"},
+  "chapters": [
+    { "id": "bell", "at": "home", "world": true,
+      "name": {"en": "Whose noon it is", "es": "Quién da las doce"},
+      "text": {"en": "Our two worlds have grown up looking at each other. Each one rings its bell at noon and hears the bell of the other a little late. Each one is therefore sure that it was first. This year both have sent a clockmaker to correct the other.", "es": "Nuestros dos mundos han crecido mirándose. Cada uno toca su campana a mediodía y oye la del otro un poco tarde. Así que cada uno está convencido de ir primero. Este año los dos han mandado a un relojero a corregir al otro."},
+      "answers": [
+        {"id": "both", "label": {"en": "Ring both bells at once", "es": "Tocar las dos a la vez"}, "good": {"effect": "stability", "percent": 4, "days": 2160, "mark": "noon_both", "next": "letter"}, "goodText": {"en": "It takes four hundred tries. On the last one a dog on each world sits down.", "es": "Hacen falta cuatrocientos intentos. En el último, en cada mundo se sienta un perro."}},
+        {"id": "late", "label": {"en": "Measure how late the sound is", "es": "Medir cuánto se retrasa"}, "good": {"insight": 85000, "mark": "noon_late", "next": "gap"}, "goodText": {"en": "Exactly as long as it takes to say sorry. We check it several times, with feeling.", "es": "Justo lo que se tarda en pedir perdón. Lo comprobamos varias veces, con sentimiento."}}
+      ] },
+    { "id": "letter", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": {"en": "The clockmakers write", "es": "Escriben los relojeros"},
+      "text": {"en": "The two clockmakers never went home. Each has married into the other world and writes to say that people there are very odd, and that they put the spoon on the wrong side. Enclosed are drawings of the spoon.", "es": "Los relojeros no volvieron. Cada uno se ha casado en el mundo del otro y escribe que allí la gente es rarísima y pone la cuchara en el lado que no es. Adjuntan dibujos de la cuchara."},
+      "answers": [
+        {"id": "swap", "label": {"en": "Send a thousand families each way", "es": "Cambiar mil familias de mundo"}, "good": {"effect": "growth", "percent": 6, "days": 2880, "mark": "noon_swap", "next": "bridge"}, "goodText": {"en": "They pass each other half way and wave. Several have forgotten the same suitcase.", "es": "Se cruzan a mitad de camino y se saludan. Varias han olvidado la misma maleta."}},
+        {"id": "spoon", "label": {"en": "Design a spoon for both sides", "es": "Diseñar una cuchara para los dos lados"}, "good": {"ore": 130000, "mark": "noon_spoon", "next": "bridge"}, "goodText": {"en": "It has a bowl at each end. It cannot be put down, but it sells very well.", "es": "Tiene pala en las dos puntas. No hay manera de dejarla en la mesa, pero se vende muy bien."}}
+      ] },
+    { "id": "gap", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": {"en": "What happens in between", "es": "Lo que pasa entremedias"},
+      "text": {"en": "Between one bell and the other there is a little time that belongs to nobody. People have begun to use it. They say things in it that do not count. On both worlds business is very brisk for exactly that long.", "es": "Entre una campana y la otra hay un rato que no es de nadie. La gente ha empezado a usarlo. Dice en él cosas que no cuentan. En los dos mundos, justo durante ese rato, hay muchísimo movimiento."},
+      "answers": [
+        {"id": "market", "label": {"en": "Hold a market in it", "es": "Montar un mercadillo"}, "good": {"power": 130000, "mark": "noon_market", "next": "bridge"}, "goodText": {"en": "Nothing sold there can be returned. There is no time.", "es": "Lo que se compra allí no se puede devolver. No da tiempo."}},
+        {"id": "listen", "label": {"en": "Write down what is said", "es": "Apuntar lo que se dice"}, "good": {"insight": 135000, "mark": "noon_said", "next": "bridge"}, "goodText": {"en": "Mostly it is good ideas that somebody was ashamed of. We thank them by post.", "es": "Casi todo son buenas ideas que a alguien le daban vergüenza. Les damos las gracias por correo."}}
+      ] },
+    { "id": "bridge", "from": 12, "to": 15, "at": "home", "world": true,
+      "name": {"en": "A very long rope", "es": "Una cuerda muy larga"},
+      "text": {"en": "Children on both worlds have been letting out string for years, each lot from their own roof. Last night the two ends met. They tied them, naturally. Now whoever pulls on one world moves a curtain on the other.", "es": "En los dos mundos los niños llevan años soltando cordel, cada cual desde su tejado. Anoche se encontraron los dos cabos. Los ataron, claro. Ahora quien tira en un mundo mueve una cortina en el otro."},
+      "answers": [
+        {"id": "pull", "odds": 70, "label": {"en": "Pull, all together", "es": "Tirar todos a la vez"}, "good": {"power": 190000, "mark": "noon_pull", "next": "quarrel"}, "goodText": {"en": "Both worlds lean in a little to see who it is. The tides are splendid that week.", "es": "Los dos mundos se inclinan un poco para ver quién es. Esa semana hay unas mareas preciosas."}, "bad": {"ore": 70000, "unrest": 4, "mark": "noon_snap", "next": "quarrel"}, "badText": {"en": "It holds, and the roofs do not. We have nine hundred skylights now.", "es": "La cuerda aguanta y los tejados no. Ahora tenemos novecientos tragaluces."}},
+        {"id": "cans", "label": {"en": "Put a tin at each end", "es": "Poner una lata en cada punta"}, "good": {"insight": 180000, "mark": "noon_tins", "next": "quarrel"}, "goodText": {"en": "The first words to cross are: is it you? The next eleven minutes are: yes, is it you?", "es": "Las primeras palabras en cruzar son: ¿eres tú? Los once minutos siguientes: sí, ¿y tú?"}}
+      ] },
+    { "id": "quarrel", "from": 14, "to": 18, "at": "home", "world": true,
+      "name": {"en": "Not on speaking terms", "es": "Sin hablarse"},
+      "text": {"en": "The two worlds are not speaking to each other. It is about a cake that each remembers having baked. The string has gone slack. On both sides people keep looking at the curtain, and say that they are looking at the weather.", "es": "Los dos mundos no se hablan. Es por una tarta que cada uno recuerda haber hecho. El cordel está flojo. A ambos lados la gente mira la cortina y dice que está mirando el tiempo."},
+      "recall": [
+        {"mark": "noon_both", "en": "The bells still ring together. It is the one thing nobody has dared to stop.", "es": "Las campanas siguen tocando a la vez. Es lo único que nadie se ha atrevido a parar."},
+        {"mark": "noon_said", "en": "In the gap between the bells somebody says every day that they are sorry. It does not count.", "es": "En el rato entre las campanas alguien pide perdón cada día. No cuenta."} ],
+      "answers": [
+        {"id": "swapped", "needs": "noon_swap", "label": {"en": "Ask the families that were exchanged", "es": "Preguntar a las familias cambiadas"}, "good": {"people": 4000, "mark": "noon_cake", "next": "one", "effect": "stability", "percent": 5, "days": 2520}, "goodText": {"en": "They all remember the cake. It was awful. Both worlds are very relieved, and give it to each other.", "es": "Todas recuerdan la tarta. Estaba malísima. Los dos mundos respiran y se la ceden el uno al otro."}},
+        {"id": "bake", "label": {"en": "Bake it again, half on each world", "es": "Volver a hacerla, media en cada mundo"}, "good": {"effect": "food", "percent": 7, "days": 2880, "mark": "noon_cake", "next": "one"}, "goodText": {"en": "The halves do not fit. We fill the gap with cream and call it a border.", "es": "Las mitades no encajan. Rellenamos el hueco con nata y lo llamamos frontera."}},
+        {"id": "wait", "label": {"en": "Wait for somebody to pull the string", "es": "Esperar a que alguien tire del cordel"}, "good": {"insight": 185000, "mark": "noon_waited", "next": "one"}, "goodText": {"en": "One night the curtain moves on both sides at once. Nobody has ever admitted to it.", "es": "Una noche la cortina se mueve en los dos lados a la vez. Nadie lo ha reconocido jamás."}}
+      ] },
+    { "id": "one", "from": 15, "to": 18, "at": "home", "world": true,
+      "name": {"en": "How many we are", "es": "Cuántos somos"},
+      "text": {"en": "A child asks at school whether we are two worlds or one with a lot of room in the middle. The teacher sends the question to the other world. The same question arrives from there, in the same handwriting, a little late.", "es": "Una criatura pregunta en clase si somos dos mundos o uno con mucho sitio en medio. La maestra manda la pregunta al otro mundo. De allí llega la misma, con la misma letra, un poco tarde."},
+      "recall": [
+        {"mark": "noon_tins", "en": "The question was asked into the tin. Nobody had used it for years.", "es": "La pregunta se hizo por la lata. Hacía años que nadie la usaba."},
+        {"mark": "noon_market", "en": "At the market between the bells they are taking bets.", "es": "En el mercadillo de entre campanas se cruzan apuestas."} ],
+      "answers": [
+        {"id": "cake", "needs": "noon_cake", "label": {"en": "One, and here is the cake to prove it", "es": "Uno, y aquí está la tarta"}, "good": {"effect": "growth", "percent": 9}, "goodText": {"en": "We eat it at noon. We eat it again a little later.", "es": "Nos la comemos a mediodía. Un poco más tarde nos la volvemos a comer."}},
+        {"id": "two", "label": {"en": "Two, or there would be nobody to ask", "es": "Dos, o no habría a quién preguntar"}, "good": {"effect": "insight", "percent": 9}, "goodText": {"en": "That is the answer that arrives as well. Both teachers give it full marks and correct a comma.", "es": "Es la respuesta que llega también de allí. Las dos maestras le ponen un diez y corrigen una coma."}},
+        {"id": "room", "label": {"en": "Mostly the room in the middle", "es": "Sobre todo, el sitio de en medio"}, "good": {"effect": "speed", "percent": 10}, "goodText": {"en": "We hang a lamp half way. Everybody who passes says good evening to it.", "es": "Colgamos una lámpara a mitad de camino. Quien pasa le da las buenas noches."}}
+      ] }
+  ]
+}

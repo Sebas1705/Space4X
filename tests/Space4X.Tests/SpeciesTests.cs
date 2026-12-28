@@ -7,7 +7,7 @@ namespace Space4X.Tests;
 public class SpeciesTests
 {
     private static readonly RulesDef R = Env.Content.Rules;
-    private static World New(int species) => Env.Alike(new(Env.Content, new Setup(1, 40, 4, species)));
+    private static World New(int species) => Env.Alike(new(Env.Content, new Setup(1, 40, 4, species, FirstPast: Setup.NoPasts)));
 
     private static Colony Settle(World w, int habitability)
     {

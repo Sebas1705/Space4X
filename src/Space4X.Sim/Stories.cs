@@ -10,7 +10,8 @@ public sealed record ReplyDef(string Id, Phrase Label, Outcome Good, Phrase Good
 /// <param name="At">Where it happens: here, away or home.</param>
 public sealed record ChapterDef(string Id, Phrase Name, Phrase Text, ReplyDef[] Answers, int From = 0, int To = 0, string Look = "", bool World = false, bool Other = false, Place At = Place.Here, RecallDef[]? Recall = null);
 /// <summary>A story in chapters, years apart. Each file of <c>content/stories</c> is one; the first chapter begins it and an outcome names the next.</summary>
-public sealed record StoryDef(string Id, string Look, Phrase Name, ChapterDef[] Chapters)
+/// <param name="Past">Only a people with this past lives it.</param>
+public sealed record StoryDef(string Id, string Look, Phrase Name, ChapterDef[] Chapters, Past? Past = null)
 {
     /// <summary>The kind of find of its first chapter; the others follow it.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public int First { get; internal set; }
@@ -35,6 +36,8 @@ public sealed partial class World
 {
     public Tale? TaleOf(int empire, int story) { foreach (var t in Empires[empire].Tales) if (t.Story == story) return t; return null; }
 
+    private bool OfPast(int story) => Content.Stories[story].Past is not null;
+
     /// <summary>Whether something that an empire did in one of its stories left this mark.</summary>
     public bool Marked(int empire, string mark)
     {
@@ -53,7 +56,7 @@ public sealed partial class World
         {
             var left = new List<int>(); for (int d = 0; d < Content.Finds.Length; d++) if (!Content.Finds[d].Chain && Content.Finds[d].Story < 0) left.Add(d);
             for (int turn = 0; left.Count > R.FindDeck; turn++) { int at = Rng.Range(Seed, Rng.Flow.Find, 5_000_000L + id, turn, 0, left.Count - 1); Empires[id].Seen[left[at]] = true; left.RemoveAt(at); }
-            left = [.. Content.Stories.Select(s => s.First)];
+            left = [.. Content.Stories.Where(s => s.Past is null).Select(s => s.First)];
             for (int turn = 0; left.Count > R.StoryDeck; turn++) { int at = Rng.Range(Seed, Rng.Flow.Find, 12_000_000L + id, turn, 0, left.Count - 1); Empires[id].Seen[left[at]] = true; left.RemoveAt(at); }
         }
     }
@@ -77,10 +80,10 @@ public sealed partial class World
     /// <summary>Once a month: begins stories and brings the chapters whose time has come.</summary>
     private void TellStories(int id)
     {
-        var e = Empires[id]; int open = 0;
+        TellPast(id); var e = Empires[id]; int open = 0;
         foreach (var t in e.Tales)
         {
-            if (t.Next < 0) continue; open++;
+            if (t.Next < 0) continue; if (!OfPast(t.Story)) open++;
             if (Day < t.Due || e.Finds.Exists(f => f.Def == t.Next)) continue;
             var def = Content.Finds[t.Next];
             if (def.Other && (t.Other < 0 || !Empires[t.Other].Alive) && (t.Other = Neighbour(id)) < 0) continue;
@@ -96,7 +99,7 @@ public sealed partial class World
         }
         if (open >= R.StoriesAtOnce || Content.Stories.Length == 0 || Day < R.StoryYear * 360 || Rng.Range(Seed, Rng.Flow.Find, 8_000_000L + id, Day, 1, 1200) > R.StoryPercent) return;
         var fresh = new List<int>(); int other = Neighbour(id); var spots = Places(id);
-        for (int s = 0; s < Content.Stories.Length; s++) if (TaleOf(id, s) is null && !e.Seen[Content.Stories[s].First] && (other >= 0 || !Content.Stories[s].Chapters.Any(c => c.Other))) fresh.Add(s);
+        for (int s = 0; s < Content.Stories.Length; s++) if (!OfPast(s) && TaleOf(id, s) is null && !e.Seen[Content.Stories[s].First] && (other >= 0 || !Content.Stories[s].Chapters.Any(c => c.Other))) fresh.Add(s);
         if (fresh.Count == 0) return;
         int story = fresh[Rng.Range(Seed, Rng.Flow.Find, 9_000_000L + id, Day, 0, fresh.Count - 1)], first = Content.Stories[story].First;
         if (Content.Finds[first].World) spots.RemoveAll(s => Systems[s].Planets.Count == 0); if (spots.Count == 0) return;

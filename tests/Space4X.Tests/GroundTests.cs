@@ -89,14 +89,14 @@ public class GroundTests
 
     [Fact] public void Homes_are_cradles_and_a_galaxy_has_every_kind()
     {
-        var w = new World(Env.Content, new Setup(5, 200, 6)); foreach (var e in w.Empires) Assert.Equal((int)Ground.Cradle, w.Planets[w.Colonies[e.Capital].Planet].Ground);
+        var w = new World(Env.Content, new Setup(5, 200, 6, FirstPast: Setup.NoPasts)); foreach (var e in w.Empires) Assert.Equal((int)Ground.Cradle, w.Planets[w.Colonies[e.Capital].Planet].Ground);
         Assert.Equal(Enum.GetValues<Ground>().Order(), w.Planets.Select(p => (Ground)p.Ground).Distinct().Order()); Assert.Equal(w.Empires.Count, w.Planets.Count(p => p.Ground == 0));
         Assert.All(w.Planets.Where(p => p.Habitability < 40), p => Assert.True(p.Ground >= (int)Ground.Ice)); Assert.All(w.Planets.Where(p => p.Habitability >= 55 && p.Ground != 0), p => Assert.True(p.Ground <= (int)Ground.Ice));
     }
 
     [Fact] public void The_nature_is_saved_with_the_game()
     {
-        var w = new World(Env.Content, new Setup(5, 60, 3)); using var s = new MemoryStream(); SaveGame.Write(s, w); s.Position = 0; var again = SaveGame.Read(s, Env.Content); Assert.Equal(w.Planets.Select(p => p.Ground), again.Planets.Select(p => p.Ground)); Assert.Equal(w.Checksum(), again.Checksum());
+        var w = new World(Env.Content, new Setup(5, 60, 3, FirstPast: Setup.NoPasts)); using var s = new MemoryStream(); SaveGame.Write(s, w); s.Position = 0; var again = SaveGame.Read(s, Env.Content); Assert.Equal(w.Planets.Select(p => p.Ground), again.Planets.Select(p => p.Ground)); Assert.Equal(w.Checksum(), again.Checksum());
     }
 
     [Theory, InlineData("en"), InlineData("es")]

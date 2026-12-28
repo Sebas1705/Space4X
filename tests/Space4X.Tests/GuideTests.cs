@@ -25,7 +25,7 @@ public class GuideTests
         foreach (var id in Guide.Lessons) Check("lesson." + id);
     }
 
-    private static SimHost New(int seed = 1, Duties duties = Duties.Survey) => SimHost.ByHand(new Setup((ulong)seed, 40, 2, seed % 4), 0, duties);
+    private static SimHost New(int seed = 1, Duties duties = Duties.Survey) => SimHost.ByHand(new Setup((ulong)seed, 40, 2, seed % 4, FirstPast: Setup.NoPasts), 0, duties);
     private static Hint? Next(SimHost h, int speed = 1) => Guide.Next(h.Current, h.Content, _ => false, speed);
 
     private static void Do(SimHost h, Hint hint)
@@ -110,7 +110,7 @@ public class GuideTests
         int heard = 0, cheaper = 0;
         for (int seed = 1; seed <= 4; seed++)
         {
-            using var h = SimHost.ByHand(new Setup((ulong)seed, 60, 3, seed % 4), 0, Duties.Survey);
+            using var h = SimHost.ByHand(new Setup((ulong)seed, 60, 3, seed % 4, FirstPast: Setup.NoPasts), 0, Duties.Survey);
             while (h.Current is { Winner: < 0, Day: < 80 * 360 } v)
             {
                 while (Next(h) is { Ask: Ask.Order or Ask.Hand } hint)
@@ -134,7 +134,7 @@ public class GuideTests
         int friends = 0, paid = 0, heard = 0, taught = 0; const int games = 8;
         for (int seed = 1; seed <= games; seed++)
         {
-            using var h = SimHost.ByHand(new Setup((ulong)seed, 100, 4, seed % 4), 0, Duties.Survey); var rules = h.Content.Rules; bool friend = false;
+            using var h = SimHost.ByHand(new Setup((ulong)seed, 100, 4, seed % 4, FirstPast: Setup.NoPasts), 0, Duties.Survey); var rules = h.Content.Rules; bool friend = false;
             while (h.Current is { Winner: < 0, Day: < 25 * 360 } && h.Current.Me!.Alive)
             {
                 while (Next(h) is { Ask: Ask.Order or Ask.Hand } hint)
@@ -156,7 +156,7 @@ public class GuideTests
 
     [Fact] public void A_game_with_its_own_clock_cannot_be_advanced_by_hand()
     {
-        using var h = new SimHost(new Setup(1, 40, 2));
+        using var h = new SimHost(new Setup(1, 40, 2, FirstPast: Setup.NoPasts));
         Assert.Throws<InvalidOperationException>(() => h.Advance(30));
     }
 }

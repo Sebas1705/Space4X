@@ -26,7 +26,7 @@ public sealed class Appraisal
             for (int f = 0; f < c.Facilities.Length; f++)
             {
                 var d = w.Content.Facilities[f]; int r = (int)d.Output;
-                _output[r] += fresh ? (long)c.Facilities[f] * d.Jobs * d.PerWorker / 1000 * w.Planets[c.Planet].Richness[r] / 100 * w.Content.Species[_e.Species].Percent(d.Output) / 100 : c.LastOutput[r];
+                _output[r] += fresh ? w.JobsAt(c, f) * d.PerWorker / 1000 * w.Planets[c.Planet].Richness[r] / 100 * w.Content.Species[_e.Species].Percent(d.Output) / 100 : c.LastOutput[r];
             }
             sites += w.Planets[c.Planet].Size; free += w.FreeSites(c);
         }

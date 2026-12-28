@@ -80,7 +80,7 @@ public sealed partial class World
                 if (c.A < 0 || c.A >= Planets.Count || Planets[c.A].Colony >= 0 || Planets[c.A].Habitability < MinHabitability(me)) return Refusal.BadTarget;
                 if (Systems[Planets[c.A].System].Owner != me) return Refusal.NotYours;
                 if (Has(e, ProjectKind.Colonize, c.A) || Count(e, ProjectKind.Colonize) >= MaxColonizations) return Refusal.Busy;
-                if (!Pay(e, R.ColonizeCost, dry)) return Refusal.NoFunds;
+                if (!Pay(e, ColonizeCost(me), dry)) return Refusal.NoFunds;
                 return dry ? Refusal.None : Start(e, ProjectKind.Colonize, c.A, ColonizeDays(me));
             case CommandKind.Research:
                 if (c.A < 0 || c.A > Content.Techs.Length || !CanResearch(me, c.A)) return Refusal.BadTarget;

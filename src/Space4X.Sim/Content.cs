@@ -25,7 +25,7 @@ public sealed record RulesDef(
     int DaysPerMonth, int StartOre, int StartPower, int StartFood, int StartPops, int SurveyDays, int ClaimDays, int ClaimCost, int ColonizeDays,
     int ColonizeCost, int ColonyPops, int SystemUpkeep, int ColonyBaseOre, int StorageBase, int StoragePerColony, int FoodPerPop, int GrowthPerMille, int MinHabitability, int NatureLow, int NatureHigh, int HarshHigh, int HeatReach, int ForestLeave, int ForestPeople, int ForestPercent, int TechCostPerColonyPercent, int TechLast,
     int CommandWidth, int FirePercent, int CoverPercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent,
-    int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent, int FindDeck, int StoryDeck, int StoriesAtOnce, int StoryYear, int StoryPercent,
+    int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent, int FindDeck, int StoryDeck, int StoriesAtOnce, int StoryYear, int StoryPercent, int PastYear,
     int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin,
     int WorkTechs, int WorkStages, int WorkInsight, int WorkOre, int WorkPartnerPercent, int WorkAnchors, int AnchorJumps, int WorkPower, int LeaveDays, int LeavePace, int LeaveInsight, int LeaveRegard, int HoldDays,
     int SchoolLevel, int PracticePercent,
@@ -58,6 +58,7 @@ public sealed class Content
     public required TalentDef[] Faults { get; init; }
     public required CreedDef[] Creeds { get; init; }
     public required StateDef[] States { get; init; }
+    public required PastDef[] Pasts { get; init; }
     public required MotionDef[] Motions { get; init; }
     public required DwellerDef[] Dwellers { get; init; }
     public required RulesDef Rules { get; init; }
@@ -78,6 +79,8 @@ public sealed class Content
     /// <summary>For each school, its technology and the school it excludes; -1 for anything else.</summary>
     public int[] SchoolOf { get; private set; } = [];
     public int[] Rival { get; private set; } = [];
+    /// <summary>For each past, its story, or -1.</summary>
+    public int[] StoryOf { get; private set; } = [];
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -99,7 +102,7 @@ public sealed class Content
         catch (JsonException e) { throw new InvalidDataException("Invalid content: " + e.Message, e); }
         c.AddChapters(); c.Validate();
         // Hash the parsed rules, not the text: line endings and spacing do not matter.
-        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Templates, c.Seats, c.Faults, c.Creeds, c.States, c.Motions, c.Dwellers, c.Rules, Waits = c.Finds.Select(f => new { f.Story, f.From, f.To, f.Other, f.At }) }));
+        c.Hash = IntMath.Hash(JsonSerializer.SerializeToUtf8Bytes(new { c.Facilities, c.Ships, c.Species, c.Techs, c.Finds, c.Demands, c.Templates, c.Seats, c.Faults, c.Creeds, c.States, c.Pasts, c.Motions, c.Dwellers, c.Rules, Waits = c.Finds.Select(f => new { f.Story, f.From, f.To, f.Other, f.At }) }));
         return c;
     }
 
@@ -166,6 +169,9 @@ public sealed class Content
         Need(Faults.Length > 1 && Faults.Select(f => f.Effect).Distinct().Count() == Faults.Length && Faults.All(f => f.Percent > 0), "faults must be different");
         Need(Creeds.Length == Enum.GetValues<Creed>().Length && Creeds.Select((c, i) => (int)c.Id == i && c.Rival != c.Id && Creeds[(int)c.Rival].Rival == c.Id && c.Likes.Length == Enum.GetValues<Deed>().Length && c.Boon.Percent > 0).All(x => x), "every creed must be there, in order, with a rival that answers");
         Need(States.Length == Enum.GetValues<State>().Length && States.Select((s, i) => (int)s.Id == i && s.Amount > 0 && s.Price >= 0 && s.Gifts.All(g => g.Percent is not 0 and > -100)).All(x => x), "every state must be there, in order");
+        Need(Pasts.Length == Enum.GetValues<Past>().Length && Pasts.Select((p, i) => (int)p.Id == i && p is { Size: > 0, People: > 1000, Amount: > 0, Price: >= 0, Known: >= 0 } && (p.Id is not (Past.Convoy or Past.Closed) || p.Amount < 100) && p.Ships.Length == Ships.Length && p.Ships.All(n => n >= 0) && p.Gifts.All(g => g.Percent is not 0 and > -100)).All(x => x), "every past must be there, in order");
+        Need(Stories.Where(s => s.Past is not null).GroupBy(s => s.Past).All(g => g.Count() == 1) && Stories.Where(s => s.Past is not null).All(s => s.Chapters.All(c => c is { At: Place.Home, Other: false })), "a past has one story, and it happens at home");
+        StoryOf = [.. Pasts.Select(p => Array.FindIndex(Stories, s => s.Past == p.Id))];
         Need(Motions.Length == Enum.GetValues<Motion>().Length && Motions.Select((m, i) => (int)m.Id == i && m.Amount is > 0 and < 100 && m.Days > 0).All(x => x), "every motion must be there, in order");
         Unique(Dwellers.Select(d => d.Id), "inhabitant"); Need(Enum.GetValues<DwellerKind>().All(k => Dwellers.Any(d => d.Kind == k)) && Dwellers.All(d => d.Kind == DwellerKind.Raiders ? d.Percent == 0 : d.Percent > 0) && Dwellers.All(d => (d.Kind == DwellerKind.Folk) == (d.Likes != Fondness.None) && (d.Kind == DwellerKind.Folk) == Species.Any(s => s.Id == d.Species)), "a people needs relatives and something it likes, and only raiders give nothing");
         Need(Rules.PersonOld < Rules.PersonLeast && Rules.PersonYoung <= Rules.PersonOld && Rules.PersonLeast <= Rules.PersonMost, "people must sit before they are old");

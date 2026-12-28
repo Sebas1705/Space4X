@@ -41,6 +41,7 @@ public sealed partial class World
         if (setup.Systems < setup.Empires * 4 || setup.Systems > 2000) throw new ArgumentException("At least 4 systems per empire and at most 2000.");
         if (setup.FirstState < 0 || setup.FirstState >= content.States.Length) throw new ArgumentException("Unknown state.");
         if (setup.FirstSpecies < 0) throw new ArgumentException("Unknown species.");
+        if (setup.FirstPast < Setup.NoPasts || setup.FirstPast >= content.Pasts.Length) throw new ArgumentException("Unknown past.");
         Seed = setup.Seed;
         Galaxy.Generate(this, setup);
         RebuildDerived();
@@ -124,7 +125,7 @@ public sealed partial class World
         for (int i = 0; i < levels.Length; i++) if (levels[i] > 0 && Content.Techs[i].Effect == effect) sum += levels[i] * Content.Techs[i].Percent;
         foreach (var b in Empires[empire].Boons) if (b.Effect == (int)effect && (b.Until == 0 || b.Until > Day)) sum += b.Percent;
         if (effect == Effect.Insight) { foreach (var r in Empires[empire].Regions) sum -= r.Council; sum += LeaveBonus(empire); }
-        return sum + PeopleBonus(empire, effect) + StateBonus(empire, effect) + LawBonus(empire, effect) + DwellerBonus(empire, effect);
+        return sum + PeopleBonus(empire, effect) + StateBonus(empire, effect) + LawBonus(empire, effect) + DwellerBonus(empire, effect) + PastBonus(empire, effect);
     }
 
     /// <summary>Insight for the next level of a technology, or for the one after <paramref name="level"/>.</summary>
@@ -145,7 +146,7 @@ public sealed partial class World
     public bool CanResearch(int empire, int tech) => tech == WorkResearch ? Empires[empire].Work is { Paid: true, Stage: < (int)WorkPart.Opening } : Empires[empire].Techs[tech] < Content.Techs[tech].Levels
         && (Content.SchoolOf[tech] is >= 0 and var s ? Empires[empire].Techs[s] >= R.SchoolLevel && Empires[empire].Techs[Content.Rival[tech]] == 0 : true) && Content.TechRequires[tech].All(r => Empires[empire].Techs[r] > 0);
 
-    public long Housing(Colony c) => Planets[c.Planet].Size * 2000L * Planets[c.Planet].Habitability / 100 * (100 + Bonus(c.Owner, Effect.Housing)) / 100;
+    public long Housing(Colony c) => Planets[c.Planet].Size * 2000L * Planets[c.Planet].Habitability / 100 * (100 + Bonus(c.Owner, Effect.Housing)) / 100 * Roomy(c) / 100;
 
     public int FleetSize(Fleet f) { int n = 0; for (int i = 0; i < f.Ships.Length; i++) n += f.Ships[i] * Content.Ships[i].Size; return n; }
     /// <summary>Cost of the ships in ore: a simple measure of strength.</summary>
@@ -197,7 +198,7 @@ public sealed partial class World
             if (e.Stock.Any(s => s < 0)) p.Add($"empire {i} has a negative stock");
             if (e.Alive && Colonies[e.Capital].Owner != i) p.Add($"empire {i} does not own its capital");
             if (!e.Alive && (Systems.Any(s => s.Owner == i) || Fleets.Any(f => f.Owner == i))) p.Add($"fallen empire {i} still owns something");
-            if (Loose(e) > MaxFinds || e.Tales.Count(t => t.Next >= 0) > R.StoriesAtOnce || e.Tales.Select(t => t.Story).Distinct().Count() < e.Tales.Count || e.Finds.Select(f => f.System).Distinct().Count() < e.Finds.Count) p.Add($"empire {i} has too many finds");
+            if (Loose(e) > MaxFinds || e.Tales.Count(t => t.Next >= 0 && !OfPast(t.Story)) > R.StoriesAtOnce || e.Tales.Select(t => t.Story).Distinct().Count() < e.Tales.Count || e.Finds.Select(f => f.System).Distinct().Count() < e.Finds.Count) p.Add($"empire {i} has too many finds");
             for (int t = 0; t < e.Techs.Length; t++) if (e.Techs[t] > 0 && Content.Rival[t] is >= 0 and var r && e.Techs[r] > 0) p.Add($"empire {i} follows two rival schools");
             if (e.Work.At >= 0 && Systems[e.Work.At].Owner != i) p.Add($"empire {i} builds in a system of another");
             if (e.Research == WorkResearch && !e.Work.Paid) p.Add($"empire {i} works on nothing");

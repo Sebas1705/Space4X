@@ -100,7 +100,7 @@ public class StoryTests
     [Fact] public void Two_games_do_not_have_the_same_finds()
     {
         var a = Env.New(1); var b = Env.New(2); int loose = C.Finds.Count(f => !f.Chain && f.Story < 0);
-        foreach (var e in a.Empires) { Assert.Equal(loose - C.Rules.FindDeck, e.Seen.Where((x, d) => x && C.Finds[d].Story < 0).Count()); Assert.Equal(C.Rules.StoryDeck, C.Stories.Count(s => !e.Seen[s.First])); }
+        foreach (var e in a.Empires) { Assert.Equal(loose - C.Rules.FindDeck, e.Seen.Where((x, d) => x && C.Finds[d].Story < 0).Count()); Assert.Equal(C.Rules.StoryDeck, C.Stories.Count(s => s.Past is null && !e.Seen[s.First])); }
         Assert.NotEqual(a.Empires[0].Seen, b.Empires[0].Seen);
     }
 

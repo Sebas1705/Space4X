@@ -58,7 +58,7 @@ public sealed record RegionView(int Seat, int Tension, int Goal, int Asks, int D
 /// <param name="Precedent">Thousandths: how much its regions have seen that asking works.</param>
 public sealed record EmpireView(int Id, int Species, bool Alive, int Systems, int Colonies, long Population, int Techs, long Navy, long[] Stock, long[] Income, long Storage, int Capital, int[] Enemies,
     int[] TechLevels, int Research, long Progress, long ResearchCost, ProjectView[] Projects, bool[] Surveyed, int[] Since, bool OffersPeace, bool GotOffer, FindView[] Finds, int FindScale, (Effect Effect, int Percent, int DaysLeft)[] Boons,
-    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners, GlowView Light, CouncilView Council, RuleView Rule, int Regard, int Precedent, Temper Temper, bool Met, TaleView[] Tales, int Reign);
+    PactView[] Pacts, int[] Offers, WarView[] Wars, WorkView Work, RegionView[] Regions, int Parent, int Seat, LifeView Life, BannerView[] Banners, GlowView Light, CouncilView Council, RuleView Rule, int Regard, int Precedent, Temper Temper, bool Met, TaleView[] Tales, int Reign, OriginView Past);
 
 /// <summary>Something that lies on the table between the player and another empire.</summary>
 /// <param name="Mine">The player has proposed it and waits for the answer.</param>
@@ -94,6 +94,11 @@ public sealed record MootView(MootStage Stage, int DaysLeft, int Chair, int Seat
 /// <param name="Peace">Days of peace that a Watch still bears, 0 when it is restless, or -1 when it does not count.</param>
 /// <param name="Truce">Days between two wars with the same empire.</param>
 /// <param name="Power">Interest of this month; so is <paramref name="Ore"/>.</param>
+/// <param name="From">Where it comes from, or null for a region that has become an empire.</param>
+/// <param name="Room">Percent more people that its home has room and work for.</param>
+/// <param name="Echo">Insight that each system without colonies brings in a month, and <paramref name="Empty"/> how many there are.</param>
+/// <param name="Saved">Power that its ships save in a month by being at home.</param>
+public sealed record OriginView(Past? From, int Twin, bool Together, int Room, int Echo, int Empty, int Colony, long Saved);
 public sealed record RuleView(State State, int Change, int Wait, int Peace, long Power, long Ore, int PactRoom, int Truce);
 
 /// <summary>Somebody at the table, or somebody who would like to be.</summary>
@@ -138,7 +143,7 @@ public sealed record BannerView(int Id, int Template, int Size, Stance Stance, i
 /// <param name="FindGain">Percent of the written amounts that a find brings.</param>
 /// <param name="Practised">For each technology, whether the empire is living through what it is about.</param>
 /// <param name="Known">For each technology, whether another empire is ahead in it.</param>
-public sealed record TermsView(int[] Ships, int[] Facilities, int SurveyDays, int StudyDays, int ColonizeDays, int Supply, int FindGain, long[] Techs, bool[] Practised, bool[] Known);
+public sealed record TermsView(int[] Ships, int[] Facilities, int SurveyDays, int StudyDays, int ColonizeDays, int ColonizeCost, int Supply, int FindGain, long[] Techs, bool[] Practised, bool[] Known);
 
 /// <summary>An immutable picture of the world. The screen only ever sees these, so it can never disturb or slow down the simulation.</summary>
 /// <param name="Human">The empire of the player, or -1 when only bots play.</param>
@@ -448,7 +453,7 @@ public sealed class SimHost : IDisposable
             e.Projects.Select(p => new ProjectView((ProjectKind)p.Kind, p.Target, p.DaysLeft, p.Days)).ToArray(), [.. e.Surveyed], [.. e.Since], _human >= 0 && e.PeaceOffer[_human] == 1, _human >= 0 && w.Empires[_human].PeaceOffer[i] == 1,
             e.Finds.Select(f => new FindView(f.System, f.Def, f.Open, Math.Max(0, f.Until - w.Day))).ToArray(), w.FindScale(i), e.Boons.Select(b => ((Effect)b.Effect, b.Percent, b.Until == 0 ? 0 : Math.Max(1, b.Until - w.Day))).ToArray(),
             Others(o => e.Pact[o] > 0).Select(o => new PactView(o, w.Trust(i, o), w.Trade(i, o), w.Day + 1 - e.Pact[o])).ToArray(), Others(o => e.PactOffer[o] == 1).ToArray(),
-            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray(), new GlowView((Glow)e.Glow, e.GlowSince == 0 ? 0 : Math.Max(0, Content.Rules.GlowDays - (w.Day - e.GlowSince)), w.SwarmUp ? w.LightOf(i) : 0, w.SwarmUp && w.Hunted(i)), Council(i, e), new((State)e.State, Math.Max(0, e.Settled - w.Day), Math.Max(0, w.NextReform(i) - w.Day), w.PeaceLeft(i), w.Interest(i, Res.Power), w.Interest(i, Res.Ore), w.PactRoom(i), w.Truce(i)), _human < 0 || i == _human ? 0 : w.Regard(i, _human), e.Precedent, (Temper)e.Temper, _human >= 0 && e.Met[_human], e.Tales.Select(t => new TaleView(t.Story, t.System, t.Other, t.Next < 0, t.Past.Count > 0 || !e.Finds.Exists(f => f.Def == t.Next && !f.Open), [.. Enumerable.Range(0, t.Past.Count / 3).Select(k => new PastView(t.Past[k * 3], t.Past[k * 3 + 1] / 2, t.Past[k * 3 + 1] % 2 == 0, t.Past[k * 3 + 2]))])).ToArray(), e.Reign)).ToArray();
+            Others(o => e.AtWar[o]).Select(o => new WarView(o, e.Lost[o], w.WarLimit(i, o), e.Helping[o] - 1)).ToArray(), Work(i, e), e.Regions.Select(r => Region(i, e, r)).ToArray(), e.Parent, e.Seat, Life(i), e.Banners.Select(b => Banner(i, b)).ToArray(), new GlowView((Glow)e.Glow, e.GlowSince == 0 ? 0 : Math.Max(0, Content.Rules.GlowDays - (w.Day - e.GlowSince)), w.SwarmUp ? w.LightOf(i) : 0, w.SwarmUp && w.Hunted(i)), Council(i, e), new((State)e.State, Math.Max(0, e.Settled - w.Day), Math.Max(0, w.NextReform(i) - w.Day), w.PeaceLeft(i), w.Interest(i, Res.Power), w.Interest(i, Res.Ore), w.PactRoom(i), w.Truce(i)), _human < 0 || i == _human ? 0 : w.Regard(i, _human), e.Precedent, (Temper)e.Temper, _human >= 0 && e.Met[_human], e.Tales.Select(t => new TaleView(t.Story, t.System, t.Other, t.Next < 0, t.Past.Count > 0 || !e.Finds.Exists(f => f.Def == t.Next && !f.Open), [.. Enumerable.Range(0, t.Past.Count / 3).Select(k => new PastView(t.Past[k * 3], t.Past[k * 3 + 1] / 2, t.Past[k * 3 + 1] % 2 == 0, t.Past[k * 3 + 2]))])).ToArray(), e.Reign, PastOf(i, e))).ToArray();
         PersonView Someone(int i, Person p) { var t = w.TalentOf(p); int fault = p.Fault; return new(p.Species, p.Face, p.Seat, t.Effect, w.Gives(i, p), fault < 0 ? null : Content.Faults[fault].Effect, fault < 0 ? 0 : Content.Faults[fault].Percent, (Creed)p.Creed, p.Skill, p.Trust, w.Age(p), (w.Day - p.Since) / Year, p.Skill >= World.MaxSkill ? 0 : Math.Max(1, (Content.Rules.PersonMerit - p.Merit) / (50 + p.Trust) / 12), p.Until - w.Day < 3 * Year); }
         (int[], int) Advice(int i, Empire e)
         {
@@ -529,8 +534,9 @@ public sealed class SimHost : IDisposable
             int to = f.Moving && f.DaysToNext > 0 ? f.Path[0] : f.System;
             return new FleetView(f.Id, f.Owner, f.System, to, f.DaysToNext, to == f.System ? 0 : w.TravelDays(f, f.System, to), [.. f.Ships], w.FleetSize(f), f.Supply, [.. f.Path], f.Banner);
         }).ToArray();
+        OriginView PastOf(int i, Empire e) => new(e.Past < 0 ? null : (Past)e.Past, e.Twin, w.Together(i), e.Alive ? w.Roomy(w.Colonies[e.Capital]) - 100 : 0, w.Echoes(i), w.Systems.Count(s => s.Owner == i && s.SiegeBy < 0 && !s.Planets.Exists(p => w.Planets[p].Colony >= 0)), w.ColonizeCost(i), w.SavedAtHome(i));
         T[] Each<T>(int n, Func<int, T> of) => [.. Enumerable.Range(0, n).Select(of)]; int techs = Content.Techs.Length;
-        var terms = _human < 0 ? null : new TermsView(Each(Content.Ships.Length, i => w.ShipCost(_human, i)), Each(Content.Facilities.Length, i => w.FacilityCost(_human, i)), w.SurveyDays(_human), w.StudyDays(_human), w.ColonizeDays(_human),
+        var terms = _human < 0 ? null : new TermsView(Each(Content.Ships.Length, i => w.ShipCost(_human, i)), Each(Content.Facilities.Length, i => w.FacilityCost(_human, i)), w.SurveyDays(_human), w.StudyDays(_human), w.ColonizeDays(_human), w.ColonizeCost(_human),
             Content.Rules.SystemSupply * (100 + w.Bonus(_human, Effect.Supply)) / 100, w.FindGain(_human), Each(techs, t => w.TechCost(_human, t)), Each(techs, t => w.Practised(_human, Content.Techs[t].Practice)), Each(techs, t => w.Known(_human, t)));
         return new Snapshot(_game, w.Seed, w.Day, w.Winner, (Victory)w.WonBy, _human, _duties, systems, _lanes, planets, colonies, empires, fleets, [.. _news], terms, Options(), [.. routes], Swarm(), Moot(), Offers(), Table(), [.. _deals], Dwellers(), w.WayKnown);
     }

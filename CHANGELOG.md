@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.0 - 2026-12-28
+
+- Choose where your people come from. There are five pasts, and each is another start, a rule that lasts the whole game and a story that nobody else lives.
+- Those who stayed have one enormous home that keeps finding room. Two cradles begin with two worlds and suffer if they lose one. The long convoy founds colonies for half the ore. The second time has been here before: empty systems teach it more each year. The closed sky begins with six ships that cost little at home.
+- Your story begins in the third year, at your capital, and has six chapters.
+- The page of the council says what your past does for you today, and the page of the empires where each of the others comes from. Regions that leave have their past still to be written.
+- New sights in 3D: a tower that never stopped growing, two joined gardens, a convoy that never unpacked, a broken ring that still glows and a gun that lets plants grow on it. They go round your capital, and pieces of the ring lie in the empty systems of those who were here before.
+- Rivals have pasts too, and the galaxy is less alike: in year 80 the figures of an empire tell where it comes from in 7 of 10 cases.
+- Saves of earlier versions cannot be opened.
+
 ## 0.24.0 - 2026-12-28
 
 - Every world has a nature, and rewards one way to build. Seas want a mix, deserts one single work, ice a reactor for every three other facilities, bare rock mines, lava reactors and mines, toxic worlds institutes and gas giants reactors and institutes. Your home world asks for nothing.

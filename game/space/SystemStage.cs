@@ -56,7 +56,7 @@ public partial class SystemStage : Node3D
 
     public void Open(Snapshot v, int system)
     {
-        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _tilled.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _reign = ""; _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _scout = _settler = _post = _thing = _moot = _call = _assembly = null; _lawRings.Clear(); _torch = null; _look = null; _found = null; _beside = null; _beam = null;
+        _opened++; _baker.Forget(); _all?.QueueFree(); AddChild(_all = new Node3D()); _globes.Clear(); _tilled.Clear(); _boats.Clear(); _signs.Clear(); _traders.Clear(); _gates.Clear(); _schools.Clear(); _reign = ""; _shots.Clear(); _bolts.Clear(); _bursts.Clear(); _lode = null; _halo = null; _old = _scout = _settler = _post = _thing = _moot = _call = _assembly = null; _lawRings.Clear(); _torch = null; _look = null; _found = null; _beside = null; _beam = null;
         if (_game != v.Game) { _painted.Clear(); _order.Clear(); _game = v.Game; } _system = system; _seed = v.Seed; _known = Known(v); var s = v.Systems[system];
         var tint = Looks.StarTint(v.Seed, system); float size = 5.2f * Looks.StarSize(v.Seed, system); _light.LightColor = tint.Lerp(Colors.White, .55f);
         _tint = tint; _sunSize = size; _dim = s.Dim / 100f; Forget(); Vacate(); Unmoor(); _all.Put(Unit, _sun = Art.Shade("star", ("tint", tint), ("dim", _dim))).Scale = Vector3.One * size; _all.Put(new QuadMesh { Size = Vector2.One * 2 }, _corona = Art.Shade("corona", ("tint", tint), ("core", .19f), ("dim", _dim))).Scale = Vector3.One * size / .19f;
@@ -145,7 +145,7 @@ public partial class SystemStage : Node3D
         }
         foreach (var gate in _gates) ((StandardMaterial3D)gate.Ring.MaterialOverride).AlbedoColor = Looks.Of(v.Systems[gate.System].Owner) * 1.5f;
         Work(v, s, size: 5.2f * Looks.StarSize(v.Seed, _system)); Moor(v, s); Keep(ref _post, _halo is null && s.Owner >= 0 && _globes.All(g => g.Port is null), s.Owner < 0 ? "" : "port_" + _content.Species[v.Empires[s.Owner].Species].Id, s.Owner, .34f, _all); if (_post is not null) _post.Position = new Vector3(8.5f, 1.5f, 8.5f);
-        Roost(v); House(v); Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s); Assembly(v);
+        Roost(v); House(v); Navy(v); Trade(v, s); Find(v, fresh); Projects(v); Follow(v, s, fresh); Hall(v, s); Assembly(v); Remember(v, s);
     }
 
     /// <summary>What an empire believes in can be seen: every school has its machine at the capital, forts guard every system and drills work where nobody lives.</summary>
@@ -170,6 +170,24 @@ public partial class SystemStage : Node3D
         _all.AddChild(c); _schools[want] = (c, fresh ? -10 : (float)_time);
     }
     private string _reign = "";
+
+    private Craft? _old; private float _oldSize; private Past? _from;
+    /// <summary>What a people brings from before: it goes round both cradles, or the capital, and in the empty systems of those who were here once it lies in pieces.</summary>
+    private void Remember(Snapshot v, SystemView s)
+    {
+        var e = s.Owner < 0 || !_known ? null : v.Empires[s.Owner]; _from = e?.Past.From; bool home = e is not null && (e.Capital == _system || (e.Past.Twin >= 0 && v.Planets[e.Past.Twin].System == _system)), echo = e is not null && _from == Past.Ember && s.Colonies == 0;
+        _oldSize = home ? .62f + (e!.Past.Room > 0 ? .0018f * e.Past.Room : 0) : .9f; Keep(ref _old, _from is not null && (home || echo), _from is { } p ? Pasts.Model(p) : "", s.Owner, _oldSize, _all); if (_old is not null) _old.Work = home ? 1 : .35f;
+    }
+
+    /// <summary>What a past has left here, and where it is.</summary>
+    public (string Model, Vector3 At)? PastAt => _old is null || !IsInstanceValid(_old) ? null : ((string)_old.GetMeta("model"), _old.Position);
+
+    private void TurnPast(Snapshot v, float delta)
+    {
+        if (_old is null) return; var main = Main(v) is { } g && v.Planets[g.Planet].Colony >= 0 ? g : null; float a = (float)_clock * .022f + 1.1f, r = main is null ? 10.5f : main.Radius * 1.9f + 4.6f;
+        _old.Position = (main?.Root.Position ?? Vector3.Zero) + new Vector3(Mathf.Cos(a) * r, (main is null ? 2.2f : .9f) + .1f * Mathf.Sin((float)_time * .35f), Mathf.Sin(a) * r); _old.Rotation = new Vector3(.05f, -a * .5f + (float)_time * .03f, main is null ? .35f : .04f); _old.Scale = Vector3.One * _oldSize;
+        if (_from == Past.Hearth && GD.Randf() < delta * 1.6f) Burst(_old.Position + Vector3.Up * 2.3f * _oldSize, .16f, 1.6f, 0, new Color(1, .55f, .25f)); else if (_from == Past.Ember && GD.Randf() < delta * .7f) Burst(_old.Position + new Vector3(GD.Randf() - .5f, GD.Randf() - .5f, GD.Randf() - .5f) * 1.6f, .14f, 1.2f, 0, new Color(1, .4f, .1f));
+    }
 
     /// <summary>The seat of a region has a hall over its first world. Its light tells how its people feel, and it calls when they ask for something.</summary>
     private void Hall(Snapshot v, SystemView s)
@@ -361,7 +379,7 @@ public partial class SystemStage : Node3D
             float s = snap || b.Fresh ? 1 : 1 - Mathf.Exp(-1.6f * delta); var sway = new Vector3(Mathf.Sin((float)_time * .5f + b.Goal.X), Mathf.Sin((float)_time * .37f + b.Goal.Z), Mathf.Cos((float)_time * .43f + b.Goal.Y)) * (fight ? .35f : .07f); if (fight) sway = b.Type switch { 0 => Weave(b), 2 => sway * .3f, _ => sway }; var before = b.Craft.Position;
             b.Craft.Position = b.Craft.Position.Lerp(b.Goal + sway, s); float moved = b.Craft.Position.DistanceTo(before) / Mathf.Max(delta, .001f); if (b.Fresh) { b.Craft.Basis = Basis.LookingAt(b.Way, Vector3.Up).Scaled(b.Craft.Scale); b.Fresh = false; } else Face(b.Craft, b.Way, delta * 1.5f); b.Craft.Thrust = Mathf.Clamp(.25f + moved * .3f, 0, 1.2f);
         }
-        Shells(v, boats, fight, delta); Fight(v, boats, war, delta); Flutter(v, boats, delta, snap); Prowl(v, boats, delta, snap); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); TurnAssembly(); Draw();
+        Shells(v, boats, fight, delta); Fight(v, boats, war, delta); Flutter(v, boats, delta, snap); Prowl(v, boats, delta, snap); Mine(v, boats, delta); Errands(v, delta, snap); Orbit(v); Gather(v); TurnAssembly(); TurnPast(v, delta); Draw();
     }
 
     private MeshInstance3D? _lode; private float _cut;

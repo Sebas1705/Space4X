@@ -1,0 +1,56 @@
+{
+  "id": "beds", "past": "hearth", "look": "past_hearth",
+  "name": {"en": "The beds we keep made", "es": "Las camas hechas"},
+  "chapters": [
+    { "id": "sheets", "at": "home", "world": true,
+      "name": {"en": "Clean sheets", "es": "Sábanas limpias"},
+      "text": {"en": "The first ones to leave the planet did not strip their beds. Someone at home still makes them every morning, just in case. There are eleven thousand by now. The laundries ask, very politely, who is paying for all this.", "es": "Quienes se fueron primero del planeta dejaron la cama sin deshacer. En casa hay quien la sigue haciendo cada mañana, por si acaso. Ya van once mil. Las lavanderías preguntan, con mucha educación, quién paga todo esto."},
+      "answers": [
+        {"id": "pay", "label": {"en": "Pay for the sheets", "es": "Pagar las sábanas"}, "good": {"effect": "growth", "percent": 4, "days": 2160, "mark": "beds_sheets", "next": "weekend"}, "goodText": {"en": "The budget calls them national monuments, single, with blanket.", "es": "En el presupuesto constan como monumentos nacionales, de noventa, con manta."}},
+        {"id": "let", "label": {"en": "Let the rooms", "es": "Alquilar las habitaciones"}, "good": {"ore": 85000, "mark": "beds_let", "next": "lodger"}, "goodText": {"en": "The lodgers sleep on one side, so as not to take up the whole bed.", "es": "Los inquilinos duermen en un ladito, por no ocupar toda la cama."}}
+      ] },
+    { "id": "weekend", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": {"en": "Only for the weekend", "es": "Solo el fin de semana"},
+      "text": {"en": "One of them has come back for the weekend. He says the bed has shrunk. He has brought forty friends who were born out there and have never seen a staircase that goes down to somewhere old. They would like to see the cellar.", "es": "Uno ha vuelto a pasar el fin de semana. Dice que la cama ha encogido. Trae a cuarenta amistades nacidas allá fuera, que nunca han visto una escalera que baje a un sitio viejo. Quieren conocer el sótano."},
+      "answers": [
+        {"id": "bigger", "label": {"en": "Add a floor to the house", "es": "Añadir una planta a la casa"}, "good": {"effect": "housing", "percent": 8, "days": 2880, "mark": "beds_floor", "next": "knock"}, "goodText": {"en": "It is finished on Sunday night. They have a train on Monday, and miss it on purpose.", "es": "Se termina el domingo por la noche. El lunes tenían tren, y lo pierden adrede."}},
+        {"id": "ask", "label": {"en": "Ask what it is like out there", "es": "Preguntarles cómo es aquello"}, "good": {"insight": 130000, "mark": "beds_told", "next": "knock"}, "goodText": {"en": "They all say it is fine. Then somebody opens a jar of plum jam, and they tell us everything.", "es": "Dicen que muy bien. Entonces alguien abre un tarro de mermelada de ciruela y nos lo cuentan todo."}}
+      ] },
+    { "id": "lodger", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": {"en": "To whoever sleeps here", "es": "A quien duerma aquí"},
+      "text": {"en": "Postcards keep arriving for the beds. They are not addressed to anybody by name, only to the third window on the left. The lodgers have been answering them for years. They know all about the weather on worlds they could not find on a map.", "es": "No paran de llegar postales para las camas. No traen nombre, solo la tercera ventana por la izquierda. Los inquilinos llevan años contestándolas. Se saben el tiempo que hace en mundos que no sabrían señalar en un mapa."},
+      "answers": [
+        {"id": "post", "label": {"en": "Open a post office on the landing", "es": "Abrir una estafeta en el rellano"}, "good": {"power": 125000, "mark": "beds_post", "next": "knock"}, "goodText": {"en": "It has one window. The queue is mostly people who want to hear the others read aloud.", "es": "Tiene una sola ventanilla. Casi toda la cola va a oír cómo leen los demás en voz alta."}},
+        {"id": "album", "label": {"en": "Bind the postcards in a book", "es": "Encuadernar las postales"}, "good": {"insight": 125000, "mark": "beds_told", "next": "knock"}, "goodText": {"en": "Read in order, they are a very good map with a lot of rain in it.", "es": "Leídas por orden son un mapa buenísimo en el que llueve mucho."}}
+      ] },
+    { "id": "knock", "from": 12, "to": 15, "at": "home", "world": true,
+      "name": {"en": "A knock from below", "es": "Llaman desde abajo"},
+      "text": {"en": "We have been building upwards for so long that nobody knows where the ground floor is. This morning somebody knocked on a cellar floor. From underneath. Three knocks, a pause, and what sounded like somebody wiping their shoes.", "es": "Llevamos tanto tiempo construyendo hacia arriba que nadie sabe dónde está la planta baja. Esta mañana han llamado al suelo de un sótano. Desde abajo. Tres golpes, una pausa y algo que sonó a limpiarse los zapatos."},
+      "answers": [
+        {"id": "open", "odds": 70, "label": {"en": "Lift the floor", "es": "Levantar el suelo"}, "good": {"insight": 190000, "mark": "beds_below", "next": "hall"}, "goodText": {"en": "It is the old street. There is a tram stop, and four people at it who say it cannot be long now.", "es": "Es la calle vieja. Hay una parada de tranvía y cuatro personas que dicen que ya no puede tardar."}, "bad": {"ore": 70000, "unrest": 4, "mark": "beds_draught", "next": "hall"}, "badText": {"en": "There is nobody, only a draught. It has been in every flat by the evening, and it does not wipe its shoes.", "es": "No hay nadie, solo corriente. Por la tarde ya ha pasado por todos los pisos, y sin limpiarse los zapatos."}},
+        {"id": "count", "label": {"en": "Count the floors again", "es": "Volver a contar las plantas"}, "good": {"effect": "build", "percent": 7, "days": 2880, "mark": "beds_count", "next": "hall"}, "goodText": {"en": "There are six more than on the plans. In one of them they have been voting by themselves.", "es": "Hay seis más que en los planos. En una llevaban tiempo votando por su cuenta."}}
+      ] },
+    { "id": "hall", "from": 14, "to": 18, "at": "home", "world": true,
+      "name": {"en": "Suitcases in the hall", "es": "Maletas en el recibidor"},
+      "text": {"en": "Half of the young people have a suitcase standing in the hall. None of them wants to be the first out of the door. They have been saying goodbye since Tuesday. The soup has gone cold twice.", "es": "La mitad de la juventud tiene la maleta en el recibidor. Nadie quiere ser el primero en salir por la puerta. Llevan despidiéndose desde el martes. La sopa se ha enfriado dos veces."},
+      "recall": [
+        {"mark": "beds_sheets", "en": "In every suitcase there is a folded sheet, still warm from the iron.", "es": "En cada maleta hay una sábana doblada, todavía caliente de la plancha."},
+        {"mark": "beds_below", "en": "The four from the tram stop have come up to see them off.", "es": "Han subido a despedirlos los cuatro de la parada del tranvía."} ],
+      "answers": [
+        {"id": "read", "needs": "beds_told", "label": {"en": "Tell them how it is out there", "es": "Contarles cómo es aquello"}, "good": {"people": 4000, "insight": 140000, "mark": "beds_known", "next": "last"}, "goodText": {"en": "They listen to the part about the rain. Most of them go back for an umbrella, and then they go.", "es": "Escuchan la parte de la lluvia. Casi todos vuelven a por un paraguas, y entonces se van."}},
+        {"id": "soup", "label": {"en": "Warm the soup a third time", "es": "Calentar la sopa por tercera vez"}, "good": {"effect": "stability", "percent": 5, "days": 2880, "mark": "beds_soup", "next": "last"}, "goodText": {"en": "Nobody leaves on an empty stomach. Nobody leaves on a full one either, not before a nap.", "es": "Con el estómago vacío no se va nadie. Con el estómago lleno tampoco, no sin una siesta."}},
+        {"id": "carry", "label": {"en": "Carry the cases down for them", "es": "Bajarles las maletas"}, "good": {"ore": 190000, "mark": "beds_cases", "next": "last"}, "goodText": {"en": "Most of what is in them turns out to be stones from the garden. We put up a wall with the ones they leave.", "es": "Casi todo lo que llevan son piedras del jardín. Con las que se dejan levantamos un muro."}}
+      ] },
+    { "id": "last", "from": 15, "to": 18, "at": "home", "world": true,
+      "name": {"en": "The last bed", "es": "La última cama"},
+      "text": {"en": "Of eleven thousand beds one is left that nobody has slept in. The woman who made it every morning has died. She was a hundred and four. Today at seven, for the first time, the bed is not made, and the whole street has come up to look at it.", "es": "De las once mil camas queda una en la que no ha dormido nadie. La mujer que la hacía cada mañana ha muerto. Tenía ciento cuatro años. Hoy a las siete, por primera vez, la cama está sin hacer, y toda la calle ha subido a verla."},
+      "recall": [
+        {"mark": "beds_let", "en": "Three generations of lodgers have learnt to walk past it on tiptoe.", "es": "Tres generaciones de inquilinos han aprendido a pasar por delante de puntillas."},
+        {"mark": "beds_known", "en": "There is a postcard on the pillow. It says that it is raining, and that they are fine.", "es": "En la almohada hay una postal. Dice que llueve y que están bien."} ],
+      "answers": [
+        {"id": "turn", "needs": "beds_sheets", "label": {"en": "Make it, one street at a time", "es": "Hacerla por turnos, calle a calle"}, "good": {"effect": "growth", "percent": 9, "people": 4000}, "goodText": {"en": "The rota is full for sixty years. On the third night somebody is asleep in it, with their boots on. Nobody wakes them.", "es": "El turno está completo para sesenta años. A la tercera noche hay alguien dormido, con las botas puestas. Nadie le despierta."}},
+        {"id": "roof", "label": {"en": "Build around it, higher than ever", "es": "Construir alrededor, más alto que nunca"}, "good": {"effect": "housing", "percent": 14}, "goodText": {"en": "The room stays where it is. The rest of the city goes up around it like dough.", "es": "La habitación se queda donde está. El resto de la ciudad sube alrededor como una masa."}},
+        {"id": "window", "label": {"en": "Open the window and air the room", "es": "Abrir la ventana y ventilar"}, "good": {"effect": "stability", "percent": 8}, "goodText": {"en": "The sheet goes out of the window and over the roofs. It is seen in four districts. We all sleep better.", "es": "La sábana sale por la ventana y sobrevuela los tejados. La ven en cuatro distritos. Todos dormimos mejor."}}
+      ] }
+  ]
+}

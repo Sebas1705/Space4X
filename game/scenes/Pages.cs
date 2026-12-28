@@ -99,6 +99,7 @@ public partial class Main
         if (!known) { p.Note(T("unknown")); if (me!.Alive) p.Buttons(Try(T("do.survey", v.Terms!.SurveyDays), CommandKind.Survey, id, icon: "survey")); }
         else if (me is { Alive: true } && s.Owner < 0) p.Buttons(Try(T("do.claim", C.Rules.ClaimCost / 1000, C.Rules.ClaimDays), CommandKind.Claim, id, icon: "claim"));
 
+        PastHere(p, v, s);
         foreach (var g in v.Fleets.Where(f => f.From == id && f.To == id).GroupBy(f => f.Owner).OrderBy(g => g.Key))
         {
             p.Text(T("fleet", Empire(v, g.Key), g.Sum(f => f.Ships[0]), g.Sum(f => f.Ships[1]), g.Sum(f => f.Ships[2]), g.Min(f => f.Supply)), Looks.Of(g.Key).Lightened(.2f)); if (g.Key != v.Human) continue;
@@ -114,8 +115,8 @@ public partial class Main
             var on = me?.Projects.FirstOrDefault(x => x.Kind == ProjectKind.Colonize && x.Target == planet);
             if (on is not null) p.Bar(T("proj.Colonize", on.DaysLeft), "", 1 - on.DaysLeft / (double)Math.Max(1, on.Days), Good);
             else if (w.Habitability < (me?.Life.Least ?? C.Rules.MinHabitability)) p.Note(T("hostile"));
-            else if (mine && w.Habitability < C.Rules.MinHabitability) { p.Note(T("harsh")); p.Buttons(Try(T("do.colonize", C.Rules.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize")); }
-            else if (mine) p.Buttons(Try(T("do.colonize", C.Rules.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize"));
+            else if (mine && w.Habitability < C.Rules.MinHabitability) { p.Note(T("harsh")); p.Buttons(Try(T("do.colonize", v.Terms!.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize")); }
+            else if (mine) p.Buttons(Try(T("do.colonize", v.Terms!.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize"));
         }
     }
 
@@ -336,6 +337,7 @@ public partial class Main
             p.Being(kin.Id, e.Id, own ? 170 : 110); p.Text(T("rule." + kin.Trait), Skin.Gold, own ? 17 : 15); if (own) { p.Note(SpeciesTexts.Rule(C, e.Species)); RuleNow(p, v, e); }
             if (!own && e.Temper != Temper.None) { p.Text(T("temper.is", TemperTexts.Name(e.Temper)), Skin.Gold); p.Note(T($"temper.{e.Temper}.text")); }
             p.Text(T("state.ruled", StateTexts.Name(e.Rule.State)), Skin.Gold, own ? 17 : 15); p.Note(own ? StateTexts.Now(C, e) : StateTexts.Rule(C, e.Rule.State));
+            p.Text(T("past.of", PastTexts.Name(e.Past.From)), Skin.Gold, own ? 17 : 15); p.Note(own ? PastTexts.Now(C, e) : e.Past.From is { } from ? PastTexts.Rule(C, from) : PastTexts.About(null));
             var taught = Enumerable.Range(0, C.Techs.Length).Where(t => C.SchoolOf[t] >= 0 && e.TechLevels[t] > 0).Select(t => T("tech." + C.Techs[t].Id)).ToArray(); if (taught.Length > 0) p.Note(T("school.theirs", string.Join(", ", taught)));
             if (!own) Crown(p, v, e, false);
             if (e.Work.At >= 0 && e.Id != v.Human) { var at = e.Work; p.Text(T("work.theirs", SystemName(v.Seed, at.At), at.Stage, C.Rules.WorkStages), at.Stage >= C.Rules.WorkStages - 2 ? Bad : Skin.Gold); if (at.Open) p.Text(T("work.open.left", WorkTexts.Years(at.OpenDays), Empire(v, e.Id)), Bad); if (v.Me is { Alive: true } && at.Asks(v.Human)) p.Buttons(new Act(T("leave", Empire(v, e.Id)), () => OpenLeave(e.Id), On: true, Icon: "threshold")); p.Buttons(new Act(T("work.see"), () => See(at.At), Icon: "threshold")); }

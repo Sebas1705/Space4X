@@ -22,7 +22,7 @@ public partial class Menu : Glass
     /// <summary>The species that is chosen has changed.</summary>
     public event Action<int>? Met;
     public int Species => _species;
-    private int _species, _state, _systems = 100, _rivals = 3;
+    private int _species, _state, _past, _systems = 100, _rivals = 3;
 
     private readonly Audio _audio;
     public Menu(Content content, Audio audio) : base(new VBoxContainer(), 24, dark: .70f)
@@ -57,6 +57,8 @@ public partial class Menu : Glass
         p.Note(Texts.Get("traits", Sign(s.Growth), Sign(s.Food), Sign(s.Ore), Sign(s.Power), Sign(s.Insight)));
         p.Title(Texts.Get("state.choose")); p.Cards(0, [.. _content.States.Select((x, i) => (States.Model(x.Id), StateTexts.Name(x.Id), Texts.Get($"state.{x.Id}.text"), new[] { new Act(Texts.Get("state.take"), () => { _state = i; Refresh(); }, On: _state == i) }))]);
         p.Text(StateTexts.Rule(_content, (State)_state)); p.Note(StateTexts.Also(_content, (State)_state));
+        var from = (Past)_past; p.Title(Texts.Get("past.choose")); p.Cards(0, [.. _content.Pasts.Select((x, i) => (Pasts.Model(x.Id), PastTexts.Name(x.Id), PastTexts.About(x.Id), new[] { new Act(Texts.Get("past.take"), () => { _past = i; Refresh(); }, On: _past == i) }))]);
+        p.Text(PastTexts.Rule(_content, from)); if (PastTexts.Also(_content, from) is { Length: > 0 } also) p.Note(also); p.Note(PastTexts.Story(_content, from));
         p.Text(Texts.Get("size")); p.Buttons([.. new[] { 60, 100, 200, 300 }.Select(n => new Act(n.ToString(System.Globalization.CultureInfo.InvariantCulture), () => { _systems = n; Refresh(); }, On: _systems == n))]);
         p.Text(Texts.Get("rivals")); p.Buttons([.. new[] { 1, 2, 3, 5, 7 }.Select(n => new Act(n.ToString(System.Globalization.CultureInfo.InvariantCulture), () => { _rivals = n; Refresh(); }, On: _rivals == n))]);
         p.End(); Met?.Invoke(_species); _seedLabel.Text = Texts.Get("seed.label");
@@ -72,7 +74,7 @@ public partial class Menu : Glass
     private void Go(bool play)
     {
         string text = _seed.Text.Trim(); ulong seed = ulong.TryParse(text, out ulong n) ? n : IntMath.Hash(System.Text.Encoding.UTF8.GetBytes(text));
-        Started?.Invoke(new Setup(seed, _systems, _rivals + 1, play ? _species : 0, play ? _state : 0), play);
+        Started?.Invoke(new Setup(seed, _systems, _rivals + 1, play ? _species : 0, play ? _state : 0, FirstPast: play ? _past : Setup.AnyPast), play);
         _seed.Text = (GD.Randi() % 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 }

@@ -201,7 +201,7 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
     {
         var e = w.Empires[me]; var r = w.Content.Rules; int least = w.MinHabitability(me);
         long ore = e.Stock[(int)Res.Ore];
-        if (ore >= r.ColonizeCost && (e.Stock[(int)Res.Food] > 20_000 || w.EatsOre(e.Species)) && World.Count(e, ProjectKind.Colonize) == 0)
+        if (ore >= w.ColonizeCost(me) && (e.Stock[(int)Res.Food] > 20_000 || w.EatsOre(e.Species)) && World.Count(e, ProjectKind.Colonize) == 0)
         {
             int best = -1;
             for (int p = 0; p < w.Planets.Count; p++)
@@ -245,7 +245,7 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
             else
             {
                 if (c.Policy != (int)Policy.Direct) Do(w, CommandKind.SetGovernor, i);
-                long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += (long)c.Facilities[f] * w.Content.Facilities[f].Jobs;
+                long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += w.JobsAt(c, f);
                 if (w.FreeSites(c) > 0 && !w.LeaveWild(c) && !c.Queue.Exists(o => !o.Ship) && c.Population >= jobs)
                     Do(w, CommandKind.BuildFacility, i, w.Content.FacilityFor[(int)w.Wanted(me, Balanced, c).Resource]);
             }
@@ -258,7 +258,7 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
         var e = w.Empires[me];
         bool war = Array.IndexOf(e.AtWar, true) >= 0 || (w.SwarmUp && !Selfish(w));
         long room = w.Storage(me); bool full = e.Stock[(int)Res.Ore] > room / 2; // a full store is better spent on ships
-        long navy = Strength(w, me), wanted = (400_000L + colonies * 200_000L) * (war ? 2 : 1) * (full ? 2 : 1) * Its(w).Navy / 100;
+        long navy = Strength(w, me), wanted = (400_000L + colonies * 200_000L) * (war ? 2 : 1) * (full ? 2 : 1) * Its(w).Navy / 100 * (w.Comes(me, Past.Closed) ? 150 : 100) / 100; // whoever keeps ships for little keeps many
         if (w.Crews(me) is { Room: > 0 } crews) wanted = Math.Max(wanted, crews.Room * (long)w.Content.Ships[0].Cost / w.Content.Ships[0].Size); // ships that work at home pay for themselves
         long reserve = war ? 0 : 200_000;
         if (navy >= wanted || e.Income[(int)Res.Power] < 1500 || e.Stock[(int)Res.Power] < 40_000 || e.Stock[(int)Res.Ore] < reserve + w.Content.Ships[0].Cost) return;

@@ -1,0 +1,56 @@
+{
+  "id": "crate", "past": "convoy", "look": "past_convoy",
+  "name": {"en": "The crate nobody claimed", "es": "La caja que nadie reclamó"},
+  "chapters": [
+    { "id": "list", "at": "home", "world": true,
+      "name": {"en": "One crate too many", "es": "Sobra una caja"},
+      "text": {"en": "We finished unloading the convoy this morning. It has only taken us a generation. Everything on the list has been ticked. One crate is left on the quay that is not on the list. It says THIS SIDE UP on all six sides.", "es": "Esta mañana hemos terminado de descargar el convoy. Solo hemos tardado una generación. Toda la lista está tachada. En el muelle queda una caja que no sale en la lista. Pone ESTE LADO HACIA ARRIBA en las seis caras."},
+      "answers": [
+        {"id": "store", "label": {"en": "Put it in the warehouse", "es": "Guardarla en el almacén"}, "good": {"ore": 85000, "mark": "crate_store", "next": "hum"}, "goodText": {"en": "There is not a corner free. We build a corner.", "es": "No queda ni un rincón libre. Construimos un rincón."}},
+        {"id": "sit", "label": {"en": "Leave it where it is and sit on it", "es": "Dejarla ahí y sentarse encima"}, "good": {"effect": "stability", "percent": 4, "days": 2160, "mark": "crate_bench", "next": "queue"}, "goodText": {"en": "It is exactly the right height. By evening it is where people arrange to meet.", "es": "Tiene justo la altura buena. Por la tarde ya es el sitio donde se queda la gente."}}
+      ] },
+    { "id": "hum", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": {"en": "The warm corner", "es": "El rincón caliente"},
+      "text": {"en": "The night porter says that the crate is warm. He has been drying his socks on it for some years, and has only mentioned it because it has begun to hum the song that the convoy used to sing when it changed drivers.", "es": "El portero de noche dice que la caja está caliente. Lleva unos años secando en ella los calcetines, y solo lo cuenta porque ha empezado a tararear la canción con la que el convoy cambiaba de conductor."},
+      "answers": [
+        {"id": "sing", "label": {"en": "Sing it the second verse", "es": "Cantarle la segunda estrofa"}, "good": {"insight": 130000, "mark": "crate_song", "next": "roll"}, "goodText": {"en": "It waits politely until we have finished. Then it corrects two words.", "es": "Espera con educación a que acabemos. Después corrige dos palabras."}},
+        {"id": "heat", "label": {"en": "Run the heating off it", "es": "Enchufarle la calefacción"}, "good": {"power": 130000, "mark": "crate_heat", "next": "roll"}, "goodText": {"en": "Eleven streets are warm that winter. They all smell a little of socks.", "es": "Ese invierno once calles están calentitas. Todas huelen un poco a calcetín."}}
+      ] },
+    { "id": "queue", "from": 8, "to": 11, "at": "home", "world": true,
+      "name": {"en": "Behind the crate", "es": "Detrás de la caja"},
+      "text": {"en": "Somebody sat down behind the crate to wait for a friend, and somebody else behind them. The queue now goes round the harbour. Nobody can say what it is for. It moves up one place every day, and those at the front look very pleased.", "es": "Alguien se sentó detrás de la caja a esperar a un amigo, y otra persona detrás. La cola da ya la vuelta al puerto. Nadie sabe para qué es. Avanza un puesto al día, y los de delante parecen contentísimos."},
+      "answers": [
+        {"id": "join", "label": {"en": "Join the queue", "es": "Ponerse a la cola"}, "good": {"people": 3000, "mark": "crate_queue", "next": "roll"}, "goodText": {"en": "Those who come off the ships see a queue and get into it. That is how they find us.", "es": "Quien baja de un barco ve una cola y se pone. Así es como nos encuentran."}},
+        {"id": "sell", "label": {"en": "Sell tea along the queue", "es": "Vender té a lo largo de la cola"}, "good": {"ore": 130000, "mark": "crate_tea", "next": "roll"}, "goodText": {"en": "By the second lap the tea has a queue of its own. It is the shorter of the two.", "es": "A la segunda vuelta el té tiene su propia cola. Es la más corta de las dos."}}
+      ] },
+    { "id": "roll", "from": 12, "to": 15, "at": "home", "world": true,
+      "name": {"en": "The crate has moved", "es": "La caja se ha movido"},
+      "text": {"en": "The crate is not where it was. It has gone forty paces towards the launch pads. There are no marks on the ground. It has taken the porter's stool along, and a little further on we find the porter, asleep on it.", "es": "La caja no está donde estaba. Ha avanzado cuarenta pasos hacia las pistas de despegue. No hay marcas en el suelo. Se ha llevado el taburete del portero, y un poco más allá está el portero, dormido en él."},
+      "answers": [
+        {"id": "push", "odds": 70, "label": {"en": "Help it along", "es": "Echarle una mano"}, "good": {"reveal": 6, "insight": 90000, "mark": "crate_push", "next": "lid"}, "goodText": {"en": "On the pad it settles down with a sigh. From there one can see a piece of sky that is on none of our maps.", "es": "En la pista se acomoda con un suspiro. Desde allí se ve un trozo de cielo que no sale en nuestros mapas."}, "bad": {"ore": 70000, "unrest": 4, "mark": "crate_foot", "next": "lid"}, "badText": {"en": "It moves back on to a minister's foot. It will not say sorry until Thursday.", "es": "Retrocede y le pisa el pie a un ministro. No pide perdón hasta el jueves."}},
+        {"id": "wheels", "label": {"en": "Put wheels on it", "es": "Ponerle ruedas"}, "good": {"effect": "speed", "percent": 9, "days": 2880, "mark": "crate_wheels", "next": "lid"}, "goodText": {"en": "It does not use them. Everything around it does.", "es": "Ella no las usa. Todo lo de alrededor, sí."}}
+      ] },
+    { "id": "lid", "from": 14, "to": 18, "at": "home", "world": true,
+      "name": {"en": "There is a lid", "es": "Tiene tapa"},
+      "text": {"en": "A cleaner has found the lid. It was on the seventh side. Under it lies a list in the handwriting of the convoy: everybody who set out, and beside each name what they were going to do when they arrived. Nobody has done any of it.", "es": "Una limpiadora ha dado con la tapa. Estaba en la séptima cara. Debajo hay una lista con la letra del convoy: toda la gente que salió y, junto a cada nombre, lo que iba a hacer al llegar. Nadie ha hecho nada de eso."},
+      "recall": [
+        {"mark": "crate_song", "en": "It hums while we read. At some names it goes up a third.", "es": "Tararea mientras leemos. En algunos nombres sube una tercera."},
+        {"mark": "crate_store", "en": "The corner we built for it is on the list. It had been thought of.", "es": "El rincón que le construimos está en la lista. Lo habían previsto."} ],
+      "answers": [
+        {"id": "aloud", "needs": "crate_queue", "label": {"en": "Read it out to the queue", "es": "Leérsela a la cola"}, "good": {"people": 4500, "mark": "crate_names", "next": "far", "effect": "growth", "percent": 5, "days": 2520}, "goodText": {"en": "At each name somebody says: here. For a good many of them it is a great-grandchild.", "es": "A cada nombre alguien dice: presente. En muchos casos es una bisnieta."}},
+        {"id": "start", "label": {"en": "Do the first ten things on it", "es": "Hacer las diez primeras cosas"}, "good": {"effect": "build", "percent": 8, "days": 2880, "mark": "crate_ten", "next": "far"}, "goodText": {"en": "There is a lighthouse, a bakery, and a man who is to be told that he was right.", "es": "Hay un faro, una panadería y un señor a quien decirle que tenía razón."}},
+        {"id": "own", "label": {"en": "Write a list of our own", "es": "Escribir la nuestra"}, "good": {"insight": 185000, "mark": "crate_ours", "next": "far"}, "goodText": {"en": "It is shorter than theirs, and has more soup in it.", "es": "Es más corta que la suya y sale más sopa."}}
+      ] },
+    { "id": "far", "from": 15, "to": 18, "at": "home", "world": true,
+      "name": {"en": "This side out", "es": "Este lado hacia fuera"},
+      "text": {"en": "Overnight the words on the crate have changed. All six sides now say NOT HERE EITHER. The people on the quay read it, look at each other, and begin to roll up their coats. They do not seem sad. Somebody is counting children.", "es": "Esta noche han cambiado las letras de la caja. Ahora pone AQUÍ TAMPOCO en las seis caras. La gente del muelle lo lee, se mira y empieza a enrollar los abrigos. No parece triste. Alguien cuenta a los niños."},
+      "recall": [
+        {"mark": "crate_wheels", "en": "The wheels are pointing at the pad.", "es": "Las ruedas apuntan a la pista."},
+        {"mark": "crate_bench", "en": "The place on the quay where it stood is still worn smooth by people sitting.", "es": "En el muelle, el hueco donde estuvo sigue pulido de tanto sentarse."} ],
+      "answers": [
+        {"id": "list", "needs": "crate_ours", "label": {"en": "Put our list in it and send it ahead", "es": "Meter nuestra lista y mandarla delante"}, "good": {"effect": "supply", "percent": 18}, "goodText": {"en": "It is waiting for us on every world we come to, a little to the left of where we land.", "es": "Nos espera en cada mundo al que llegamos, un poco a la izquierda de donde aterrizamos."}},
+        {"id": "go", "label": {"en": "Go on, with the whole household", "es": "Seguir, con la casa a cuestas"}, "good": {"effect": "housing", "percent": 12}, "goodText": {"en": "It turns out that everything folds. It had been designed to.", "es": "Resulta que todo se pliega. Estaba pensado para eso."}},
+        {"id": "stay", "label": {"en": "Cross out NOT and stay", "es": "Tachar TAMPOCO y quedarse"}, "good": {"effect": "stability", "percent": 8}, "goodText": {"en": "HERE, it says. The crate thinks about it and stops humming. Then it is a table.", "es": "AQUÍ, pone. La caja se lo piensa y deja de tararear. A partir de entonces es una mesa."}}
+      ] }
+  ]
+}

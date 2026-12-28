@@ -62,7 +62,7 @@ public sealed partial class World
     public long Foresters(Colony c)
     {
         if (Planets[c.Planet].Ground != (int)Ground.Jungle) return 0;
-        long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += (long)c.Facilities[f] * Content.Facilities[f].Jobs;
+        long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += JobsAt(c, f);
         return Math.Clamp(c.Population - jobs, 0, Math.Max(0, FreeSites(c)) * (long)R.ForestPeople);
     }
 

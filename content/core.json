@@ -103,6 +103,13 @@
     { "id": "ledger", "creed": "horizon", "amount": 10, "price": 0, "gifts": [ { "effect": "power", "percent": 6 }, { "effect": "shipCost", "percent": -20 } ] },
     { "id": "watch", "creed": "blade", "amount": 100, "price": 10, "gifts": [ { "effect": "shipCost", "percent": 10 }, { "effect": "insight", "percent": -5 } ] }
   ],
+  "pasts": [
+    { "id": "hearth", "size": 27, "people": 15000, "amount": 15, "deepen": 2, "price": 0, "known": 0, "ships": [0, 0, 0], "gifts": [ { "effect": "settle", "percent": -33 } ] },
+    { "id": "cradles", "size": 13, "people": 12000, "amount": 6, "deepen": 2, "price": 15, "known": 0, "ships": [0, 0, 0], "gifts": [] },
+    { "id": "convoy", "size": 15, "people": 16000, "amount": 50, "deepen": 0, "price": 0, "known": 0, "ships": [0, 0, 0], "gifts": [ { "effect": "settle", "percent": 80 }, { "effect": "housing", "percent": 25 }, { "effect": "siteCost", "percent": 15 }, { "effect": "insight", "percent": 6 } ] },
+    { "id": "ember", "size": 18, "people": 11000, "amount": 1200, "deepen": 160, "price": 0, "known": 3, "ships": [0, 0, 0], "gifts": [ { "effect": "growth", "percent": -10 }, { "effect": "insight", "percent": -6 } ] },
+    { "id": "closed", "size": 18, "people": 12000, "amount": 60, "deepen": 0, "price": 0, "known": 0, "ships": [6, 0, 0], "gifts": [ { "effect": "bastion", "percent": 25 }, { "effect": "shipCost", "percent": 10 }, { "effect": "insight", "percent": -6 } ] }
+  ],
   "motions": [
     { "id": "openRoads", "amount": 40, "days": 7200 },
     { "id": "sharedArchives", "amount": 12, "days": 7200 },
@@ -130,7 +137,7 @@
     "systemUpkeep": 800, "colonyBaseOre": 3000, "storageBase": 1000000, "storagePerColony": 150000, "foodPerPop": 1000, "growthPerMille": 6, "minHabitability": 40, "natureLow": 85, "natureHigh": 125, "harshHigh": 110, "heatReach": 3, "forestLeave": 60, "forestPeople": 2000, "forestPercent": 80, "techCostPerColonyPercent": 6, "techLast": 16,
     "commandWidth": 40, "firePercent": 25, "coverPercent": 25, "systemSupply": 40, "supplyDays": 120, "siegeBase": 30000, "truceDays": 3600, "maxWarDays": 1800, "defenderPercent": 125, "hungerPerMille": 3,
     "dominationPercent": 55,
-    "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13, "findDeck": 11, "storyDeck": 11, "storiesAtOnce": 3, "storyYear": 6, "storyPercent": 60,
+    "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13, "findDeck": 11, "storyDeck": 11, "storiesAtOnce": 3, "pastYear": 3, "storyYear": 6, "storyPercent": 60,
     "pactDay": 1800, "tradePerColony": 2200, "trustStart": 20, "trustDays": 5400, "warLossPercent": 40, "warLossMin": 4,
     "workTechs": 34, "workStages": 5, "workInsight": 36000, "workOre": 1000000, "workPartnerPercent": 15, "workAnchors": 3, "anchorJumps": 2, "workPower": 600000, "leaveDays": 360, "leavePace": 8, "leaveInsight": 5, "leaveRegard": 15, "holdDays": 2160, "schoolLevel": 2, "practicePercent": 35,
     "regionJumps": 4, "regionVoices": 2, "regionMonths": 36, "regionBase": 9, "regionMood": 80, "regionApart": 45, "regionPride": 50, "regionAsk": 40, "regionLast": 75, "regionPause": 2160, "regionDays": 360, "regionGuard": 10, "regionMilitia": 20, "regionExample": 10, "regionGrudge": 30, "precedentWeight": 40, "precedentMonths": 200, "precedentLevy": 25,

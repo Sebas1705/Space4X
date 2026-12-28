@@ -8,8 +8,8 @@ public static class Env
 {
     public static string ContentJson { get; } = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content", "core.json"));
     public static Content Content { get; } = Host.SimHost.LoadContent();
-    /// <summary>A world where every empire is a Ledger, the state that touches the fewest rules, so that a test of something else measures only that.</summary>
-    public static World New(ulong seed = 1, int systems = 40, int empires = 2) => Alike(new(Content, new Setup(seed, systems, empires)));
+    /// <summary>A world without pasts where every empire is a Ledger, the state that touches the fewest rules, so that a test of something else measures only that.</summary>
+    public static World New(ulong seed = 1, int systems = 40, int empires = 2) => Alike(new(Content, new Setup(seed, systems, empires, FirstPast: Setup.NoPasts)));
     /// <summary>All empires ruled in the same way.</summary>
     public static World Alike(this World w, State state = State.Ledger) { foreach (var e in w.Empires) { e.State = (int)state; e.Temper = 0; } return w; }
     public static World Played(int days, ulong seed = 1, int systems = 60, int empires = 3) => Game.Play(new World(Content, new Setup(seed, systems, empires)), Game.Bots(empires), days);
@@ -28,7 +28,7 @@ public static class Env
 public class DeterminismTests
 {
     // The same number must come out on Windows and Linux. Update it only when a change of rules or content is intended.
-    private const ulong Golden = 0x1ACA5775F0FDDC9E;
+    private const ulong Golden = 0x1BAAFDB325E3F363;
 
     [Fact] public void Golden_game_has_the_expected_checksum() => Assert.Equal(Golden.ToString("X16"), Env.Played(60 * 360, 12345, 100, 4).Checksum().ToString("X16"));
 
@@ -130,7 +130,7 @@ public class GalaxyTests
         Parallel.For(1, 1001, new ParallelOptions { MaxDegreeOfParallelism = 4 }, seed =>
         {
             int empires = 1 + seed % 8, systems = empires * 4 + seed % 90;
-            var w = new World(Env.Content, new Setup((ulong)seed, systems, empires));
+            var w = new World(Env.Content, new Setup((ulong)seed, systems, empires, FirstPast: Setup.NoPasts));
             Assert.Equal(systems, w.Systems.Count); Assert.Equal(empires, w.Systems.Count(s => s.Owner >= 0));
             Assert.All(w.Jumps(0), d => Assert.True(d < 99));
             for (int i = 0; i < systems; i++) Assert.All(w.Systems[i].Lanes, v => { Assert.NotEqual(i, v); Assert.Contains(i, w.Systems[v].Lanes); });
@@ -140,7 +140,7 @@ public class GalaxyTests
     }
 
     [Theory, InlineData(0, 1), InlineData(100, 0), InlineData(100, 17), InlineData(15, 4), InlineData(2001, 2)]
-    public void Impossible_setups_are_refused(int systems, int empires) => Assert.Throws<ArgumentException>(() => new World(Env.Content, new Setup(1, systems, empires)));
+    public void Impossible_setups_are_refused(int systems, int empires) => Assert.Throws<ArgumentException>(() => new World(Env.Content, new Setup(1, systems, empires, FirstPast: Setup.NoPasts)));
 }
 
 public class CommandTests
@@ -459,7 +459,7 @@ public class HostTests
 
     [Fact] public void Orders_of_the_player_work_while_paused_and_refusals_are_reported()
     {
-        using var h = new Host.SimHost(new Setup(5, 60, 3), 0); int next = h.Current.Lanes.Select(l => l.A == h.Current.Me!.Capital ? l.B : l.B == h.Current.Me.Capital ? l.A : -1).First(x => x >= 0);
+        using var h = new Host.SimHost(new Setup(5, 60, 3, FirstPast: Setup.NoPasts), 0); int next = h.Current.Lanes.Select(l => l.A == h.Current.Me!.Capital ? l.B : l.B == h.Current.Me.Capital ? l.A : -1).First(x => x >= 0);
         var claim = new Command(CommandKind.Claim, 0, next); h.Focus(next); Wait(() => h.Current.Options.ContainsKey(claim)); Assert.Equal(Refusal.None, h.Current.Can(claim));
         h.Submit(claim); Wait(() => h.Current.Me!.Projects.Length == 1); Assert.Equal(Refusal.Busy, h.Current.Can(claim));
         h.Submit(claim); Wait(() => !h.Refused.IsEmpty); Assert.True(h.Refused.TryDequeue(out var r)); Assert.Equal(Refusal.Busy, r.Refusal);
@@ -482,7 +482,7 @@ public class HostTests
 
     [Fact] public void A_find_pauses_the_game_asks_and_tells_what_came_of_it()
     {
-        using var h = new Host.SimHost(new Setup(5, 60, 3, 2), 0, Duties.Survey); h.Speed = 4; Wait(() => !h.Alerts.IsEmpty && h.Speed == 0);
+        using var h = new Host.SimHost(new Setup(5, 60, 3, 2, FirstPast: Setup.NoPasts), 0, Duties.Survey); h.Speed = 4; Wait(() => !h.Alerts.IsEmpty && h.Speed == 0);
         Assert.True(h.Alerts.TryDequeue(out var e)); Assert.Equal(EventKind.Found, e.Kind); Wait(() => h.Current.Me!.Finds.Any(f => f.System == e.A && f.Open)); int day = h.Current.Day, last = h.Content.Finds[e.B].Choices.Length - 1;
         var answer = new Command(CommandKind.Decide, 0, e.A, last); Assert.Equal(Refusal.None, h.Current.Can(answer)); h.Submit(answer); Wait(() => h.Alerts.Any(a => a.Kind == EventKind.Decided && a.A == e.A));
         Wait(() => h.Current.News.Any(n => n.Kind == EventKind.Decided)); Assert.Equal(day, h.Current.Day); Assert.All(h.Current.News, n => Assert.False(string.IsNullOrWhiteSpace(Host.Texts.News(h.Current, n)))); h.Resume(); Assert.Equal(4, h.Speed);
@@ -491,7 +491,7 @@ public class HostTests
 
     [Fact] public void A_find_that_waits_is_asked_again_before_its_time_is_over()
     {
-        using var h = new Host.SimHost(new Setup(5, 60, 3, 2), 0, Duties.Survey); h.Speed = 4; Wait(() => !h.Alerts.IsEmpty && h.Speed == 0); Assert.True(h.Alerts.TryPeek(out var e)); h.Delegate(Duties.Survey, false);
+        using var h = new Host.SimHost(new Setup(5, 60, 3, 2, FirstPast: Setup.NoPasts), 0, Duties.Survey); h.Speed = 4; Wait(() => !h.Alerts.IsEmpty && h.Speed == 0); Assert.True(h.Alerts.TryPeek(out var e)); h.Delegate(Duties.Survey, false);
         for (int i = 0; i < 20 && h.Alerts.Count(a => a.Kind == EventKind.Found && a.A == e.A) < 2; i++) { h.Resume(); Wait(() => h.Speed == 0); }
         Assert.Equal(Host.SimHost.LastCallDays, h.Current.Me!.Finds.Single(f => f.System == e.A).DaysLeft); Assert.DoesNotContain(h.Alerts, a => a.Kind == EventKind.Decided && a.A == e.A);
         h.Resume(); Wait(() => h.Alerts.Any(a => a.Kind == EventKind.Decided && a.A == e.A)); Assert.Equal(h.Content.Finds[e.B].Choices.Length - 1, h.Alerts.First(a => a.Kind == EventKind.Decided && a.A == e.A).B % 100 / 2);

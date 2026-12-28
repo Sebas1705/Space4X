@@ -97,7 +97,7 @@ public static class Guide
         if (!Has(Duties.Expand))
         {
             int world = Enumerable.Range(0, v.Planets.Length).Where(p => v.Planets[p].Colony < 0 && v.Planets[p].Habitability >= least && v.Systems[v.Planets[p].System] is { SiegeBy: < 0 } s && s.Owner == id).OrderByDescending(p => v.Planets[p].Habitability * v.Planets[p].Size).FirstOrDefault(-1);
-            if (me.Colonies < 2 && !settling && world >= 0 && ore >= rules.ColonizeCost) yield return new("colonize", Ask.Order, Do(CommandKind.Colonize, world), Args: Place(v.Planets[world].System));
+            if (me.Colonies < 2 && !settling && world >= 0 && ore >= v.Terms!.ColonizeCost) yield return new("colonize", Ask.Order, Do(CommandKind.Colonize, world), Args: Place(v.Planets[world].System));
             bool more = me.Systems + busy < 3 || (me.Colonies < 2 && !settling && world < 0 && me.Systems < 8);
             int system = Next(v, c, least); if (more && busy == 0 && powered && ore >= rules.ClaimCost && system >= 0) yield return new("claim", Ask.Order, Do(CommandKind.Claim, system), Args: Place(system));
             if ((me.Systems >= 3 || late && system < 0) && (me.Colonies >= 2 || settling || late && world < 0)) yield return new("expand", Ask.Hand, Hand: Duties.Expand);
@@ -167,7 +167,7 @@ public static class Guide
         if (me.Work.At >= 0) return new("wait.work", Ask.Wait, Part: (me.Work.Stage + me.Work.Percent / 100.0) / c.Rules.WorkStages, Args: [me.Work.Stage, c.Rules.WorkStages]);
         if (me.Enemies.Length > 0) return new("wait.war", Ask.Wait, Args: Texts.Empire(v, me.Enemies[0]));
         if (me.Colonies < 3 && me.Projects.Where(p => p.Kind is ProjectKind.Claim or ProjectKind.Colonize).OrderBy(p => p.DaysLeft).FirstOrDefault() is { } p) return new("wait." + p.Kind, Ask.Wait, Part: 1 - Of(p.DaysLeft, p.Days), Args: p.DaysLeft);
-        if (me.Colonies < 2) return new("wait.ore", Ask.Wait, Part: Of(me.Stock[(int)Res.Ore], c.Rules.ColonizeCost));
+        if (me.Colonies < 2) return new("wait.ore", Ask.Wait, Part: Of(me.Stock[(int)Res.Ore], v.Terms!.ColonizeCost));
         if (me.Systems < 3 && (v.Duties & Duties.Expand) == 0) return new("wait.claim", Ask.Wait, Part: Of(me.Stock[(int)Res.Ore], c.Rules.ClaimCost));
         if (me.Techs >= c.Rules.WorkTechs && !v.WayKnown) return new("wait.way", Ask.Wait);
         return new("wait.goal", Ask.Wait, Part: Of(me.Techs, c.Rules.WorkTechs), Args: [Math.Min(me.Techs, c.Rules.WorkTechs), c.Rules.WorkTechs]);

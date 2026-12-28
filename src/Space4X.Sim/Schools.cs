@@ -51,7 +51,7 @@ public sealed partial class World
     public long Bill(int empire)
     {
         long n = 0; foreach (var s in Systems) if (s.Owner == empire) n += R.SystemUpkeep;
-        foreach (var f in Fleets) if (f.Owner == empire) for (int t = 0; t < f.Ships.Length; t++) n += (long)f.Ships[t] * Content.Ships[t].Upkeep;
+        foreach (var f in Fleets) if (f.Owner == empire) for (int t = 0; t < f.Ships.Length; t++) n += (long)f.Ships[t] * Content.Ships[t].Upkeep * Kept(empire, f.System) / 100;
         return n * (100 - Bonus(empire, Effect.Lanes)) / 100;
     }
     /// <summary>Ore that one system without colonies brings in a month.</summary>
@@ -59,8 +59,8 @@ public sealed partial class World
 
     private void Harvest(int id)
     {
-        int each = SystemHarvest(id); if (each == 0) return;
-        foreach (var s in Systems) if (s.Owner == id && s.SiegeBy < 0 && !s.Planets.Exists(p => Planets[p].Colony >= 0)) Gain(Empires[id], Res.Ore, each);
+        int each = SystemHarvest(id), echo = Echoes(id); if (each == 0 && echo == 0) return;
+        foreach (var s in Systems) if (s.Owner == id && s.SiegeBy < 0 && !s.Planets.Exists(p => Planets[p].Colony >= 0)) { Gain(Empires[id], Res.Ore, each); Gain(Empires[id], Res.Insight, echo); }
     }
 
     /// <summary>Wrecks of both sides, for whoever has a fleet at the battle and knows how to use them.</summary>

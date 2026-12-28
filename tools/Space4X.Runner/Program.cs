@@ -34,6 +34,7 @@ public static class Program
             case "leaders": return Leading.Report(seed, games, years, systems, empires, threads, content);
             case "glow": return Leading.Glows(seed, games, years, systems, empires, threads, content);
             case "people": return Table.Report(seed, games, years, systems, empires, threads, content);
+            case "pasts": return Remembering.Report(content, seed, games, args.Contains("--years") ? years : 80, systems, empires, threads);
             case "states": return Ruling.Report(seed, games, years, systems, empires, threads, content);
             case "bargains": return Dealing.Report(seed, games, years, systems, empires, threads, content);
             case "tempers": return Dispositions.Report(seed, games, years, systems, empires, threads, content);
@@ -41,7 +42,7 @@ public static class Program
             case "natures": return Building.Report(content, Building.Plain(Path.Combine(AppContext.BaseDirectory, "content", "core.json")), seed, games, args.Contains("--years") ? years : 80, systems, empires, threads);
             case "ends": return Ending.Report(seed, games, years, threads, content);
             case "sounds": return Listening.Report(args.SkipWhile(a => a != "--out").Skip(1).FirstOrDefault(), seed, games);
-            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, ships, finds, peace, research, schools, regions, species, bench, sounds, guide, leaders, glow, people, states, bargains, tempers, seat, stories, natures, ends. Options: --games --years --systems --empires --seed --threads, and for guide --without step,step"); return 2;
+            default: Console.Error.WriteLine("Modes: run, delegation, fleets, banners, ships, finds, peace, research, schools, regions, species, bench, sounds, guide, leaders, glow, people, states, pasts, bargains, tempers, seat, stories, natures, ends. Options: --games --years --systems --empires --seed --threads, and for guide --without step,step"); return 2;
         }
 
         int Run()
