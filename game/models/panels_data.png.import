@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmsu8r61u4365"
-path="res://.godot/imported/panels_rough.png-433f730a25dee57eb5273a472dc2fd7d.ctex"
+uid="uid://14ry0mctpe30"
+path="res://.godot/imported/panels_data.png-f9b13834a9e64baf892388b41282212b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/panels_rough.png"
-dest_files=["res://.godot/imported/panels_rough.png-433f730a25dee57eb5273a472dc2fd7d.ctex"]
+source_file="res://models/panels_data.png"
+dest_files=["res://.godot/imported/panels_data.png-f9b13834a9e64baf892388b41282212b.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
