@@ -1,6 +1,8 @@
 # What is missing
 
-Second rule of the owner: keep comparing with Stellaris, the reference of the genre, and close the gaps that matter. We compare what a player can do, never names, texts, numbers or art.
+Versions on this page up to 0.27.0 are those of the prototype, before the first public version: prototype 0.27.0 became 0.1.0.
+
+Second rule of the owner: keep comparing with Stellaris, the reference of the genre, and close the gaps that matter. We compare what a player can do, never names, texts, numbers or art. Stellaris is a trademark of its owner, who has nothing to do with this game.
 How to use this page: take the first open row, write how it will be measured, build it, measure it, update the row and look again at the reference.
 
 | # | Gap | Today | Done when | State |

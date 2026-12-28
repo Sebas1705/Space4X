@@ -20,4 +20,5 @@
 - After changing looks: take pictures with `--tour` and look at them. Models come from `tools/models/build.py`; change the program, never the `.glb`.
 - The guide (`src/Space4X.Host/Guide.cs`) must stay enough to play: after changing rules, orders or pages run the runner mode `guide` and the self-check parts `guide` and `guide-sizes`. It finds buttons by `Act.Order` and `Act.Hand`.
 - Sounds and music are made by `src/Space4X.Sound`; add no audio files. A new order or event needs a cue in `Cues.cs` and an entry in `Hearing.cs`. After changing sounds: runner mode `sounds` with several seeds, and the self-check part `sound`. Tests on the owner's PC must be silent: `--audio-driver Dummy`.
+- Releases: follow `docs/RELEASE.md`. Tags and releases need the OK of the owner.
 - Commits: short imperative subject, conventional commits, no trailers.

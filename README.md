@@ -1,11 +1,31 @@
-# Space4X (working title)
+# Space4X
 
-An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
-Names, factions, rules, numbers and art are our own.
+[![CI](https://github.com/Sebas1705/Space4X/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebas1705/Space4X/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Sebas1705/Space4X?include_prereleases)](https://github.com/Sebas1705/Space4X/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**State: 0.27.0, playable prototype.** The galaxy and its systems are a living 3D world. You choose where your people come from, and run one empire against bots, by hand or with those you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake, fly to whoever shines most and show that there is a way out of the galaxy: then the end begins. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
+An original space strategy game (the name is provisional): explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
+Names, factions, rules, numbers and art are our own. In English and Spanish.
 
-## Run it
+![A battle at a star, with a board that says who is winning](docs/images/battle.jpg)
+
+| ![The galaxy with its empires](docs/images/galaxy.jpg) | ![A desert world and what it asks for](docs/images/world.jpg) |
+| --- | --- |
+
+## Download
+
+Get it for Windows 10 or later (64 bits) from the [latest release](https://github.com/Sebas1705/Space4X/releases/latest):
+
+- `Space4X-…-windows-setup.exe` installs it for you alone, without an administrator.
+- `Space4X-…-windows.zip` needs no installation: unpack it and open `Space4X.exe`.
+
+The files are not signed, so Windows may warn you: "More info" and "Run anyway". `SHA256SUMS` lets you check the download. The game never goes online, and your saves are in `%APPDATA%\Space4X`.
+
+## State
+
+**0.1.0, a first public base.** The galaxy and its systems are a living 3D world. You choose where your people come from, and run one empire against bots, by hand or with those you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake, fly to whoever shines most and show that there is a way out of the galaxy: then the end begins. A guide shows new players what to do next. A card in the game asks players what bored them.
+
+Bots have played thousands of games to balance it, but hardly any person has, and it was only measured on one fast PC. Saves may stop working from one version to the next.
+
+## Build it
 
 You need the .NET SDK in `global.json` and Godot 4.8 (.NET edition).
 
@@ -14,7 +34,7 @@ dotnet test -c Release                                             # rules, save
 dotnet run -c Release --project tools/Space4X.Runner -- run --games 100
 dotnet build game && godot --headless --path game --import         # once, and after changing models
 godot --path game                                                  # play
-python tools/package.py --godot <godot>                             # Windows package in artifacts/ (needs the export templates)
+python tools/package.py --godot <godot>                             # zip and installer in artifacts/ (see docs/RELEASE.md)
 godot --path game -- --check --out <folder>                        # interface self-check with screenshots
 godot --path game -- --tour --out <folder>                         # pictures of a real game
 blender -b --factory-startup -P tools/models/build.py -- game/models  # make the models again (Blender 5.3)
@@ -86,4 +106,8 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `src/Space4X.Sound` | Makes every sound and writes the music; no engine and no audio files |
 | `game` | Godot game: `space` (3D views), `sound` (player and mixer), `ui` (widgets), `scenes` (pages, menu, self-check), `shaders`, `models` |
 | `tools` | Headless runner, model builder and hidden-desktop launcher |
-| `docs` | [Measurements](docs/p0-results.md) [what is missing](docs/gaps.md) and [decisions](docs/adr) |
+| `docs` | [Measurements](docs/p0-results.md), [what is missing](docs/gaps.md), [decisions](docs/adr) and [how to release](docs/RELEASE.md). Versions in them up to 0.27.0 are those of the prototype |
+
+## License
+
+[MIT](LICENSE). The fonts Inter and Rajdhani are under the SIL Open Font License, and the packages list the licences of everything inside.

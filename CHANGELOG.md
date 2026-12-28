@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.27.0 - 2026-12-28
+## 0.1.0 - 2026-12-28
+
+The first public version. It is the same game as prototype 0.27.0, and opens its saves.
+
+- An installer for Windows, in English and Spanish. It needs no administrator, and removing the game leaves your saves where they are.
+- The package carries the licences of everything inside.
+
+The game was numbered on its own before it was published. Those versions are below as prototypes, and were never released.
+
+## Prototype 0.27.0 - 2026-12-28
 
 - See who is winning. A board under the battle shows both sides as a tug of war, the ships each has left and has lost, who will win and about when. Press it to look closer.
 - Ships wear the colour of their empire, and so do their shots, their shelters and the fire of a siege.
@@ -11,7 +20,7 @@
 - The eighth empire is now violet instead of grey.
 - Saves of 0.26.0 can be opened.
 
-## 0.26.0 - 2026-12-28
+## Prototype 0.26.0 - 2026-12-28
 
 - Say what a war is for. Ask for two systems of their border, for tribute, or for silence. The war ends the day you have it, and the pages show how near each side is.
 - Every war ends in a treaty. What was signed away can only be taken back in a war for that very system, tribute is paid for 15 years, and whoever was silenced begins no war for 20.
@@ -23,7 +32,7 @@
 - Fixed: an anchor or a ring of the Threshold went on counting after the duskwings had woken in its system.
 - Saves of earlier versions cannot be opened.
 
-## 0.25.0 - 2026-12-28
+## Prototype 0.25.0 - 2026-12-28
 
 - Choose where your people come from. There are five pasts, and each is another start, a rule that lasts the whole game and a story that nobody else lives.
 - Those who stayed have one enormous home that keeps finding room. Two cradles begin with two worlds and suffer if they lose one. The long convoy founds colonies for half the ore. The second time has been here before: empty systems teach it more each year. The closed sky begins with six ships that cost little at home.
@@ -33,7 +42,7 @@
 - Rivals have pasts too, and the galaxy is less alike: in year 80 the figures of an empire tell where it comes from in 7 of 10 cases.
 - Saves of earlier versions cannot be opened.
 
-## 0.24.0 - 2026-12-28
+## Prototype 0.24.0 - 2026-12-28
 
 - Every world has a nature, and rewards one way to build. Seas want a mix, deserts one single work, ice a reactor for every three other facilities, bare rock mines, lava reactors and mines, toxic worlds institutes and gas giants reactors and institutes. Your home world asks for nothing.
 - In a forest people without a facility live off the land: they bring food and insight and need no power, as long as the ground stays wild.
@@ -44,7 +53,7 @@
 - What a world looks like now always says what it is.
 - Saves of earlier versions cannot be opened.
 
-## 0.23.0 - 2026-12-27
+## Prototype 0.23.0 - 2026-12-27
 
 - The end of the game is played. The Threshold can only begin once the duskwings have shown that there is a way out, and it takes 40 to 50 years instead of a hundred.
 - Each of its five stages asks for something else: ore, three anchors in other systems of yours, the leave of the other empires, power, and at last six years with the way open.
@@ -57,14 +66,14 @@
 - Fixed: tall things were cut off in the pages.
 - Saves of earlier versions cannot be opened.
 
-## 0.22.1 - 2026-12-27
+## Prototype 0.22.1 - 2026-12-27
 
 - The guide helps you win friends among the peoples without ships: it asks for teachers first, then gifts, and leaves alone those who have another friend.
 - The guide tells you when a people would join you and when a guardian can be heard, and asks you to pay raiders only when it is worth it.
 - The light of the guide leads to the inhabitants, and in their card the button it means is bright.
 - Fixed: some explanations of the guide showed `{0}` instead of a name.
 
-## 0.22.0 - 2026-12-27
+## Prototype 0.22.0 - 2026-12-27
 
 - The galaxy has inhabitants: peoples without ships, raiders and guardians. Your explorers find them, and nobody can claim their stars.
 - Win the trust of a people with gifts, teachers, a fleet that guards them or silence: each one values something else. Their best friend gets a bonus, and can welcome them with their star and their world.
@@ -76,7 +85,7 @@
 - The guide warns of a raid and tells you when a people would like a gift.
 - Saves of earlier versions cannot be opened.
 
-## 0.21.0 - 2026-12-27
+## Prototype 0.21.0 - 2026-12-27
 
 - Stories that last the whole game: 16 of them, with 99 chapters in English and Spanish. A chapter opens years after the one before, sometimes decades.
 - They remember. A chapter tells what became of your answers, and some answers are only there because of something you did long ago. The card says what and when.
@@ -87,7 +96,7 @@
 - Tall things are no longer cut off in the cards.
 - Saves of earlier versions cannot be opened.
 
-## 0.20.0 - 2026-12-27
+## Prototype 0.20.0 - 2026-12-27
 
 - Your rivals have a character: hunters, traders, oathkeepers, schemers, recluses and reckoners. Each chooses its wars, partners and bargains in its own way, and nobody gets a bonus for it.
 - The first time that your borders touch, the game stops and shows who they are, what they say and what to expect of them.
@@ -100,7 +109,7 @@
 - Fixed: rarely, a model failed to load when many things happened at once.
 - Saves of earlier versions cannot be opened.
 
-## 0.19.0 - 2026-12-27
+## Prototype 0.19.0 - 2026-12-27
 
 - Generosity has a price. Your regions hear what you give to one of them, and the precedent makes all of them want the same and the whole empire pay less.
 - Whoever has given a lot is asked for more ore. A refusal and the years make people forget.
@@ -113,7 +122,7 @@
 - Bots and your adviser weigh the ten years after each answer. They keep nearly all their promises; before, they broke more than half.
 - Saves of earlier versions cannot be opened.
 
-## 0.18.0 - 2026-12-27
+## Prototype 0.18.0 - 2026-12-27
 
 - Bargain with any empire: one thing for one thing. Power, ore, food, a lesson, an empty system, a truce, a pact, peace, a war or a vote.
 - A pair of scales stands between you and the other people and leans as you change the offer. "What is fair?" finds the least that they accept.
@@ -125,7 +134,7 @@
 - 16 new sounds. The guide tells you when it is worth voting.
 - Saves of earlier versions cannot be opened.
 
-## 0.17.0 - 2026-12-27
+## Prototype 0.17.0 - 2026-12-27
 
 - Choose how your empire is ruled, in the menu, beside its species. There are four ways, and each one changes a rule and asks for something in return.
 - The Helm: the talents of your people count for much more, but everybody notices when one of them leaves.
@@ -138,7 +147,7 @@
 - The Velim grow a little more slowly.
 - Saves of earlier versions cannot be opened.
 
-## 0.16.0 - 2026-12-27
+## Prototype 0.16.0 - 2026-12-27
 
 - People run your empire with you. Five chairs open over the first 16 years, and three people with a name, an age, a talent and sometimes a fault want each one.
 - What you do wins or loses their trust, and trust decides how much of their talent you get. They learn, grow old and can leave in anger.
@@ -150,7 +159,7 @@
 - Fixed: going from a system with the hall of a region to another one could stop the picture of the system.
 - Saves of earlier versions cannot be opened.
 
-## 0.15.0 - 2026-12-27
+## Prototype 0.15.0 - 2026-12-27
 
 - A packaged game for Windows: unpack it and double-click `Space4X.exe`. There is nothing to install.
 - Choose the quality of the picture in the menu, or let the game choose what your computer can draw smoothly.
@@ -161,7 +170,7 @@
 - Saves and settings are now in `%APPDATA%\Space4X`. Those of earlier versions are copied there.
 - Saves of 0.14.0 still open.
 
-## 0.14.0 - 2026-12-27
+## Prototype 0.14.0 - 2026-12-27
 
 - A late crisis: around year 100 the duskwings wake, moths of glass that live on starlight and fly to whoever shines most.
 - They drink a star until it is dark. Its colonies make less until it shines again, and a fleet that waits there keeps them from it.
@@ -171,7 +180,7 @@
 - If nobody puts out the nest, they leave after 20 years.
 - Saves of earlier versions cannot be opened.
 
-## 0.13.0 - 2026-12-27
+## Prototype 0.13.0 - 2026-12-27
 
 - A guide for new players: one of your own people looks at your empire, says one thing to do next and why, and a light leads you to the button or the star.
 - First you do each thing once. Then the guide offers you an adviser for it.
@@ -181,7 +190,7 @@
 - The page of an order shows its effect at once, also while the clock runs.
 - Saves of 0.11.0 and 0.12.0 still open.
 
-## 0.12.0 - 2026-12-26
+## Prototype 0.12.0 - 2026-12-26
 
 - The game can be heard: every order and every event has a sound of its own, and so do buttons, pages, the clock and refusals.
 - Each galaxy has music of its own, which it writes while you play. Drums come in when you are at war, and light when somebody builds a Threshold.
@@ -191,7 +200,7 @@
 - The game remembers your volumes and your language.
 - Saves of 0.11.0 still open.
 
-## 0.11.0 - 2026-12-26
+## Prototype 0.11.0 - 2026-12-26
 
 - Each ship has a job now: needles get there first, arcs hit hardest, and aegis shelter the fleet and break sieges.
 - An aegis covers three times its size, and covered ships take 25 % less damage. A third of a fleet is enough to cover it all.
@@ -200,7 +209,7 @@
 - The page of fleets tells the job of each ship and how much of each fleet is sheltered.
 - Saves of earlier versions cannot be opened.
 
-## 0.10.0 - 2026-12-26
+## Prototype 0.10.0 - 2026-12-26
 
 - Raise a banner: choose one of four templates and a size, and your yards build the fleet, replace its losses and send every new ship to it.
 - Give it an order once: wait, guard your border or go on campaign. A war needs about one order a year.
@@ -211,7 +220,7 @@
 - The names on the sky of technologies no longer fail in a very narrow window.
 - Saves of earlier versions cannot be opened.
 
-## 0.9.0 - 2026-12-26
+## Prototype 0.9.0 - 2026-12-26
 
 - Each species has a rule of its own. The Sedari are one mind that never splits but mourns every lost system. The Okhul eat ore. The Velim settle worlds that nobody else wants. The ships of the Tarrow mine while they rest at home.
 - You meet the four species alive in the menu, and the chosen one stands beside it. They are also on the page of empires, with their rule and what it does today.
@@ -221,7 +230,7 @@
 - Governors no longer build farms for people who have left.
 - Saves of earlier versions cannot be opened.
 
-## 0.8.0 - 2026-12-26
+## Prototype 0.8.0 - 2026-12-26
 
 - Colonies far from your capital form regions with a voice. They ask for work, a guard, a lighter levy or a say, and you grant it, bargain, promise or refuse.
 - Promises have a date. Keep them and the region calms down; break them and it will not forget.
@@ -232,7 +241,7 @@
 - The Threshold costs less insight, because regions slow the leader down.
 - Saves of earlier versions cannot be opened.
 
-## 0.7.0 - 2026-12-26
+## Prototype 0.7.0 - 2026-12-26
 
 - Technology is worth choosing: twelve technologies with three strong levels, each one 35 % cheaper while your empire lives through what it is about.
 - Eight of them fork into two schools. You follow one and the other closes for ever. Each school changes a rule, such as drills in empty systems, ore from wrecks or cheaper lessons from those who know more.
@@ -243,7 +252,7 @@
 - The Threshold needs 34 technology levels, and more insight.
 - Saves of earlier versions cannot be opened.
 
-## 0.6.0 - 2026-12-26
+## Prototype 0.6.0 - 2026-12-26
 
 - A second way to win: the Threshold, a ring around one of your stars. It needs 36 technology levels, ore and the insight of your empire for five stages. Partners make it faster.
 - Everybody sees it grow, in its system and on the map. You are warned when a rival has three stages, and taking its star stops it.
@@ -253,7 +262,7 @@
 - The page of research says why it is empty after your empire has fallen.
 - Saves of earlier versions cannot be opened.
 
-## 0.5.0 - 2026-12-26
+## Prototype 0.5.0 - 2026-12-26
 
 - Pacts: two empires trade, open their borders and defend each other. Rivals offer them to you, and form alliances against whoever is too strong.
 - Trade grows with trust and colonies. Golden ways with the freighters of both partners cross the galaxy, and a war or a siege cuts them.
@@ -262,7 +271,7 @@
 - The same bots as before, but a peaceful one now survives and can lead the galaxy.
 - Saves of earlier versions cannot be opened.
 
-## 0.4.0 - 2026-12-26
+## Prototype 0.4.0 - 2026-12-26
 
 - Explorers find things: 23 finds with 2 or 3 answers each, some of them with a risk, and some that lead to another one.
 - A find opens a card with the thing itself in 3D, what each answer costs, its odds and what it brings. The game waits, tells what came of it and goes on at its old speed.
@@ -272,7 +281,7 @@
 - Fixed: an alert could be lost when it reached the screen before the day it told about, the camera went home by itself when a game started before the title had been painted, and the page of empires still promised a victory after the end.
 - Saves of earlier versions cannot be opened.
 
-## 0.3.0 - 2026-12-26
+## Prototype 0.3.0 - 2026-12-26
 
 - The galaxy is a 3D scene: burning stars, the space of each empire, lanes with traffic, fleets of real models, sieges and battles.
 - Go into any system: nine kinds of worlds with clouds, air, moons and rings, city lights that follow the people, stations, yards with the ship being built, freighters, explorers and visible battles.
@@ -281,7 +290,7 @@
 - Double click, wheel or button to go into a system; `Esc` or the wheel to leave it.
 - Bots keep their fleets where they can be supplied: ships without supplies at home fell from 9.8 % to 0.6 %.
 
-## 0.2.0 - 2026-12-24
+## Prototype 0.2.0 - 2026-12-24
 
 - Play an empire: start menu, orders for systems, colonies, research, fleets and diplomacy, warnings and alerts that pause the game.
 - Advisors for seven areas, which can be handed over and taken back at any time.
@@ -289,7 +298,7 @@
 - Autosave, one saved game of your own, and clear messages when a file cannot be read or written.
 - The map draws again only when something changed.
 
-## 0.1.0 - 2026-12-24
+## Prototype 0.1.0 - 2026-12-24
 
 - Deterministic simulation: galaxy, economy, population groups, governors, technology, fleets with supply, sieges, war and peace, domination victory.
 - Saves, replays and checksums.

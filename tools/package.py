@@ -1,32 +1,36 @@
-"""Makes a Windows package of the game: a folder that needs nothing installed, and a zip of it.
+"""Makes the Windows packages of the game: a folder that needs nothing installed, a zip of it, an installer and their checksums.
 
-Usage: python tools/package.py [--godot PATH] [--out FOLDER]
+Usage: python tools/package.py [--godot PATH] [--iscc PATH] [--out FOLDER]
 Godot is the .NET console executable of the version in game/Space4X.Game.csproj, from --godot or the variable GODOT.
-Its export templates must be installed. Nothing is uploaded anywhere.
+Its export templates must be installed. The installer needs Inno Setup 6 (ISCC.exe), from --iscc, the variable ISCC or its usual folders;
+without it only the installer is left out. Nothing is uploaded anywhere.
 """
 import argparse
+import hashlib
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 README = """Space4X {version}
 
-ES  Haz doble clic en Space4X.exe. No hay que instalar nada. Deja todos los archivos juntos en esta carpeta.
+ES  Haz doble clic en Space4X.exe. No necesita nada más. Deja todos los archivos juntos en esta carpeta.
     Si Windows avisa de que no conoce el programa, es porque no lleva firma: "Más información" y "Ejecutar de todas formas".
     Si va lento, abre el menu (Esc) y baja la calidad de imagen.
-    Las partidas y los ajustes se guardan en %APPDATA%\\Space4X. El juego no se conecta a internet.
+    Las partidas y los ajustes se guardan en %APPDATA%\\Space4X, y siguen ahí si desinstalas el juego. El juego no se conecta a internet.
 
-EN  Double-click Space4X.exe. There is nothing to install. Keep all files together in this folder.
+EN  Double-click Space4X.exe. It needs nothing else. Keep all files together in this folder.
     If Windows says that it does not know the program, that is because it is not signed: "More info" and "Run anyway".
     If it is slow, open the menu (Esc) and lower the picture quality.
-    Games and settings are kept in %APPDATA%\\Space4X. The game never goes online.
+    Games and settings are kept in %APPDATA%\\Space4X, and stay there if you uninstall the game. The game never goes online.
 
 ----
+Space4X is copyright (c) 2026 Sebas1705, under the MIT License. The folder "licenses" has it, and those of everything else inside.
 Made with Godot Engine. Copyright (c) 2014-present Godot Engine contributors. Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
 It includes the .NET runtime. Copyright (c) .NET Foundation and Contributors. Both under the MIT License:
 
@@ -44,9 +48,33 @@ THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 """
 
 
+def find_iscc(given: str | None) -> str | None:
+    folders = [os.environ.get(x) for x in ("ProgramFiles(x86)", "ProgramFiles")] + [os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs")]
+    known = [given, os.environ.get("ISCC"), shutil.which("iscc"), *(os.path.join(f, "Inno Setup 6", "ISCC.exe") for f in folders if f)]
+    return next((x for x in known if x and Path(x).is_file()), None)
+
+
+def licences(folder: Path, godot: str, icon: Path) -> bool:
+    """Puts the licences of everything that is inside in the package, and draws the icon of the installer."""
+    to = folder / "licenses"
+    to.mkdir()
+    shutil.copy(ROOT / "LICENSE", to / "Space4X.txt")
+    for f in (ROOT / "game/fonts").glob("*-OFL.txt"):
+        shutil.copy(f, to / f.name)
+    dotnet = Path(os.environ.get("DOTNET_ROOT") or Path(shutil.which("dotnet") or "").resolve().parent)
+    for f in ("LICENSE.txt", "ThirdPartyNotices.txt"):
+        if not (dotnet / f).is_file():
+            print(f"{f} of .NET was not found in {dotnet}.")
+            return False
+        shutil.copy(dotnet / f, to / f"dotnet-{f}")
+    subprocess.run([godot, "--headless", "--script", str(ROOT / "tools/installer/prepare.gd"), "--", str(ROOT / "game/icon.svg"), str(icon), str(to / "Godot.txt")], capture_output=True, cwd=icon.parent)
+    return icon.is_file() and (to / "Godot.txt").is_file()
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--godot", default=os.environ.get("GODOT"))
+    p.add_argument("--iscc")
     p.add_argument("--out", type=Path, default=ROOT / "artifacts")
     a = p.parse_args()
     if not a.godot or not Path(a.godot).is_file():
@@ -65,8 +93,9 @@ def main() -> int:
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
     exe = folder / "Space4X.exe"
+    env = os.environ | {"MSBUILDDISABLENODEREUSE": "1", "UseSharedCompilation": "false", "DOTNET_CLI_USE_MSBUILD_SERVER": "0"}  # helpers that stay alive keep Godot waiting for ever
     for step in (["--import"], ["--export-release", "Windows", str(exe)]):
-        r = subprocess.run([a.godot, "--headless", "--path", str(ROOT / "game"), *step], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        r = subprocess.run([a.godot, "--headless", "--path", str(ROOT / "game"), *step], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
         bad = [x for x in (r.stdout + r.stderr).splitlines() if "ERROR" in x or "error CS" in x]
         if r.returncode or bad:
             print("\n".join(bad[:20]) or r.stdout[-2000:])
@@ -75,6 +104,10 @@ def main() -> int:
         print("The package is not complete. Are the export templates installed?")
         return 1
     (folder / "README.txt").write_text(README.format(version=version), encoding="utf-8-sig", newline="\r\n")
+    icon = Path(tempfile.mkdtemp()) / "space4x.ico"
+    if not licences(folder, a.godot, icon):
+        print("The licences or the icon could not be written.")
+        return 1
     archive = folder.parent / f"{name}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for f in sorted(folder.rglob("*")):
@@ -82,6 +115,22 @@ def main() -> int:
                 z.write(f, Path(name) / f.relative_to(folder))
     size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
     print(f"{folder}  {size / 1e6:.0f} MB\n{archive}  {archive.stat().st_size / 1e6:.0f} MB")
+    made = [archive]
+    iscc = find_iscc(a.iscc)
+    if iscc:
+        setup = folder.parent / f"{name}-setup.exe"
+        setup.unlink(missing_ok=True)
+        r = subprocess.run([iscc, "/Qp", f"/DVersion={version}", f"/DSource={folder}", f"/DOut={folder.parent}", f"/DIcon={icon}", str(ROOT / "tools/installer/space4x.iss")], capture_output=True, text=True, errors="replace")
+        if r.returncode or not setup.is_file():
+            print((r.stdout + r.stderr)[-2000:])
+            return 1
+        made.append(setup)
+        print(f"{setup}  {setup.stat().st_size / 1e6:.0f} MB")
+    else:
+        print("Inno Setup 6 was not found, so there is no installer.")
+    sums = folder.parent / f"Space4X-{version}-SHA256SUMS.txt"
+    sums.write_text("".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in made), encoding="utf-8", newline="\n")
+    print(sums)
     return 0
 
 

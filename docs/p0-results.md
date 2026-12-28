@@ -1,5 +1,7 @@
 # P0 results
 
+Versions on this page up to 0.27.0 are those of the prototype, before the first public version: prototype 0.27.0 became 0.1.0.
+
 Measured on 2026-12-24 on a Ryzen 9 7950X with an RTX 4080 SUPER, Windows 11, .NET 10, Godot 4.8. No modest computer has been tried.
 
 | Criterion | Target | Result |
