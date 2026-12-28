@@ -6,7 +6,7 @@ using Space4X.Host;
 
 namespace Space4X.Game;
 
-/// <summary>Pictures of every model as the cards of the game show them, to judge them side by side. Not part of the usual check.</summary>
+/// <summary>Pictures of every model as the cards of the game show them, to judge them side by side, and whether a lamp burns to a white hole. Not part of the usual check.</summary>
 public partial class Main
 {
     private async Task Gallery()
@@ -21,7 +21,13 @@ public partial class Main
                 var s = new Showcase { Position = new Vector2(i % wide * cell.X, i / wide * cell.Y), CustomMinimumSize = cell - new Vector2(6, 26), Size = cell - new Vector2(6, 26) }; here.AddChild(s); if (beings.Contains(some[i])) s.Meet(some[i], i); else s.Set(some[i], i % 4, wide: true);
                 here.AddChild(new Label { Text = some[i], Position = new Vector2(i % wide * cell.X + 8, (i / wide + 1) * cell.Y - 26) });
             }
-            await Frames(50); await Picture($"gallery-{sheet++:00}"); here.QueueFree(); await Frames(3);
+            await Frames(50); var seen = GetViewport().GetTexture().GetImage(); seen.Convert(Image.Format.Rgb8); byte[] rgb = seen.GetData(); int across = seen.GetWidth();
+            for (int i = 0; i < some.Length; i++)
+            {
+                int white = 0, x0 = (int)(i % wide * cell.X), y0 = (int)(i / wide * cell.Y); for (int y = y0; y < y0 + (int)cell.Y - 30; y++) for (int x = x0; x < x0 + (int)cell.X; x++) { int at = (y * across + x) * 3; if (rgb[at] >= 245 && rgb[at + 1] >= 245 && rgb[at + 2] >= 245) white++; }
+                Expect(white < 150, $"{some[i]} has a white hole of {white} pixels");
+            }
+            await Picture($"gallery-{sheet++:00}"); here.QueueFree(); await Frames(3);
         }
         back.QueueFree();
     }

@@ -16,6 +16,7 @@ from mathutils.bvhtree import BVHTree
 
 PI = math.pi
 MATERIALS = ("hull", "dark", "paint", "glow", "window", "stone", "crystal", "silk", "leaf", "hide", "basalt", "ember", "visor", "wing", "hind", "moth", "fur", "feast", "husk", "web", "lamp")
+PLATES = ("hull", "dark", "paint")  # their colours carry numbers for hull.gdshader
 
 
 class Model:
@@ -23,6 +24,7 @@ class Model:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.name, self.rng, self.objects = name, random.Random(seed), []
         self.materials = {m: bpy.data.materials.new(m) for m in MATERIALS}
+        self.worn, self.chance = bpy.data.materials.new("worn"), random.Random(seed * 7 + 1)
 
     def add(self, bm, material, bevel=0.012, mirror=False, parent=None, name=None):
         """Turns a bmesh into an object. mirror also builds the other side of the ship."""
@@ -143,7 +145,15 @@ class Model:
     def finish(self, folder, far=True, far_triangles=2600):
         """Joins what does not move, darkens the corners and writes the model, and also a light one for the map if it is a ship."""
         select(self.objects)
+        for o in self.objects:  # the bevels are marked with a second material, to know later where paint wears off
+            if o.data.materials[0].name in PLATES:
+                o.data.materials.append(self.worn)
+                for b in [x for x in o.modifiers if x.type == "BEVEL"]:
+                    b.material = 1
         bpy.ops.object.convert(target="MESH")
+        for o in self.objects:
+            if o.data.materials[0].name in PLATES:
+                self.wear(o)
         fixed = {}
         for o in list(self.objects):
             key = (o.parent.name if o.parent else "", o.data.materials[0].name)
@@ -184,7 +194,7 @@ class Model:
         graph = bpy.context.evaluated_depsgraph_get()
         tree = BVHTree.FromObject(o, graph)
         names = [o.data.materials[p.material_index].name for p in o.data.polygons]
-        colours = o.data.color_attributes[0].data
+        colours = o.data.color_attributes["Col"].data
         light = [sum(colours[i].color[0] for i in p.loop_indices) / len(p.loop_indices) for p in o.data.polygons]
         r = o.modifiers.new("skin", "REMESH")
         r.mode, r.voxel_size = "VOXEL", max(o.dimensions) / 110
@@ -204,6 +214,31 @@ class Model:
             for i in p.loop_indices:
                 paint.data[i].color = (light[at], light[at], light[at], 1)
 
+    def wear(self, o):
+        """Marks the ridge of every bevel, where metal shines through, and gives each separate piece a number of its own."""
+        mesh = o.data
+        ridge = [True] * len(mesh.vertices)
+        root = list(range(len(mesh.vertices)))
+
+        def top(i):
+            while root[i] != i:
+                root[i] = root[root[i]]
+                i = root[i]
+            return i
+
+        for p in mesh.polygons:
+            first = top(p.vertices[0])
+            for v in p.vertices:
+                root[top(v)] = first
+                if p.material_index == 0:
+                    ridge[v] = False
+            p.material_index = 0
+        mesh.materials.pop(index=1)
+        edge, piece, number = mesh.attributes.new("edge", "FLOAT", "POINT"), mesh.attributes.new("piece", "FLOAT", "POINT"), {}
+        for i in range(len(mesh.vertices)):
+            edge.data[i].value = float(ridge[i])
+            piece.data[i].value = number.setdefault(top(i), self.chance.random())
+
     def shade(self):
         """Ambient occlusion in the colours of the corners: it gives depth without any texture."""
         scene = bpy.context.scene
@@ -220,6 +255,10 @@ class Model:
                 continue
             select([o])
             bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
+            if o.data.materials[0].name in PLATES and not self.name.endswith("_far"):  # red: how open the corner is, green: worn edge, blue: which piece
+                colours, edge, piece = o.data.color_attributes["Col"].data, o.data.attributes["edge"].data, o.data.attributes["piece"].data
+                for i, loop in enumerate(o.data.loops):
+                    colours[i].color = (colours[i].color[0], edge[loop.vertex_index].value, piece[loop.vertex_index].value, 1)
 
 
 def select(objects):
@@ -743,17 +782,17 @@ MODELS = {f.__name__: f for f in SHIPS + (wreck, relic, probe, crystal) + __impo
 
 
 def textures(folder):
-    """A panel texture that repeats: colour, roughness and normal."""
+    """Panels that repeat: a number for each plate, how deep its surface lies and dirt, and their normals."""
     import numpy as np
 
     n, rng = 1024, np.random.default_rng(3)
-    height, tint, rough = np.ones((n, n)), np.zeros((n, n)), np.zeros((n, n))
+    height, tint = np.ones((n, n)), np.zeros((n, n))
 
     def split(x, y, w, h, depth):
         if depth == 0 or (depth < 4 and rng.random() < 0.18) or min(w, h) < 40:
             height[y : y + h, x : x + 2] = height[y : y + 2, x : x + w] = 0
             height[y + 2 : y + h, x + 2 : x + w] = 0.8 + 0.2 * rng.random()
-            tint[y : y + h, x : x + w], rough[y : y + h, x : x + w] = rng.normal(), rng.normal()
+            tint[y : y + h, x : x + w] = rng.random()
             if rng.random() < 0.35 and w > 50 and h > 50:
                 for i in range(x + 10, x + w - 8, 14):
                     for j in (y + 8, y + h - 9):
@@ -776,10 +815,7 @@ def textures(folder):
         r = np.real(np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * np.exp(-((fx / sx) ** 2) - (fy / sy) ** 2)))
         return r / r.std()
 
-    grime, fine, streak = noise(12, 12), noise(90, 90), noise(120, 5)
-    gap = height < 0.1
-    colour = np.clip(0.66 + 0.05 * tint + 0.035 * grime + 0.03 * streak - 0.35 * gap, 0.04, 1)
-    roughness = np.clip(0.46 + 0.08 * rough + 0.08 * grime + 0.03 * fine + 0.3 * gap, 0.12, 1)
+    dirt = np.clip(0.5 + 0.13 * noise(14, 14) + 0.10 * noise(60, 60) + 0.07 * noise(150, 6), 0, 1)
     dx, dy = (np.roll(height, -1, a) - np.roll(height, 1, a) for a in (1, 0))
     nz = 1 / np.sqrt(1 + (dx * 1.6) ** 2 + (dy * 1.6) ** 2)
 
@@ -792,8 +828,7 @@ def textures(folder):
         image.filepath_raw, image.file_format = f"{folder}/{name}.png", "PNG"
         image.save()
 
-    save("panels_colour", colour, colour, colour)
-    save("panels_rough", roughness, roughness, roughness)
+    save("panels_data", tint, np.clip(height, 0, 1), dirt)
     save("panels_normal", 0.5 - dx * 0.8 * nz, 0.5 - dy * 0.8 * nz, 0.5 + nz * 0.5)
 
 

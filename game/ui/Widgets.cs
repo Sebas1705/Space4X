@@ -106,11 +106,15 @@ public partial class Showcase : SubViewportContainer
     /// <summary>Something has happened to it.</summary>
     public void React(Color c) { _flash.LightColor = c; _react = 1; }
 
+    private static readonly Sky Studio = new() { SkyMaterial = Art.Shade("studio"), RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Quality };
+    /// <summary>Lamps are weaker here than in space, because a card has no halo around them.</summary>
+    private static void Calm(Node3D what) { foreach (var m in Art.Find<MeshInstance3D>(what)) m.SetInstanceShaderParameter("calm", 1f); }
+
     public Showcase()
     {
         Stretch = true; MouseFilter = MouseFilterEnum.Ignore; CustomMinimumSize = new Vector2(0, 104); SizeFlagsHorizontal = SizeFlags.ExpandFill; _niche.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_niche); AddChild(_view); _view.AddChild(_camera); _camera.AddChild(_flash);
-        _view.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.45f, .6f, .9f), AmbientLightEnergy = .7f, TonemapMode = Godot.Environment.ToneMapper.Agx } });
-        _view.AddChild(new DirectionalLight3D { LightEnergy = 2.4f, LightColor = new Color(1, .93f, .82f), RotationDegrees = new Vector3(-35, 40, 0) }); _view.AddChild(new DirectionalLight3D { LightEnergy = 1.1f, LightColor = new Color(.4f, .6f, 1), RotationDegrees = new Vector3(10, 215, 0) });
+        _view.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0, 0, 0, 0), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(.45f, .6f, .9f), AmbientLightEnergy = .5f, TonemapMode = Godot.Environment.ToneMapper.Agx, Sky = Studio, ReflectedLightSource = Godot.Environment.ReflectionSource.Sky } });
+        _view.AddChild(new DirectionalLight3D { LightEnergy = 2.4f, LightColor = new Color(1, .93f, .82f), RotationDegrees = new Vector3(-35, 40, 0), ShadowEnabled = true, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 40, ShadowBlur = 1.2f, ShadowBias = .06f, ShadowNormalBias = 2.5f }); _view.AddChild(new DirectionalLight3D { LightEnergy = 1.1f, LightColor = new Color(.4f, .6f, 1), RotationDegrees = new Vector3(10, 215, 0) });
     }
 
     private bool _alive; private readonly ColorRect _niche = new() { ShowBehindParent = true, MouseFilter = MouseFilterEnum.Ignore, Material = Art.Shade("niche"), Visible = false };
@@ -121,7 +125,7 @@ public partial class Showcase : SubViewportContainer
     /// <summary>A living being: it looks at whoever looks at it.</summary>
     public void Meet(string being, int empire, bool shown = true)
     {
-        _alive = true; Being = being; ((ShaderMaterial)_niche.Material).SetShaderParameter("tint", Looks.Of(empire)); Modulate = new Color(1, 1, 1, shown ? 1 : .6f); if (_key == being + empire) return; _key = being + empire; _sign?.QueueFree(); _sign = null; _halo?.QueueFree(); _halo = null; _calm = 1; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(being, empire));
+        _alive = true; Being = being; ((ShaderMaterial)_niche.Material).SetShaderParameter("tint", Looks.Of(empire)); Modulate = new Color(1, 1, 1, shown ? 1 : .6f); if (_key == being + empire) return; _key = being + empire; _sign?.QueueFree(); _sign = null; _halo?.QueueFree(); _halo = null; _calm = 1; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(being, empire)); Calm(_craft);
         _camera.Fov = 26; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height; _camera.LookAtFromPosition(new Vector3(0, .55f, 9.6f), new Vector3(0, -.04f, 0));
     }
 
@@ -131,14 +135,14 @@ public partial class Showcase : SubViewportContainer
     public void Meet(Space4X.Host.PersonView who, int empire, int facing = 0)
     {
         int age = who.Age / 6; string being = Species[who.Species]; _facing = facing * .55f; _calm = 1 - Mathf.Clamp((who.Age - 30) / 90f, 0, .5f); string key = $"{being}{empire}:{who.Face}:{who.Seat}:{age}"; if (_key == key) return;
-        Meet(being, empire); _key = key; Art.Personal(_craft!, who.Face, who.Age); _time = who.Face % 97; _view.AddChild(_sign = Art.Model(Signs[who.Seat], empire)); float r = Art.Find<MeshInstance3D>(_sign).Max(m => m.GetAabb().Size.Length()) / 2; _sign.Scale = Vector3.One * (.62f / Mathf.Max(.1f, r)); _sign.Position = new Vector3(1.15f, -1.45f, 1.4f); _sign.Thrust = .5f;
+        Meet(being, empire); _key = key; Art.Personal(_craft!, who.Face, who.Age); _time = who.Face % 97; _view.AddChild(_sign = Art.Model(Signs[who.Seat], empire)); Calm(_sign); float r = Art.Find<MeshInstance3D>(_sign).Max(m => m.GetAabb().Size.Length()) / 2; _sign.Scale = Vector3.One * (.62f / Mathf.Max(.1f, r)); _sign.Position = new Vector3(1.15f, -1.45f, 1.4f); _sign.Thrust = .5f;
         _view.AddChild(_halo = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 1.36f, OuterRadius = 1.41f, Rings = 72, RingSegments = 8 }, Position = new Vector3(0, -1.72f, 0), MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = Creeds[(int)who.Creed] * 1.5f }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
     private static readonly string[] Species = ["sedari", "okhul", "velim", "tarrow"];
 
     public void Set(string model, int empire, bool wide = false, float far = 1)
     {
-        _alive = false; Being = ""; if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); _craft.Thrust = .7f; float r = 0, h = 0, low = 0, top = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var own = m.Transform; for (var up = m.GetParent(); up is Node3D n && up != _craft; up = up.GetParent()) own = n.Transform * own; var box = own * m.GetAabb(); low = Mathf.Min(low, box.Position.Y); top = Mathf.Max(top, box.End.Y); var b = m.GetAabb(); h = Mathf.Max(h, Mathf.Max(-b.Position.Y, b.End.Y)); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } if (far > 1) far *= Mathf.Max(1, 1.5f * h / r); float mid = wide ? (low + top) / 2 : 0; if (wide) r = Mathf.Max(r, .82f * (top - low)); _camera.LookAtFromPosition(new Vector3(0, r * .72f * far + mid, r * (wide ? 2.8f : 2.55f) * far), new Vector3(0, mid - r * .05f, 0)); _camera.Fov = 26; _camera.KeepAspect = wide ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
+        _alive = false; Being = ""; if (_key == model + empire) return; _key = model + empire; _craft?.QueueFree(); _view.AddChild(_craft = Art.Model(model, empire)); Calm(_craft); _craft.Thrust = .7f; float r = 0, h = 0, low = 0, top = 0; foreach (var m in Art.Find<MeshInstance3D>(_craft)) { var own = m.Transform; for (var up = m.GetParent(); up is Node3D n && up != _craft; up = up.GetParent()) own = n.Transform * own; var box = own * m.GetAabb(); low = Mathf.Min(low, box.Position.Y); top = Mathf.Max(top, box.End.Y); var b = m.GetAabb(); h = Mathf.Max(h, Mathf.Max(-b.Position.Y, b.End.Y)); r = Mathf.Max(r, Mathf.Max(b.Position.Length(), b.End.Length())); } if (far > 1) far *= Mathf.Max(1, 1.5f * h / r); float mid = wide ? (low + top) / 2 : 0; if (wide) r = Mathf.Max(r, .82f * (top - low)); _camera.LookAtFromPosition(new Vector3(0, r * .72f * far + mid, r * (wide ? 2.8f : 2.55f) * far), new Vector3(0, mid - r * .05f, 0)); _camera.Fov = 26; _camera.KeepAspect = wide ? Camera3D.KeepAspectEnum.Height : Camera3D.KeepAspectEnum.Width;
     }
 
     private Node3D? _wing; private Vector3[] _rest = [];
@@ -149,7 +153,7 @@ public partial class Showcase : SubViewportContainer
         var line = new List<(int Type, bool Here)>(); for (int t = 2; t >= 0; t--) for (int i = 0; i < Mathf.Max(have[t], plan[t]); i++) line.Add((t, i < have[t])); var spare = new Queue<(int Type, bool Here)>(line.OrderByDescending(x => x.Here ? 1 : 0).ThenByDescending(x => x.Type));
         while (spare.TryDequeue(out var s))
         {
-            int row = 0, left = n++; while (left > row * 2) { left -= row * 2 + 1; row++; } var c = Art.Model(Art.Ships[s.Type], empire); c.Scale = Vector3.One * (.42f + .06f * s.Type); c.Thrust = s.Here ? .8f : 0;
+            int row = 0, left = n++; while (left > row * 2) { left -= row * 2 + 1; row++; } var c = Art.Model(Art.Ships[s.Type], empire); Calm(c); c.Scale = Vector3.One * (.42f + .06f * s.Type); c.Thrust = s.Here ? .8f : 0;
             if (!s.Here) foreach (var m in Art.Find<MeshInstance3D>(c)) { if (m.MaterialOverride is null) m.MaterialOverride = Art.Shade("ghost", ("tint", Looks.Of(Mathf.Max(0, empire)).Lightened(.35f))); }
             var at = new Vector3((left - row) * 2.9f, .16f * ((n % 3) - 1), row * 2.6f); rest.Add(at); c.Position = at; _wing.AddChild(c); if (s.Type == 2 && s.Here) { var shell = c.Put(Art.Ball(1, 32), Art.Shade("shell", ("tint", Looks.Of(Mathf.Max(0, empire)).Lightened(.3f)), ("alone", true), ("power", 1.3f))); shell.Scale = new Vector3(3.4f, 2.1f, 3.4f); }
         }

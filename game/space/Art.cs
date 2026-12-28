@@ -67,18 +67,15 @@ public static class Art
         var m = new ShaderMaterial { Shader = s }; foreach (var (k, v) in values) m.SetShaderParameter(k, v); return m;
     }
 
-    private static StandardMaterial3D Plate(Color c, float metal, float scale) => new()
-    {
-        AlbedoColor = c, AlbedoTexture = GD.Load<Texture2D>("res://models/panels_colour.png"), VertexColorUseAsAlbedo = true, Metallic = metal, Roughness = 1, RoughnessTexture = GD.Load<Texture2D>("res://models/panels_rough.png"),
-        RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Red, NormalEnabled = true, NormalTexture = GD.Load<Texture2D>("res://models/panels_normal.png"), NormalScale = .8f, Uv1Triplanar = true, Uv1Scale = Vector3.One * scale,
-        TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
-    };
+    private static ShaderMaterial Rock(Color low, Color mid, Color dust, float scale, float layers, float shine) => Shade("rock", ("grain", Grain(false)), ("bumps", Grain(true)), ("low", low), ("mid", mid), ("dust", dust), ("scale", scale), ("layers", layers), ("shine", shine));
+
+    private static ShaderMaterial Plate(Color tint, float scale, params (string, Variant)[] more) => Shade("hull", [("plates", GD.Load<Texture2D>("res://models/panels_data.png")), ("bumps", GD.Load<Texture2D>("res://models/panels_normal.png")), ("tint", tint), ("scale", scale), .. more]);
 
     /// <summary>The colour of an empire glows a little, so that its ships are known in the dark too.</summary>
-    private static StandardMaterial3D Livery(int empire) { var m = Plate(Looks.Of(empire), .1f, .7f); m.EmissionEnabled = true; m.Emission = Looks.Deep(empire); m.EmissionEnergyMultiplier = .35f; return m; }
+    private static ShaderMaterial Livery(int empire) => Plate(Looks.Of(empire), .7f, ("glow", Looks.Deep(empire)), ("glowing", .35f), ("bare", 0f), ("variety", .6f));
 
     /// <summary>The plates of the hulls take the colour of their empire too, and catch it at the edges: grey ships all look the same.</summary>
-    private static StandardMaterial3D Coat(int empire) { var m = Plate(new Color(.74f, .76f, .80f).Lerp(Looks.Deep(empire), .85f), .15f, .55f); m.EmissionEnabled = true; m.Emission = Looks.Deep(empire); m.EmissionEnergyMultiplier = .18f; m.RimEnabled = true; m.Rim = .6f; m.RimTint = .9f; return m; }
+    private static ShaderMaterial Coat(int empire) => Plate(new Color(.74f, .76f, .80f).Lerp(Looks.Deep(empire), .85f), .55f, ("glow", Looks.Deep(empire)), ("glowing", .28f), ("bare", 0f), ("rim", 1f), ("metal", .05f), ("age", .35f));
 
     private static NoiseTexture2D Grain(bool bumps) => new()
     {
@@ -94,12 +91,12 @@ public static class Art
         var key = (part, part is "paint" or "coat" ? empire : 0); if (Metals.TryGetValue(key, out var m)) return m;
         return Metals[key] = part switch
         {
-            "hull" => Plate(new Color(.78f, .80f, .84f), .35f, .55f), "dark" => Plate(new Color(.20f, .21f, .25f), .5f, .8f), "paint" => Livery(empire), "coat" => Coat(empire),
-            "stone" => new StandardMaterial3D { AlbedoColor = new Color(.52f, .45f, .36f), VertexColorUseAsAlbedo = true, Roughness = .9f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.3f, Uv1Triplanar = true, Uv1Scale = Vector3.One * .9f },
+            "hull" => Plate(new Color(.56f, .60f, .66f), .55f), "dark" => Plate(new Color(.17f, .18f, .21f), .8f, ("metal", .75f), ("bare", .35f), ("rough", .38f)), "paint" => Livery(empire), "coat" => Coat(empire),
+            "stone" => Rock(new(.22f, .165f, .125f), new(.47f, .385f, .30f), new(.66f, .60f, .52f), .9f, 1, .05f),
             "crystal" => new StandardMaterial3D { AlbedoColor = new Color(.30f, .85f, .95f, .82f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always, Metallic = .15f, Roughness = .06f, RimEnabled = true, Rim = 1, RimTint = .2f, EmissionEnabled = true, Emission = new Color(.10f, .55f, .80f), EmissionEnergyMultiplier = .9f },
-            "basalt" => new StandardMaterial3D { AlbedoColor = new Color(.34f, .33f, .37f), VertexColorUseAsAlbedo = true, Roughness = .75f, Metallic = .25f, AlbedoTexture = Grain(false), NormalEnabled = true, NormalTexture = Grain(true), NormalScale = 1.6f, Uv1Triplanar = true, Uv1Scale = Vector3.One * 1.3f, RimEnabled = true, Rim = .5f, RimTint = .4f },
-            "ember" => Light(new Color(1.7f, .30f, .03f)), "silk" => Shade("silk"), "wing" or "hind" => Shade("wing", ("hind", part == "hind")), "moth" => Shade("moth"), "fur" => Shade("moth", ("fur", 1f)), "feast" => Shade("moth", ("feast", 1f)), "husk" => Shade("husk"), "web" => Shade("husk", ("web", 1f)), "lamp" => Shade("husk", ("lamp", 1f)), "visor" => new StandardMaterial3D { AlbedoColor = new Color(.62f, .85f, 1, .16f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .04f, Metallic = .1f, MetallicSpecular = 1, RimEnabled = true, Rim = 1, RimTint = .1f }, "leaf" => Living(new Color(.42f, .62f, .24f), .62f, new Color(.10f, .20f, .03f), .35f), "hide" => Living(new Color(.62f, .36f, .28f), .55f, new Color(.20f, .06f, .03f), .25f),
-            "glow" => Light(new Color(1.6f, 3.2f, 5.5f)), _ => Light(new Color(2.0f, 1.45f, .85f)),
+            "basalt" => Rock(new(.085f, .08f, .095f), new(.24f, .23f, .26f), new(.42f, .40f, .41f), 1.3f, .25f, .14f),
+            "ember" => Shade("lamp", ("tint", new Vector3(1.7f, .20f, .015f)), ("blaze", new Vector3(3.2f, .16f, .01f)), ("core", .15f)), "silk" => Shade("silk"), "wing" or "hind" => Shade("wing", ("hind", part == "hind")), "moth" => Shade("moth"), "fur" => Shade("moth", ("fur", 1f)), "feast" => Shade("moth", ("feast", 1f)), "husk" => Shade("husk"), "web" => Shade("husk", ("web", 1f)), "lamp" => Shade("husk", ("lamp", 1f)), "visor" => new StandardMaterial3D { AlbedoColor = new Color(.62f, .85f, 1, .16f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .04f, Metallic = .1f, MetallicSpecular = 1, RimEnabled = true, Rim = 1, RimTint = .1f }, "leaf" => Living(new Color(.42f, .62f, .24f), .62f, new Color(.10f, .20f, .03f), .35f), "hide" => Living(new Color(.62f, .36f, .28f), .55f, new Color(.20f, .06f, .03f), .25f),
+            "glow" => Shade("lamp"), _ => Shade("lamp", ("tint", new Vector3(1.5f, .95f, .42f)), ("blaze", new Vector3(4.6f, 2.26f, .70f)), ("core", .5f)),
         };
     }
 
@@ -154,6 +151,7 @@ public static class Art
             if (!made.TryGetValue(old, out var own))
             {
                 made[old] = own = (Material)old.Duplicate(); if (own is StandardMaterial3D skin) { skin.AlbedoColor = Own(skin.AlbedoColor); skin.Emission = Own(skin.Emission); skin.Backlight = Own(skin.Backlight); }
+                else if (part == "basalt" && own is ShaderMaterial rock) foreach (string k in new[] { "low", "mid", "dust" }) rock.SetShaderParameter(k, Own((Color)rock.GetShaderParameter(k)));
                 else if (own is ShaderMaterial silk) { silk.SetShaderParameter("tint", Own(new Color(.62f, .58f, .95f), .75f)); silk.SetShaderParameter("inner", Own(new Color(.34f, .26f, .95f), .75f)); }
             }
             m.SetSurfaceOverrideMaterial(i, own);

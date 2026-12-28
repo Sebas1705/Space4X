@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+
+- Ships, stations and buildings look built: bare metal beside paint, worn edges, dirt in the corners, and stone with layers and cracks.
+- Portraits and cards have shadows and reflections, and their lamps keep their colour instead of burning white.
+
 ## 0.2.0 - 2026-12-28
 
 - The game tells you in the menu when there is a new version. A card shows what it brings and whether your saved games will open in it.

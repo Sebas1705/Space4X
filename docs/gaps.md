@@ -33,7 +33,7 @@ How to use this page: take the first open row, write how it will be measured, bu
 | 24 | A past of your own | Five pasts with another start, a rule that grows with the years and a story of their own | In year 80 the figures of an empire tell which past it has | **Closed in 0.25.0** (ADR 30): in year 80 the figures alone tell the past in 69, 71 and 75 % of the empires, 20 % by chance. In year 50 only in 57 %. No person has played it yet |
 | 25 | Wars that leave a mark | Three things to ask for in a war, treaties that hold, ruins that heal and wrecks that stay | Less than 25 % go back | **Closed in 0.26.0** (ADR 31): 14, 20 and 15 % go back, 31 to 35 % before. Around 58 systems change hands in a game. No person has played it yet |
 | 26 | Battles that can be read | Ships, shots and shelters in the colour of their empire, a front that moves, and a board that says who is winning | Five seconds are enough to see who is winning, within 16.6 ms a frame | **Closed in 0.27.0** (ADR 32): an eye that only knows colours is right in 44 of 48 battles after five seconds, 22 before, and in all 32 with clear odds. 5 ms a frame with 665 ships, on a fast card. No person has judged it yet |
-| 27 | Light and matter | One soft grey for every hull, no shadows, lamps that burn white ([study](models-study.md)) | In the gallery no lamp is a white hole and the metals of a hull can be told apart; within 1 ms more a frame in the huge battle | Open |
+| 27 | Light and matter | Bare metal, worn paint, dirt and layered stone, a shadow and reflections in the cards, lamps that keep their colour ([study](models-study.md)) | In the gallery no lamp is a white hole and the metals of a hull can be told apart; within 1 ms more a frame in the huge battle | **Closed** (ADR 34): burnt white in 3 of 84 models, 46 before; 5.9 ms a frame against 6.4; battles read as before, 81 of 96. No person has judged it yet |
 | 28 | Ships of their own | Four peoples share seven models | An eye that sees only grey outlines at the size of a battle names the people in 90 % of the ships, and still tells the three classes apart | Open |
 | 29 | Peoples that are alive | Stiff pieces that turn, and two faces that cannot be read | Bodies bend without seams, and a person tells calm from anger in the four faces | Open. The last half needs a person |
 | 30 | The plain ones | Scrap, truce, vote, vaults and bastions look like symbols | None is the plainest of its page in the gallery | Open |
@@ -42,4 +42,4 @@ Not planned: ship designer, espionage, tactical combat, multiplayer.
 
 The figures of the column "Today" were measured on 0.2.0, except rows 1 to 26, which describe 0.27.0.
 
-Open: rows 27 to 30, from the study of the models, and the half of row 14 that needs a person and a modest PC.
+Open: rows 28 to 30, from the study of the models, and the half of row 14 that needs a person and a modest PC.
