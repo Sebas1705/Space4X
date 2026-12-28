@@ -127,7 +127,7 @@
   "rules": {
     "daysPerMonth": 30, "startOre": 400000, "startPower": 300000, "startFood": 300000, "startPops": 12000,
     "surveyDays": 60, "claimDays": 150, "claimCost": 75000, "colonizeDays": 300, "colonizeCost": 200000, "colonyPops": 1000,
-    "systemUpkeep": 800, "colonyBaseOre": 3000, "storageBase": 1000000, "storagePerColony": 150000, "foodPerPop": 1000, "growthPerMille": 6, "minHabitability": 40, "techCostPerColonyPercent": 6, "techLast": 16,
+    "systemUpkeep": 800, "colonyBaseOre": 3000, "storageBase": 1000000, "storagePerColony": 150000, "foodPerPop": 1000, "growthPerMille": 6, "minHabitability": 40, "natureLow": 85, "natureHigh": 125, "harshHigh": 110, "heatReach": 3, "forestLeave": 60, "forestPeople": 2000, "forestPercent": 80, "techCostPerColonyPercent": 6, "techLast": 16,
     "commandWidth": 40, "firePercent": 25, "coverPercent": 25, "systemSupply": 40, "supplyDays": 120, "siegeBase": 30000, "truceDays": 3600, "maxWarDays": 1800, "defenderPercent": 125, "hungerPerMille": 3,
     "dominationPercent": 55,
     "findPercent": 33, "signalPercent": 35, "studyDays": 90, "findDays": 360, "findGrowthPercent": 13, "findDeck": 11, "storyDeck": 11, "storiesAtOnce": 3, "storyYear": 6, "storyPercent": 60,

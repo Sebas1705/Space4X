@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Space4X.Tests;
 
+[Collection("Host")] // the language of the texts is shared
 public class ThresholdTests
 {
     private static World New()

@@ -3,7 +3,7 @@
 An original space strategy game: explore, claim, build and fight across a galaxy that keeps running fast and that you can really delegate.
 Names, factions, rules, numbers and art are our own.
 
-**State: 0.23.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake, fly to whoever shines most and show that there is a way out of the galaxy: then the end begins. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
+**State: 0.24.0, playable prototype.** The galaxy and its systems are a living 3D world. You run one empire against bots, by hand or with the people you appoint, or you watch the bots. They have talents, creeds and quarrels of their own. Explorers find things that ask for a decision, and some of them begin stories that go on for the whole game. Peoples without ships, raiders and guardians live between the empires. Far regions ask, bargain and leave. Empires bargain with each other, and a Moot votes on laws that bind them all. Around year 100 the duskwings wake, fly to whoever shines most and show that there is a way out of the galaxy: then the end begins. A guide shows new players what to do next. `tools/package.py` makes a Windows package that needs nothing installed, and a card in the game asks players what bored them. People have not balanced it yet, and nobody new has played it.
 
 ## Run it
 
@@ -33,6 +33,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 - Some finds begin a **story**. Its next chapter comes years later and remembers what you did: some answers are only there because of something you chose decades before. **News** keeps every story, to read it again from the beginning.
 - Somebody may live at a star. Peoples without ships give a bonus to their best friend and may join you, raiders rob whoever is rich and unguarded, and guardians let you in once you have listened to them. Speak with them from the page of their system.
 - A technology costs less while your empire lives through what it is about. Eight of them let you follow one of two schools at their second level, and the other one closes for ever.
+- Every world but your home has a **nature** and rewards one way to build: a sea wants a mix, a desert one single work, ice a reactor for every three others, a forest to be left standing. The page of its system says what it asks for, before you settle and after, and each button to build or take down says what the world would think of it. Great works grow on the worlds that agree with you.
 - Choose one of four species in the menu. Each one has a rule of its own, which the page **Empires** explains.
 - Choose how your empire is ruled in the menu too. The page **Council** says what that does today, and lets you change it when you are at peace.
 - Colonies four or more jumps from your capital form regions. Listen to them in the card that opens or in **Colonies**: a region that is refused too often warns once and then leaves with all its worlds. The others hear what you give: the **precedent** makes all of them want more and the whole empire pay less, until they forget.
@@ -55,6 +56,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `stories` | Do at least 3 new cards appear in every decade until year 120, and are less than half of the cards of a second game known? |
 | `dwellers` | Do at least 80 % of the empires do something about the inhabitants before year 50, and gain or lose something real? Does it cost to ignore them? |
 | `ends` | Does each way to win take at least 20 % of the games in 60 and in 100 systems, and do less than 60 years pass from the first stone to the end? |
+| `natures` | Can you tell the kind of a gentle world from its facilities alone, in at least 70 % of the colonies and 30 points more often than with worlds that are all alike? |
 | `peace` | Does an empire that never attacks win about its share of the games (15–35 % of 100, with 4 empires)? |
 | `research` | Is random research clearly worse than a good choice in year 50? |
 | `schools` | Are both schools of every pair chosen in at least 15 % of the cases? |

@@ -28,7 +28,7 @@ public static class Cues
         new("ui.step", Hand.Glass, [12, 19, 24], .09, Answer * .7, .12),
         new("ui.dive", Hand.Pluck, [0], 0, Quiet * 1.4, .1, Rush(300, 2400, .9)), new("ui.rise", Hand.Pluck, [7], 0, Quiet * 1.4, .1, Rush(2400, 300, .9, side: .05)),
         // Orders: work rings like metal, science like glass, ships like horns, and words like voices
-        new("order.SetGovernor", Hand.Metal, [12, 15], .09, Answer), new("order.BuildFacility", Hand.Metal, [0, 7, 12], .10, Answer, More: Thud), new("order.BuildShip", Hand.Metal, [0, 0, 10], .12, Answer, More: Thud),
+        new("order.SetGovernor", Hand.Metal, [12, 15], .09, Answer), new("order.BuildFacility", Hand.Metal, [0, 7, 12], .10, Answer, More: Thud), new("order.ClearSite", Hand.Metal, [7, 0], .12, Answer * .9, More: Thud), new("order.BuildShip", Hand.Metal, [0, 0, 10], .12, Answer, More: Thud),
         new("order.Survey", Hand.Radar, [19], 0, Answer, .3), new("order.Claim", Hand.Horn, [7, 12, 15], .11, Answer, .14), new("order.Colonize", Hand.Choir, [3, 10, 15], .13, Answer, .4, Rush(400, 1500, 1)),
         new("order.Research", Hand.Glass, [12, 19, 22], .08, Answer), new("order.Move", Hand.Horn, [7, 12], .09, Answer, .10, Rush(250, 900, .7, .2)), new("order.Split", Hand.Horn, [12, 7, 15], .07, Answer, .08), new("order.Merge", Hand.Horn, [15, 7, 12], .07, Answer, .08),
         new("order.DeclareWar", Hand.Horn, [0, 0, 3], .20, News, .3, Drums(0, .2, .4)), new("order.OfferPeace", Hand.Choir, [10, 7, 3], .20, Answer, .5), new("order.Study", Hand.Radar, [15, 22], .16, Answer, .3), new("order.Decide", Hand.Glass, [10, 15], .12, Answer),

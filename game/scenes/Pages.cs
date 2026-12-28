@@ -38,7 +38,7 @@ public partial class Main
     private string Why(Command c, Refusal r) => (c.Kind, r) switch
     {
         (CommandKind.DeclareWar, Refusal.NotAllowed) => _shown?.Moot.Laws.Any(l => l.Motion == (int)Motion.LongTruce) == true ? T("no.war.long") : T(_shown?.Me?.Rule is { State: State.Round, Change: 0 } ? "no.round" : "no.truce"), (CommandKind.Reform, Refusal.Busy) => T("no.reform.busy"), (CommandKind.Reform, Refusal.NotAllowed) => T("no.reform.war"), (CommandKind.OfferPact, Refusal.NotAllowed) => T("no.pact", Rules.PactDay / SimHost.Year + 1), (CommandKind.OfferPact, Refusal.Full) => T("no.pact.full", _shown?.Me?.Rule.PactRoom ?? World.MaxPacts), (CommandKind.BuildShip, Refusal.NotAllowed) => T("no.build.ship"), (CommandKind.BeginWork, Refusal.NotAllowed) => _shown?.WayKnown == false && _shown?.Me?.Techs >= Rules.WorkTechs ? T("no.work.known") : T("no.work", Rules.WorkTechs), (CommandKind.BeginWork, Refusal.BadTarget) => T("no.work.place"),
-        (CommandKind.Approach, _) => WhyDweller(c, r), (CommandKind.Claim, Refusal.NotAllowed) => T("no.dw.claim"), (CommandKind.OfferBargain or CommandKind.AnswerBargain, _) => T("no.OfferBargain." + r), (CommandKind.Vote, _) => T("no.Vote"), (CommandKind.Propose, Refusal.Full) => T("no.Propose.Full", C.Rules.LawRoom), (CommandKind.Propose, Refusal.Busy or Refusal.NotAllowed) => T("no.Propose." + r),
+        (CommandKind.Approach, _) => WhyDweller(c, r), (CommandKind.Claim, Refusal.NotAllowed) => T("no.dw.claim"), (CommandKind.OfferBargain or CommandKind.AnswerBargain, _) => T("no.OfferBargain." + r), (CommandKind.Vote, _) => T("no.Vote"), (CommandKind.ClearSite, Refusal.NotAllowed) => T("no.clear"), (CommandKind.Propose, Refusal.Full) => T("no.Propose.Full", C.Rules.LawRoom), (CommandKind.Propose, Refusal.Busy or Refusal.NotAllowed) => T("no.Propose." + r),
         (CommandKind.Survey or CommandKind.Claim or CommandKind.Move, Refusal.OutOfReach) => T("no.reach." + c.Kind), _ => T("no." + r),
     };
 
@@ -109,7 +109,7 @@ public partial class Main
         for (int i = 0; i < s.Planets.Length; i++)
         {
             int planet = s.Planets[i]; var w = v.Planets[planet]; p.Line();
-            p.Hero(WorldSight(v, planet), SpaceView.WorldName(v, planet), T("world", T("kind." + Looks.Kind(v.Seed, planet, w)), w.Size, w.Habitability), size: 68, press: () => Near(id, planet), tip: T("look")); p.Note(T("rich", w.Richness[0], w.Richness[1], w.Richness[2], w.Richness[3]));
+            p.Hero(WorldSight(v, planet), SpaceView.WorldName(v, planet), T("world", T("kind." + Looks.Kind(v.Seed, planet, w)), w.Size, w.Habitability), size: 68, press: () => Near(id, planet), tip: T("look")); p.Note(T("rich", w.Richness[0], w.Richness[1], w.Richness[2], w.Richness[3])); GroundBlock(p, w.Ground, w.Colony >= 0 ? v.Colonies[w.Colony] : null);
             if (w.Colony >= 0) { ColonyBlock(p, v, v.Colonies[w.Colony], mine && me!.Alive); continue; }
             var on = me?.Projects.FirstOrDefault(x => x.Kind == ProjectKind.Colonize && x.Target == planet);
             if (on is not null) p.Bar(T("proj.Colonize", on.DaysLeft), "", 1 - on.DaysLeft / (double)Math.Max(1, on.Days), Good);
@@ -117,6 +117,16 @@ public partial class Main
             else if (mine && w.Habitability < C.Rules.MinHabitability) { p.Note(T("harsh")); p.Buttons(Try(T("do.colonize", C.Rules.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize")); }
             else if (mine) p.Buttons(Try(T("do.colonize", C.Rules.ColonizeCost / 1000, v.Terms!.ColonizeDays), CommandKind.Colonize, planet, icon: "colonize"));
         }
+    }
+
+    private static string Then(ColonyView c, int accord) => c.Ground.Kind == Ground.Cradle ? "" : "\n" + T("ground.then", c.Ground.Accord, accord);
+
+    /// <summary>What a world asks for, before anybody settles there and after; and how well the colony answers.</summary>
+    private void GroundBlock(Page p, Ground ground, ColonyView? c)
+    {
+        p.Text(T("ground." + ground), Skin.Gold, 17); p.Note(GroundTexts.Text(ground, C.Rules)); if (c is null || ground == Ground.Cradle) return; int built = c.Facilities.Sum(); var g = c.Ground;
+        if (built < World.Shaped) p.Note(T("ground.young", World.Shaped)); else { p.Bar(T("ground.accord"), $"{g.Accord} %", g.Accord / 100.0, g.Accord < 35 ? Bad : g.Accord < 70 ? Warm : Good); if (ground != Ground.Jungle) p.Note(T("ground.gives", g.Yield)); }
+        if (g.Wild > 0) p.Note(T("ground.wild", Short(g.Wild)));
     }
 
     private void ColonyBlock(Page p, Snapshot v, ColonyView c, bool mine)
@@ -137,7 +147,8 @@ public partial class Main
         p.Buttons([.. Enum.GetValues<Policy>().Select(x => new Act(T("policy." + (int)x), () => Order(CommandKind.SetGovernor, c.Id, (int)x, x == Policy.Direct ? 0 : (int)Math.Max(20_000, c.Budget)), !locked, c.Policy == x, tip, Order: new(CommandKind.SetGovernor, _shown!.Human, c.Id, (int)x)))]);
         if (c.Policy == Policy.Direct)
         {
-            p.Note(T("build")); p.Buttons([.. C.Facilities.Select((f, i) => Try(T("fac." + f.Id), CommandKind.BuildFacility, c.Id, i, T("cost", _shown!.Terms!.Facilities[i] / 1000, f.Days), FacilityIcon(f.Id)))]);
+            p.Note(T("build")); p.Buttons([.. C.Facilities.Select((f, i) => Try(T("fac." + f.Id), CommandKind.BuildFacility, c.Id, i, T("cost", _shown!.Terms!.Facilities[i] / 1000, f.Days) + Then(c, c.Ground.More[i]), FacilityIcon(f.Id)))]);
+            if (used > 1) { p.Note(T("ground.clear")); p.Buttons([.. C.Facilities.Select((f, i) => (f, i)).Where(x => c.Facilities[x.i] > 0).Select(x => Try("− " + T("fac." + x.f.Id), CommandKind.ClearSite, c.Id, x.i, Then(c, c.Ground.Less[x.i]).Trim(), FacilityIcon(x.f.Id)))]); }
         }
         else { p.Note(T("budget")); p.Buttons(Budgets(c.Budget, b => Order(CommandKind.SetGovernor, c.Id, (int)c.Policy, b), !locked, tip)); }
         p.Note(T("ships")); p.Buttons([.. C.Ships.Select((x, i) => Try(T("ship." + x.Id), CommandKind.BuildShip, c.Id, i, ShipTip(i), x.Id))]);

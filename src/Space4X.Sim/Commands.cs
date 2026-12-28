@@ -53,6 +53,7 @@ public sealed partial class World
                 if (dry) return Refusal.None;
                 Enqueue(colony, ship: false, c.B); return Refusal.None;
             }
+            case CommandKind.ClearSite: return OwnColony(c.A, me, out var cleared) is var bad && bad != Refusal.None ? bad : Clear(cleared, c.B, dry);
             case CommandKind.BuildShip:
             {
                 if (OwnColony(c.A, me, out var colony) is var no && no != Refusal.None) return no;

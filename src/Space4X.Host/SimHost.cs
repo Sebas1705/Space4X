@@ -7,10 +7,15 @@ namespace Space4X.Host;
 
 /// <param name="Dim">Percent of the light of its star that the duskwings have taken.</param>
 public sealed record SystemView(int X, int Y, int Owner, int SiegeBy, int SiegePercent, int Colonies, long Population, int[] Planets, int Dim = 0);
-public sealed record PlanetView(int System, int Size, int Habitability, int[] Richness, int Colony);
+public sealed record PlanetView(int System, int Size, int Habitability, int[] Richness, int Colony, Ground Ground);
 public sealed record OrderView(bool Ship, int Def, int DaysLeft);
 public sealed record ColonyView(int Id, int Planet, int System, int Owner, int Species, int Size, int Habitability, long Population, long Housing, int Stability, int AutonomistPercent, long Unemployed,
-    int[] Facilities, long[] Output, OrderView[] Queue, Policy Policy, long Budget, long Funds, GovernorReason Reason);
+    int[] Facilities, long[] Output, OrderView[] Queue, Policy Policy, long Budget, long Funds, GovernorReason Reason, GroundView Ground);
+/// <param name="Accord">How well what is built fits the world, in percent.</param>
+/// <param name="Yield">What the facilities make because of it, in percent.</param>
+/// <param name="Wild">People who live off the forest.</param>
+/// <param name="More">The accord with one facility more of each kind, counting what is ordered; <paramref name="Less"/> with one less.</param>
+public sealed record GroundView(Ground Kind, int Accord, int Yield, long Wild, int[] More, int[] Less);
 public sealed record ProjectView(ProjectKind Kind, int Target, int DaysLeft, int Days);
 /// <param name="DaysLeft">Until its last answer is taken, or until the signal fades.</param>
 public sealed record FindView(int System, int Def, bool Open, int DaysLeft);
@@ -414,7 +419,7 @@ public sealed class SimHost : IDisposable
         {
             Ask(CommandKind.Colonize, p); int c = _world.Planets[p].Colony;
             if (c < 0) continue;
-            for (int f = 0; f < Content.Facilities.Length; f++) Ask(CommandKind.BuildFacility, c, f);
+            for (int f = 0; f < Content.Facilities.Length; f++) { Ask(CommandKind.BuildFacility, c, f); Ask(CommandKind.ClearSite, c, f); }
             for (int s = 0; s < Content.Ships.Length; s++) Ask(CommandKind.BuildShip, c, s);
         }
         return o;
@@ -428,13 +433,14 @@ public sealed class SimHost : IDisposable
             int n = 0; long people = 0; foreach (int p in s.Planets) if (w.Planets[p].Colony >= 0) { n++; people += w.Colonies[w.Planets[p].Colony].Population; }
             return new SystemView(s.X, s.Y, s.Owner, s.SiegeBy, s.Siege == 0 ? 0 : (int)(s.Siege * 100 / w.SiegeNeeded(i)), n, people, [.. s.Planets], s.Dim / 10);
         }).ToArray();
-        var planets = w.Planets.Select(p => new PlanetView(p.System, p.Size, p.Habitability, p.Richness, p.Colony)).ToArray();
+        var planets = w.Planets.Select(p => new PlanetView(p.System, p.Size, p.Habitability, p.Richness, p.Colony, (Ground)p.Ground)).ToArray();
         var colonies = w.Colonies.Select((c, i) =>
         {
             var p = w.Planets[c.Planet]; long all = c.Population;
             return new ColonyView(i, c.Planet, p.System, c.Owner, c.Pops.MaxBy(g => g.Amount)!.Species, p.Size, p.Habitability, all, w.Housing(c), c.Stability,
                 (int)(c.Pops.Where(g => g.Leaning == (int)Leaning.Autonomist).Sum(g => g.Amount) * 100 / all), c.Unemployed, [.. c.Facilities], [.. c.LastOutput],
-                c.Queue.Select(q => new OrderView(q.Ship, q.Def, q.DaysLeft)).ToArray(), (Policy)c.Policy, c.Budget, c.Funds, (GovernorReason)c.LastReason);
+                c.Queue.Select(q => new OrderView(q.Ship, q.Def, q.DaysLeft)).ToArray(), (Policy)c.Policy, c.Budget, c.Funds, (GovernorReason)c.LastReason,
+                new((Ground)p.Ground, w.Accord(c), w.Yield(c), w.Foresters(c), Each(Content.Facilities.Length, f => w.AccordWith(c, f)), Each(Content.Facilities.Length, f => w.AccordWith(c, f, -1))));
         }).ToArray();
         var empires = w.Empires.Select((e, i) => new EmpireView(i, e.Species, e.Alive, systems.Count(s => s.Owner == i), colonies.Count(c => c.Owner == i),
             colonies.Where(c => c.Owner == i).Sum(c => c.Population), e.Techs.Sum(), Bot.Strength(w, i), [.. e.Stock], [.. e.Income], w.Storage(i), w.SystemOf(e.Capital),

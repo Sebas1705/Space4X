@@ -23,7 +23,7 @@ public sealed record TechDef(string Id, int Cost, int Levels, string[] Requires,
 }
 public sealed record RulesDef(
     int DaysPerMonth, int StartOre, int StartPower, int StartFood, int StartPops, int SurveyDays, int ClaimDays, int ClaimCost, int ColonizeDays,
-    int ColonizeCost, int ColonyPops, int SystemUpkeep, int ColonyBaseOre, int StorageBase, int StoragePerColony, int FoodPerPop, int GrowthPerMille, int MinHabitability, int TechCostPerColonyPercent, int TechLast,
+    int ColonizeCost, int ColonyPops, int SystemUpkeep, int ColonyBaseOre, int StorageBase, int StoragePerColony, int FoodPerPop, int GrowthPerMille, int MinHabitability, int NatureLow, int NatureHigh, int HarshHigh, int HeatReach, int ForestLeave, int ForestPeople, int ForestPercent, int TechCostPerColonyPercent, int TechLast,
     int CommandWidth, int FirePercent, int CoverPercent, int SystemSupply, int SupplyDays, int SiegeBase, int TruceDays, int MaxWarDays, int DefenderPercent, int HungerPerMille, int DominationPercent,
     int FindPercent, int SignalPercent, int StudyDays, int FindDays, int FindGrowthPercent, int FindDeck, int StoryDeck, int StoriesAtOnce, int StoryYear, int StoryPercent,
     int PactDay, int TradePerColony, int TrustStart, int TrustDays, int WarLossPercent, int WarLossMin,
@@ -89,7 +89,8 @@ public sealed class Content
     };
 
     /// <summary>Reads the rules, and the stories in the folder beside them.</summary>
-    public static Content FromFile(string path) => FromJson(File.ReadAllText(path), [.. Directory.GetFiles(Path.Combine(Path.GetDirectoryName(path)!, "stories"), "*.json").OrderBy(Path.GetFileName, StringComparer.Ordinal).Select(File.ReadAllText)]);
+    /// <param name="change">Changes the text of the rules first, for an experiment.</param>
+    public static Content FromFile(string path, Func<string, string>? change = null) => FromJson(change?.Invoke(File.ReadAllText(path)) ?? File.ReadAllText(path), [.. Directory.GetFiles(Path.Combine(Path.GetDirectoryName(path)!, "stories"), "*.json").OrderBy(Path.GetFileName, StringComparer.Ordinal).Select(File.ReadAllText)]);
 
     public static Content FromJson(string json, params string[] stories)
     {

@@ -246,7 +246,7 @@ public sealed partial class Bot(int me, Style style, Duties duties = Duties.All)
             {
                 if (c.Policy != (int)Policy.Direct) Do(w, CommandKind.SetGovernor, i);
                 long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += (long)c.Facilities[f] * w.Content.Facilities[f].Jobs;
-                if (w.FreeSites(c) > 0 && !c.Queue.Exists(o => !o.Ship) && c.Population >= jobs)
+                if (w.FreeSites(c) > 0 && !w.LeaveWild(c) && !c.Queue.Exists(o => !o.Ship) && c.Population >= jobs)
                     Do(w, CommandKind.BuildFacility, i, w.Content.FacilityFor[(int)w.Wanted(me, Balanced, c).Resource]);
             }
         }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Space4X.Host;
+using Space4X.Sim;
 
 namespace Space4X.Game;
 
@@ -27,16 +28,15 @@ public static class Looks
     public static Color StarTint(ulong seed, int system) => Stars[StarClass(seed, system)].Tint;
     public static float StarSize(ulong seed, int system) => Stars[StarClass(seed, system)].Size;
 
-    /// <summary>A world that people like looks green; the others follow their size and riches.</summary>
+    /// <summary>A world looks like what it is made of. The home of a species is a sea or a forest, and a storm is warm or cold.</summary>
     public static WorldKind Kind(ulong seed, int planet, PlanetView p)
     {
         float r = Roll(seed, planet, 5);
-        if (p.Habitability >= 78) return r < .7f ? WorldKind.Ocean : WorldKind.Jungle;
-        if (p.Habitability >= 55) return r < .35f ? WorldKind.Jungle : r < .65f ? WorldKind.Desert : r < .85f ? WorldKind.Ocean : WorldKind.Ice;
-        if (p.Habitability >= 40) return r < .5f ? WorldKind.Desert : WorldKind.Ice;
-        if (p.Size >= 14 && r < .75f) return r < .4f ? WorldKind.Gas : WorldKind.ColdGas;
-        if (p.Richness[0] >= 110 && r < .7f) return WorldKind.Lava;
-        return r < .45f ? WorldKind.Barren : r < .7f ? WorldKind.Toxic : WorldKind.Ice;
+        return p.Ground switch
+        {
+            Ground.Cradle => r < .7f ? WorldKind.Ocean : WorldKind.Jungle, Ground.Ocean => WorldKind.Ocean, Ground.Jungle => WorldKind.Jungle, Ground.Desert => WorldKind.Desert, Ground.Ice => WorldKind.Ice,
+            Ground.Rock => WorldKind.Barren, Ground.Lava => WorldKind.Lava, Ground.Toxic => WorldKind.Toxic, _ => r < .5f ? WorldKind.Gas : WorldKind.ColdGas,
+        };
     }
 
     /// <summary>What the painter of worlds needs: a place in the noise and the height of the sea.</summary>

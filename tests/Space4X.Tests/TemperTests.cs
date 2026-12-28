@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Space4X.Tests;
 
+[Collection("Host")] // the language of the texts is shared
 public class TemperTests
 {
     [Theory, InlineData(2, 0), InlineData(6, 3), InlineData(7, 0), InlineData(9, -1)]

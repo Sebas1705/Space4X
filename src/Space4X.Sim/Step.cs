@@ -304,9 +304,11 @@ public sealed partial class World
             c.LastOutput[res] += workers * def.PerWorker / 1000 * score / 100 * planet.Richness[res] / 100
                 * (100 + Bonus(c.Owner, (Effect)res)) / 100 * (50 + c.Stability / 2) / 100 * Paid(c.Owner) / 100;
         }
+        long wild = Foresters(c); if (Yield(c) is not 100 and var yield) for (int r = 0; r < c.LastOutput.Length; r++) c.LastOutput[r] = c.LastOutput[r] * yield / 100;
+        Forage(c, wild);
         int dim = Systems[planet.System].Dim, lit = (1000 - dim * R.SwarmDark / 100) * (e.Glow == (int)Glow.Veiled ? 100 - R.VeilCost : 100) / 100;
         if (lit < 1000) for (int r = 0; r < c.LastOutput.Length; r++) c.LastOutput[r] = c.LastOutput[r] * lit / 1000;
-        c.Unemployed = Math.Max(0, people - jobs);
+        c.Unemployed = Math.Max(0, people - jobs - wild);
         int kept = KeptAt(planet.System); // what a region keeps for itself
         for (int r = 0; r < c.LastOutput.Length; r++) Gain(e, (Res)r, c.LastOutput[r] * (100 - kept) / 100);
 
@@ -364,6 +366,7 @@ public sealed partial class World
         long grant = Math.Min(Math.Min(c.Budget, Math.Max(0, 2 * most - c.Funds)), e.Stock[(int)Res.Ore]);
         e.Stock[(int)Res.Ore] -= grant; c.Funds += grant;
         if (FreeSites(c) <= 0) { c.LastReason = (int)GovernorReason.Full; return; }
+        if (LeaveWild(c)) { c.LastReason = (int)GovernorReason.Wild; return; }
         foreach (var o in c.Queue) if (!o.Ship) { c.LastReason = (int)GovernorReason.Busy; return; }
         long jobs = 0; for (int f = 0; f < c.Facilities.Length; f++) jobs += (long)c.Facilities[f] * Content.Facilities[f].Jobs;
         if (c.Population < jobs) { c.LastReason = (int)GovernorReason.NoWorkers; return; }
@@ -390,11 +393,18 @@ public sealed partial class World
         for (int r = 0; r < 4; r++)
         {
             int weight = r == (int)Res.Food ? weights[r] * eaters : r == (int)Res.Ore ? weights[r] * 100 + weights[(int)Res.Food] * (100 - eaters) / 2 : weights[r] * 100;
-            long score = 10_000L * weight * Planets[c.Planet].Richness[r] / 100 / (1 + 2 * c.Facilities[Content.FacilityFor[r]]);
+            long score = 10_000L * weight * Planets[c.Planet].Richness[r] / 100 / (1 + 2 * Already(empire, c, r)) * Suits(c, Content.FacilityFor[r]) / 1000;
             if (e.Stock[r] > plenty && e.Income[r] >= 0) score /= 4; // there is plenty already
             if (score > bestScore) { best = r; bestScore = score; }
         }
         return ((Res)best, GovernorReason.Priority);
+    }
+
+    /// <summary>What there is already of a kind: here, or on average in the empire for a desert, which wants only one kind.</summary>
+    private int Already(int empire, Colony c, int r)
+    {
+        int f = Content.FacilityFor[r]; if (Planets[c.Planet].Ground != (int)Ground.Desert) return c.Facilities[f];
+        int all = 0, colonies = 0; foreach (var o in Colonies) if (o.Owner == empire) { all += o.Facilities[f]; colonies++; } return all / colonies;
     }
 
     private bool HasMine(int empire)

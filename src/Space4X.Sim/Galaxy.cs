@@ -27,7 +27,7 @@ internal static class Galaxy
             {
                 int id = i * 8 + k;
                 var p = new Planet { System = i, Size = Rng.Range(seed, Rng.Flow.Planet, id, 1, 6, 18), Habitability = Rng.Range(seed, Rng.Flow.Planet, id, 2, 0, 90) };
-                for (int r = 0; r < 4; r++) p.Richness[r] = Rng.Range(seed, Rng.Flow.Planet, id, 3 + r, 70, 130);
+                for (int r = 0; r < 4; r++) p.Richness[r] = Rng.Range(seed, Rng.Flow.Planet, id, 3 + r, 70, 130); p.Ground = World.GroundOf(p, Rng.Range(seed, Rng.Flow.Planet, id, 7, 0, 99));
                 w.Systems[i].Planets.Add(w.Planets.Count); w.Planets.Add(p);
             }
         }

@@ -4,7 +4,7 @@ public enum Policy { Direct, Growth, Industry, Science }
 public enum Leaning { Loyal, Autonomist }
 public enum ProjectKind { Survey, Claim, Colonize, Study, Teach, Listen }
 /// <summary>Why a governor did what it did in its last review.</summary>
-public enum GovernorReason { None, Shortage, Priority, NoWorkers, NoBudget, Full, Busy }
+public enum GovernorReason { None, Shortage, Priority, NoWorkers, NoBudget, Full, Busy, Wild }
 
 public sealed class StarSystem : ISynced
 {
@@ -16,9 +16,9 @@ public sealed class StarSystem : ISynced
 
 public sealed class Planet : ISynced
 {
-    public int System, Size, Habitability, Colony = -1;
+    public int System, Size, Habitability, Colony = -1, Ground; // see Ground
     public int[] Richness = new int[4]; // percent, by resource
-    public void Sync(Archive a) { a.Sync(ref System); a.Sync(ref Size); a.Sync(ref Habitability); a.Sync(ref Colony); a.Sync(ref Richness); }
+    public void Sync(Archive a) { a.Sync(ref System); a.Sync(ref Size); a.Sync(ref Habitability); a.Sync(ref Colony); a.Sync(ref Ground); a.Sync(ref Richness); }
 }
 
 /// <summary>Many people who share species and leaning. Cost depends on the number of groups, not on how many people there are.</summary>
@@ -110,7 +110,7 @@ public sealed class Fleet : ISynced
     public void Sync(Archive a) { a.Sync(ref Id); a.Sync(ref Owner); a.Sync(ref System); a.Sync(ref DaysToNext); a.Sync(ref Supply); a.Sync(ref Banner); a.Sync(ref Ships); a.Sync(ref Damage); a.Sync(Path); }
 }
 
-public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork, AnswerRegion, RaiseBanner, PlanBanner, OrderBanner, DropBanner, SetGlow, Appoint, Dismiss, TakeSide, Reform, OfferBargain, AnswerBargain, TakeBack, Propose, Vote, Approach, SetAnchor, GiveLeave }
+public enum CommandKind { SetGovernor, BuildFacility, BuildShip, Survey, Claim, Colonize, Research, Move, Split, Merge, DeclareWar, OfferPeace, Study, Decide, OfferPact, LeavePact, BeginWork, RaiseWork, AnswerRegion, RaiseBanner, PlanBanner, OrderBanner, DropBanner, SetGlow, Appoint, Dismiss, TakeSide, Reform, OfferBargain, AnswerBargain, TakeBack, Propose, Vote, Approach, SetAnchor, GiveLeave, ClearSite }
 
 /// <summary>The only way to change the world. The meaning of A, B and C is documented in <see cref="World.Submit"/>.</summary>
 public readonly record struct Command(CommandKind Kind, int Empire, int A = 0, int B = 0, int C = 0);

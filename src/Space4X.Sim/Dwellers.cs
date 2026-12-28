@@ -66,7 +66,7 @@ public sealed partial class World
                 if (kind == DwellerKind.Raiders) d.Next = R.RaidYear * 360 + Rng.Range(Seed, Rng.Flow.Dweller, best, 1, 0, R.RaidDays);
                 if (kind != DwellerKind.Folk) continue;
                 for (int e = 0; e < empires; e++) d.Trust[e] = Rng.Range(Seed, Rng.Flow.Dweller, best * 16L + e, 2, 0, 15);
-                var p = new Planet { System = best, Size = 14, Habitability = 90 }; for (int r = 0; r < 4; r++) p.Richness[r] = Rng.Range(Seed, Rng.Flow.Dweller, best * 16L + r, 3, 90, 125);
+                var p = new Planet { System = best, Size = 14, Habitability = 90 }; for (int r = 0; r < 4; r++) p.Richness[r] = Rng.Range(Seed, Rng.Flow.Dweller, best * 16L + r, 3, 90, 125); p.Ground = GroundOf(p, Rng.Range(Seed, Rng.Flow.Dweller, best * 16L, 4, 0, 99));
                 Systems[best].Planets.Insert(0, Planets.Count); Planets.Add(p);
             }
         }

@@ -6,6 +6,7 @@ using Xunit;
 
 namespace Space4X.Tests;
 
+[Collection("Host")] // the language of the texts is shared
 public class StateTests
 {
     private static readonly RulesDef R = Env.Content.Rules;

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.24.0 - 2026-12-28
+
+- Every world has a nature, and rewards one way to build. Seas want a mix, deserts one single work, ice a reactor for every three other facilities, bare rock mines, lava reactors and mines, toxic worlds institutes and gas giants reactors and institutes. Your home world asks for nothing.
+- In a forest people without a facility live off the land: they bring food and insight and need no power, as long as the ground stays wild.
+- The page of a system says what each world asks for, before you settle there and after. A bar shows how well it agrees with what you have built, and what its facilities make because of it.
+- Buttons to build say what the world would think of it. In a colony that you rule yourself you can take a facility down, to give it another shape.
+- New sights in 3D: eight great works, one for each nature. Tide mills float on the seas, houses hang in giant trees, mirrors follow the star, and towns hang under balloons in the storms. More of them stand, and larger, the better your colony agrees with its world, and little lights travel between them.
+- Governors and rivals build what each world likes, and leave most of the forest standing.
+- What a world looks like now always says what it is.
+- Saves of earlier versions cannot be opened.
+
 ## 0.23.0 - 2026-12-27
 
 - The end of the game is played. The Threshold can only begin once the duskwings have shown that there is a way out, and it takes 40 to 50 years instead of a hundred.
