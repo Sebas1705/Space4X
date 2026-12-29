@@ -79,7 +79,7 @@ public partial class Main : Control
         Resized += PlaceAlert; _alert.Resized += PlaceAlert; BuildFind(); BuildGuide();
 
         _shade = new ColorRect { Color = new Color(0, 0, 0.02f, 0.35f) }; _shade.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_shade);
-        _menu = new Menu(_host.Content, _audio) { Quality = () => _quality, Full = () => _full }; _menu.Fine += SetQuality; _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { Skin.Wear(s); _guest.Meet(C.Species[s].Id, 0); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
+        _menu = new Menu(_host.Content, _audio) { Quality = () => _quality, Full = () => _full }; _menu.Fine += SetQuality; _shade.AddChild(_guest); _shade.AddChild(_menu); _menu.Met += s => { Skin.Wear(s); _guest.Meet(C.Species[s].Id, 0); _guest.Feel(Feeling.Glad, 5); if (_met >= 0 && _met != s) _audio.Say("voice." + C.Species[s].Id); _met = s; }; _menu.Resettled += () => Callable.From(PlaceMenu).CallDeferred(); _menu.Started += StartGame; _menu.Chosen += MenuChoice;
         _shade.Resized += PlaceMenu; BuildOpinion(); BuildUpdate();
     }
 

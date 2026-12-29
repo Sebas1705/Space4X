@@ -66,7 +66,7 @@ public partial class Page : VBoxContainer
     /// <summary>Things to choose from, side by side: a model, its name, what it does and its buttons.</summary>
     public void Cards(int empire, params (string Model, string Name, string Note, Act[] Acts)[] cards) => Next<CardRow>().Set(empire, cards);
     /// <summary>The scales between two empires.</summary>
-    public Showcase Balance((string, int) left, (string, int) right, Side give, Side ask, float lean, (float, float) much, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Balance(left, right, give, ask, lean, much); return s; }
+    public Showcase Balance((string, int) left, (string, int) right, Side give, Side ask, float lean, (float, float) much, int height, (Feeling, Feeling) moods = default) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Balance(left, right, give, ask, lean, much, moods); return s; }
     public void Wares(WareTable.Half left, WareTable.Half right) => Next<WareTable>().Set(left, right);
     /// <summary>The hall of a region and those of the others, that hear what it was given.</summary>
     public void Rumour(int empire, float[] others, float loud, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Modulate = Colors.White; s.Rumour(empire, others, loud); }
@@ -77,7 +77,7 @@ public partial class Page : VBoxContainer
     /// <summary>People to choose from, or two who quarrel.</summary>
     public void People(int empire, int height, params (Space4X.Host.PersonView Who, string Name, (string, Color)[] Lines, Act[] Acts)[] all) => Next<PeopleRow>().Set(empire, height, all);
     /// <summary>One living being, large.</summary>
-    public void Being(string id, int empire, int height) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Meet(id, empire); }
+    public void Being(string id, int empire, int height, Feeling mood = Feeling.Calm) { var s = Next<Showcase>(); s.CustomMinimumSize = new Vector2(0, height); s.Meet(id, empire); s.Feel(mood); }
     /// <summary>All species side by side, alive; one of them is chosen.</summary>
     public void Beings((string Id, string Name)[] all, int chosen, Action<int> choose) => Next<BeingRow>().Set(all, chosen, choose);
     /// <summary>A fleet in formation, large.</summary>
@@ -143,7 +143,7 @@ public partial class BeingRow : HBoxContainer
             int i = GetChildCount(); var c = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseDefaultCursorShape = CursorShape.PointingHand }; AddChild(c); c.AddChild(new Showcase { CustomMinimumSize = new Vector2(0, 150) }); c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center });
             c.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _choose?.Invoke(i); };
         }
-        for (int i = 0; i < all.Length; i++) { int at = i; var c = GetChild(i); c.GetChild<Showcase>(0).Meet(all[i].Id, i == chosen ? 0 : -1, i == chosen); c.GetChild<ButtonRow>(1).Set(new Act(all[i].Name, () => _choose?.Invoke(at), On: i == chosen)); }
+        for (int i = 0; i < all.Length; i++) { int at = i; var c = GetChild(i); c.GetChild<Showcase>(0).Meet(all[i].Id, i == chosen ? 0 : -1, i == chosen); c.GetChild<Showcase>(0).Feel(i == chosen ? Feeling.Glad : Feeling.Calm); c.GetChild<ButtonRow>(1).Set(new Act(all[i].Name, () => _choose?.Invoke(at), On: i == chosen)); }
     }
 }
 

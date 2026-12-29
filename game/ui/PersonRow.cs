@@ -18,7 +18,7 @@ public partial class PersonRow : HBoxContainer
 
     public void Set(PersonView who, int empire, string name, string note, string gives, string creed, Color ink)
     {
-        if (Who is { } was && was.Face == who.Face && was.Skill < who.Skill) _portrait.React(Skin.Gold); Who = who; _portrait.Meet(who, empire); (string, Color)[] all = [(name, Colors.White), (note, Skin.Mute), (gives, new Color("8fe3a4")), (creed, ink)];
+        if (Who is { } was && was.Face == who.Face && was.Skill < who.Skill) _portrait.React(Skin.Gold); Who = who; _portrait.Meet(who, empire); _portrait.Feel(Feelings.Of(who)); (string, Color)[] all = [(name, Colors.White), (note, Skin.Mute), (gives, new Color("8fe3a4")), (creed, ink)];
         for (int i = 0; i < 4; i++) { string t = all[i].Item1.Replace(" %", "\u00a0%"); if (_lines[i].Text != t) _lines[i].Text = t; _lines[i].AddThemeColorOverride("font_color", all[i].Item2); }
     }
 }
@@ -36,7 +36,7 @@ public partial class PeopleRow : HBoxContainer
         }
         for (int i = 0; i < GetChildCount(); i++)
         {
-            var c = GetChild<Control>(i); c.Visible = i < all.Length; if (!c.Visible) continue; var x = all[i]; var s = c.GetChild<Showcase>(0); s.CustomMinimumSize = new Vector2(0, height); s.Meet(x.Who, empire, all.Length == 2 ? i == 0 ? 1 : -1 : 0); c.GetChild<Label>(1).Text = x.Name; var lines = c.GetChild(2);
+            var c = GetChild<Control>(i); c.Visible = i < all.Length; if (!c.Visible) continue; var x = all[i]; var s = c.GetChild<Showcase>(0); s.CustomMinimumSize = new Vector2(0, height); s.Meet(x.Who, empire, all.Length == 2 ? i == 0 ? 1 : -1 : 0); s.Feel(all.Length == 2 ? Feeling.Angry : Feelings.Of(x.Who)); c.GetChild<Label>(1).Text = x.Name; var lines = c.GetChild(2);
             while (lines.GetChildCount() < x.Lines.Length) lines.AddChild(Line(14)); for (int l = 0; l < lines.GetChildCount(); l++) { var at = lines.GetChild<Label>(l); at.Visible = l < x.Lines.Length; if (!at.Visible) continue; string t = x.Lines[l].Text.Replace(" %", "\u00a0%"); if (at.Text != t) at.Text = t; at.AddThemeColorOverride("font_color", x.Lines[l].Ink); }
             c.GetChild<ButtonRow>(3).Set(x.Acts);
         }

@@ -15,8 +15,9 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 PI = math.pi
-MATERIALS = ("hull", "dark", "paint", "glow", "window", "stone", "crystal", "silk", "leaf", "hide", "basalt", "ember", "visor", "wing", "hind", "moth", "fur", "feast", "husk", "web", "lamp")
+MATERIALS = ("hull", "dark", "paint", "glow", "window", "stone", "crystal", "silk", "leaf", "hide", "basalt", "ember", "visor", "wing", "hind", "moth", "fur", "feast", "husk", "web", "lamp", "rind", "bark", "pelt", "weave", "eye", "gum")
 PLATES = ("hull", "dark", "paint")  # their colours carry numbers for hull.gdshader
+INKED = ("rind", "bark", "pelt", "weave", "eye", "gum", "silk")  # and these for flesh.gdshader, eye.gdshader and silk.gdshader
 
 
 class Model:
@@ -24,6 +25,7 @@ class Model:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.name, self.rng, self.objects = name, random.Random(seed), []
         self.materials = {m: bpy.data.materials.new(m) for m in MATERIALS}
+        self.rig = None
         self.worn, self.chance = bpy.data.materials.new("worn"), random.Random(seed * 7 + 1)
 
     def add(self, bm, material, bevel=0.012, mirror=False, parent=None, name=None):
@@ -54,6 +56,64 @@ class Model:
         bpy.context.collection.objects.link(e)
         e.location, e.rotation_euler = at, rotation
         return e
+
+    def skeleton(self, bones):
+        """Bones by name: where they begin, where they end, whose they are and how thick the flesh is around them. The game poses them by name."""
+        data = bpy.data.armatures.new("rig")
+        self.rig = bpy.data.objects.new("rig", data)
+        bpy.context.collection.objects.link(self.rig)
+        bpy.context.view_layer.objects.active = self.rig
+        bpy.ops.object.mode_set(mode="EDIT")
+        for name, (head, tail, parent, _) in bones.items():
+            one = data.edit_bones.new(name)
+            one.head, one.tail = head, tail
+            one.parent = data.edit_bones[parent] if parent else None
+        bpy.ops.object.mode_set(mode="OBJECT")
+        self.bones = bones
+
+    def bind(self, o, names, rounds=6):
+        """Hangs an object from one bone, or lets several share it: the nearest pull the most, and what they pull is made smooth along the skin."""
+        import numpy as np
+
+        names = [names] if isinstance(names, str) else list(names)
+        n = len(o.data.vertices)
+        if len(names) == 1:
+            o.vertex_groups.new(name=names[0]).add(range(n), 1, "REPLACE")
+            return o
+        co = np.empty(n * 3)
+        o.data.vertices.foreach_get("co", co)
+        co, pull = co.reshape(n, 3), np.empty((n, len(names)))
+        for k, name in enumerate(names):
+            a, b, thick = np.array(self.bones[name][0], float), np.array(self.bones[name][1], float), self.bones[name][3]
+            t = np.clip(((co - a) @ (b - a)) / max(1e-9, (b - a) @ (b - a)), 0, 1)
+            pull[:, k] = (np.linalg.norm(co - a - t[:, None] * (b - a), axis=1) / thick + .05) ** -5
+        pull /= pull.sum(1, keepdims=True)
+        edges = np.empty(len(o.data.edges) * 2, int)
+        o.data.edges.foreach_get("vertices", edges)
+        a, b = edges.reshape(-1, 2).T
+        count = np.maximum(1, np.bincount(a, minlength=n) + np.bincount(b, minlength=n))[:, None]
+        for _ in range(rounds):
+            near = np.zeros_like(pull)
+            np.add.at(near, a, pull[b])
+            np.add.at(near, b, pull[a])
+            pull = .5 * pull + .5 * near / count
+        least = np.sort(pull, 1)[:, -min(4, len(names))][:, None]
+        pull = np.where(pull >= least, pull, 0)
+        pull /= pull.sum(1, keepdims=True)
+        for k, name in enumerate(names):
+            group = o.vertex_groups.new(name=name)
+            for i in np.nonzero(pull[:, k] > .004)[0]:
+                group.add([int(i)], float(pull[i, k]), "REPLACE")
+        return o
+
+    @staticmethod
+    def ink(o, draw):
+        """Two numbers for every point of a skin, from its place and its normal: how dark the pattern is and how pale the skin."""
+        marks = o.data.attributes.new("ink", "FLOAT_VECTOR", "POINT")
+        for v, m in zip(o.data.vertices, marks.data):
+            g, p = draw(v.co, v.normal)
+            m.vector = (0, min(1, max(0, g)), min(1, max(0, p)))
+        return o
 
     def armour(self, bm, depth=0.02, rounds=2, longest=0.9):
         """Splits large faces into plates and raises or sinks some of them."""
@@ -165,8 +225,17 @@ class Model:
                 bpy.ops.object.join()
             self.objects.append(bpy.context.view_layer.objects.active)
         self.shade()
+        if self.rig:
+            for o in self.objects:
+                if o.vertex_groups:
+                    one, two = o.data.uv_layers.new(name="rest"), o.data.uv_layers.new(name="deep")  # where each point was before it moved, so that no pattern slides
+                    for loop in o.data.loops:
+                        at = o.data.vertices[loop.vertex_index].co
+                        one.data[loop.index].uv, two.data[loop.index].uv = (at.x, 1 - at.z), (at.y, 0)
+                    o.parent = self.rig
+                    o.modifiers.new("rig", "ARMATURE").object = self.rig
         triangles = sum(len(p.vertices) - 2 for o in self.objects for p in o.data.polygons)
-        export(f"{folder}/{self.name}.glb")
+        export(f"{folder}/{self.name}.glb", bool(self.rig))
         if not far:
             print(f"MODEL {self.name}: {triangles} triangles")
             return
@@ -253,8 +322,19 @@ class Model:
                 for c in o.data.color_attributes[0].data:
                     c.color = (1, 1, 1, 1)
                 continue
+            inked = o.data.materials[0].name in INKED and "ink" in o.data.attributes
+            if inked and o.data.materials[0].name in ("eye", "silk"):
+                for loop in o.data.loops:
+                    v = o.data.attributes["ink"].data[loop.vertex_index].vector
+                    o.data.color_attributes["Col"].data[loop.index].color = (1, v[1], v[2], 1)
+                continue
             select([o])
             bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
+            if inked:
+                colours, marks = o.data.color_attributes["Col"].data, o.data.attributes["ink"].data
+                for loop in o.data.loops:
+                    v = marks[loop.vertex_index].vector
+                    colours[loop.index].color = (colours[loop.index].color[0], v[1], v[2], 1)
             if o.data.materials[0].name in PLATES and not self.name.endswith("_far"):  # red: how open the corner is, green: worn edge, blue: which piece
                 colours, edge, piece = o.data.color_attributes["Col"].data, o.data.attributes["edge"].data, o.data.attributes["piece"].data
                 for i, loop in enumerate(o.data.loops):
@@ -268,8 +348,8 @@ def select(objects):
     bpy.context.view_layer.objects.active = objects[0]
 
 
-def export(path):
-    bpy.ops.export_scene.gltf(filepath=path, export_apply=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_texcoords=False, export_materials="EXPORT")
+def export(path, rest=False):
+    bpy.ops.export_scene.gltf(filepath=path, export_apply=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_texcoords=rest, export_materials="EXPORT")
 
 
 def box(bm, centre, size, matrix=None, taper=1.0):

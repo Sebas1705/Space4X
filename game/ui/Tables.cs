@@ -30,18 +30,18 @@ public partial class Showcase
 
     /// <summary>The scales between two empires. <paramref name="lean"/> above zero lowers the left side.</summary>
     /// <param name="much">For each side, how much of it there is, from 0 to 1: it only changes the size.</param>
-    public void Balance((string Being, int Empire) left, (string Being, int Empire) right, Side give, Side ask, float lean, (float, float) much)
+    public void Balance((string Being, int Empire) left, (string Being, int Empire) right, Side give, Side ask, float lean, (float, float) much, (Feeling Left, Feeling Right) moods = default)
     {
         if (Clear($"scales{left}{right}"))
         {
             _scene!.AddChild(_scales = Art.Model("balance", left.Empire)); _lean = 0;
             for (int i = 0; i < 2; i++)
             {
-                var (being, empire) = i == 0 ? left : right; var c = Art.Model(being, empire); c.Position = new Vector3(i == 0 ? -3.55f : 3.55f, -.10f, -.35f); c.Rotation = new Vector3(0, i == 0 ? .95f : -.95f, 0); c.Scale = Vector3.One * .92f; _scene.AddChild(c); Halo(_scene, new Vector3(c.Position.X, -1.70f, -.35f), .95f, Looks.Of(empire) * 1.3f); _seats.Add(new() { Being = c, X = c.Rotation.Y, Size = .92f });
+                var (being, empire) = i == 0 ? left : right; var c = Art.Model(being, empire); c.Position = new Vector3(i == 0 ? -3.55f : 3.55f, -.10f, -.35f); c.Rotation = new Vector3(0, i == 0 ? .72f : -.72f, 0); c.Scale = Vector3.One * .92f; _scene.AddChild(c); Halo(_scene, new Vector3(c.Position.X, -1.70f, -.35f), .95f, Looks.Of(empire) * 1.3f); _seats.Add(new() { Being = c, X = c.Rotation.Y, Size = .92f });
             }
             _camera.Fov = 26; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height; _camera.LookAtFromPosition(new Vector3(0, .85f, 9.4f), new Vector3(0, -.14f, 0));
         }
-        _goal = Mathf.Clamp(lean, -1, 1); Load(0, give, left.Empire, much.Item1); Load(1, ask, right.Empire, much.Item2);
+        _goal = Mathf.Clamp(lean, -1, 1); _seats[0].Being.Body?.Feel(moods.Left); _seats[1].Being.Body?.Feel(moods.Right); Load(0, give, left.Empire, much.Item1); Load(1, ask, right.Empire, much.Item2);
     }
     private float _goal;
 
@@ -68,7 +68,7 @@ public partial class Showcase
             }
             _camera.Fov = 28; _camera.KeepAspect = Camera3D.KeepAspectEnum.Height; _camera.LookAtFromPosition(new Vector3(0, 1.0f, 9.6f), new Vector3(0, .05f, 0));
         }
-        for (int i = 0; i < all.Length; i++) { var s = _seats[i]; if (s.Vote != all[i].Vote && all[i].Sure && s.Size > 0) React(Ballots[all[i].Vote]); s.Vote = all[i].Vote; s.Sure = all[i].Sure; s.Size = (all.Length > 5 ? .40f : .50f) + .16f * Mathf.Clamp(all[i].Weight, 0, 1); s.X = all[i].Empire == chair ? 1 : 0; }
+        for (int i = 0; i < all.Length; i++) { var s = _seats[i]; if (s.Vote != all[i].Vote && all[i].Sure && s.Size > 0) React(Ballots[all[i].Vote]); s.Vote = all[i].Vote; s.Being.Body?.Feel(Feelings.Vote(s.Vote)); s.Sure = all[i].Sure; s.Size = (all.Length > 5 ? .40f : .50f) + .16f * Mathf.Clamp(all[i].Weight, 0, 1); s.X = all[i].Empire == chair ? 1 : 0; }
         while (_laws.Count > laws) { _laws[^1].QueueFree(); _laws.RemoveAt(_laws.Count - 1); } while (_laws.Count < laws) _laws.Add(Halo(_hall!, new Vector3(0, 1.75f + .34f * _laws.Count, 0), 1.15f - .22f * _laws.Count, new Color(1.7f, 1.35f, .75f)));
     }
     /// <summary>How each of those in the hall votes, in the order they stand.</summary>
@@ -117,7 +117,7 @@ public partial class Showcase
         if (_key.StartsWith("scales"))
         {
             _lean = Mathf.Lerp(_lean, _goal, 1 - Mathf.Exp(-2.6f * delta)); _scales!.Tilt = .30f * _lean + .018f * Mathf.Sin(_time * 1.3f) + .05f * (_drop[0] - _drop[1]) * Mathf.Sin(_time * 9);
-            for (int i = 0; i < 2; i++) { _drop[i] = Mathf.Max(0, _drop[i] - delta * 1.5f); if (_goods[i] is { } g) { g.Position = new Vector3(0, -.74f + 1.5f * _drop[i] * _drop[i], 0); g.Rotation = new Vector3(0, _time * .5f + i, 0); } var s = _seats[i]; s.Being.Rotation = new Vector3(0, s.X + .12f * Mathf.Sin(_time * .5f + i * 2), 0); s.Being.Position = s.Being.Position with { Y = -.10f + .03f * Mathf.Sin(_time * .8f + i) }; }
+            for (int i = 0; i < 2; i++) { _drop[i] = Mathf.Max(0, _drop[i] - delta * 1.5f); if (_goods[i] is { } g) { g.Position = new Vector3(0, -.74f + 1.5f * _drop[i] * _drop[i], 0); g.Rotation = new Vector3(0, _time * .5f + i, 0); } var s = _seats[i]; s.Being.Rotation = new Vector3(0, s.X + .12f * Mathf.Sin(_time * .5f + i * 2), 0); if (s.Being.Body is { } b) b.Look = new Vector2(-s.X * (.75f + .55f * Mathf.Sin(_time * .43f + i * 2)), 0); /* now at the scales, now at you */ s.Being.Position = s.Being.Position with { Y = -.10f + .03f * Mathf.Sin(_time * .8f + i) }; }
             return true;
         }
         float wide = 2 * 9.6f * Mathf.Tan(Mathf.DegToRad(14)) * Size.X / Mathf.Max(1, Size.Y) / Mathf.Max(1, _seats.Count); // each stands over its own name

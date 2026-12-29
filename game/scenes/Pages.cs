@@ -334,7 +334,7 @@ public partial class Main
             p.Line(); p.Hero(Emblem(v, e.Id), $"{Looks.Mark(e.Id)} {Empire(v, e.Id)}{(e.Id == v.Human ? $" ({T("you")})" : "")}{(e.Alive ? "" : $" ({T("fallen")})")}", e.Alive ? $"{T("col.systems")} {e.Systems} · {T("col.pop")} {Short(e.Population)} · {T("col.navy")} {Amount(e.Navy)} · {T("col.tech")} {e.Techs}" : "", e.Alive ? Looks.Of(e.Id).Lightened(.15f) : new Color("7f889d"), 58);
             if (e.Alive && v.Swarm is not null && e.Light.Glow != Glow.Steady) p.Text(T("glow.is." + (int)e.Light.Glow), GlowInk[(int)e.Light.Glow]); if (e.Parent >= 0) p.Note(T("free.was", Empire(v, e.Parent)));
             if (!e.Alive) continue; var kin = C.Species[e.Species]; bool own = e.Id == v.Human;
-            p.Being(kin.Id, e.Id, own ? 170 : 110); p.Text(T("rule." + kin.Trait), Skin.Gold, own ? 17 : 15); if (own) { p.Note(SpeciesTexts.Rule(C, e.Species)); RuleNow(p, v, e); }
+            p.Being(kin.Id, e.Id, own ? 170 : 110, Feelings.Of(e, v.Human)); p.Text(T("rule." + kin.Trait), Skin.Gold, own ? 17 : 15); if (own) { p.Note(SpeciesTexts.Rule(C, e.Species)); RuleNow(p, v, e); }
             if (!own && e.Temper != Temper.None) { p.Text(T("temper.is", TemperTexts.Name(e.Temper)), Skin.Gold); p.Note(T($"temper.{e.Temper}.text")); }
             p.Text(T("state.ruled", StateTexts.Name(e.Rule.State)), Skin.Gold, own ? 17 : 15); p.Note(own ? StateTexts.Now(C, e) : StateTexts.Rule(C, e.Rule.State));
             p.Text(T("past.of", PastTexts.Name(e.Past.From)), Skin.Gold, own ? 17 : 15); p.Note(own ? PastTexts.Now(C, e) : e.Past.From is { } from ? PastTexts.Rule(C, from) : PastTexts.About(null));
