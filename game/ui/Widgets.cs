@@ -103,6 +103,9 @@ public partial class Showcase : SubViewportContainer
     private readonly SubViewport _view = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible }; private Craft? _craft; private Vector2I _drawn; private string _key = ""; private readonly Camera3D _camera = new() { Fov = 28, KeepAspect = Camera3D.KeepAspectEnum.Width };
 
     private readonly OmniLight3D _flash = new() { OmniRange = 60, OmniAttenuation = 0, LightEnergy = 0 }; private float _react, _time = GD.Randf() * 20;
+    /// <summary>Shows this side of it now; from there it turns on.</summary>
+    public void Side(float angle) { if (_craft is not null && !_alive) _craft.Rotation = new Vector3(0, angle, 0); }
+
     /// <summary>Something has happened to it.</summary>
     public void React(Color c) { _flash.LightColor = c; _react = 1; }
 

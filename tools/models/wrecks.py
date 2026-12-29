@@ -4,6 +4,8 @@ import math
 import bmesh
 from mathutils import Matrix
 
+from soft import limb, part, thick
+
 PI = math.pi
 R, T = Matrix.Rotation, Matrix.Translation
 
@@ -70,19 +72,41 @@ def wrecks(b):
         m.add(core, "ember", 0)
 
     def scrap(m):
-        """A bent plate with what was behind it."""
-        plate = bmesh.new()
-        bmesh.ops.create_grid(plate, x_segments=5, y_segments=4, size=.5)
-        for v in plate.verts:
-            v.co.z = .28 * v.co.x * v.co.x + .22 * v.co.y * v.co.x + m.rng.uniform(-.03, .03)
-            v.co.x += m.rng.uniform(-.06, .06)
-            v.co.y = v.co.y * .8 + m.rng.uniform(-.06, .06)
-        bmesh.ops.delete(plate, geom=[f for f in plate.faces if m.rng.random() < .22], context="FACES")
-        bmesh.ops.solidify(plate, geom=plate.faces[:], thickness=.05)
-        m.add(plate, "hull", 0)
-        back = bmesh.new()
-        for i in range(3):
-            box(back, (0, 0, 0), (.04, .9, .05), matrix=T((-.3 + .3 * i, 0, -.05)) @ R(m.rng.uniform(-.3, .3), 4, "Z") @ R(m.rng.uniform(-.2, .2), 4, "X"))
-        m.add(back, "dark", 0)
+        """A corner of a deck: bent plates, the ribs that held them, a pipe and wires that hold nothing. Hundreds of them drift together, so it is light."""
+        def bend(x, y):
+            return .26 * x * x + .30 * y * x - .10 * y * y
+
+        def plates(q, layer):
+            for i in range(5):
+                for j in range(4):
+                    if (i, j) in ((0, 0), (0, 3), (4, 0), (3, 2)) if layer == 0 else m.rng.random() < .45:
+                        continue
+                    x0, y0, w, d = -.55 + i * .22, -.40 + j * .20, .215, .195
+                    curl = .13 * m.rng.random() ** 2 if i in (0, 4) or j in (0, 3) else 0
+                    corners = [(x0 + m.rng.uniform(-.05, .02) * (i == 0), y0), (x0 + w, y0 + m.rng.uniform(-.06, .02) * (j == 0)), (x0 + w + m.rng.uniform(-.02, .07) * (i == 4), y0 + d), (x0, y0 + d + m.rng.uniform(-.02, .07) * (j == 3))]
+                    q.faces.new([q.verts.new((x, y, bend(x, y) + (.02 if layer == 0 else -.115) + curl * k)) for k, (x, y) in zip((0, .4, 1, .6), corners)])
+            thick(q, .028 if layer == 0 else .014)
+        part(m, "hull", lambda q: plates(q, 0))
+        part(m, "paint", lambda q: plates(q, 1))
+
+        def ribs(q):
+            for i in range(4):
+                x = -.42 + i * .27
+                limb(q, [((x + .03 * i, -.62 + .12 * (i % 2), bend(x, -.55) - .10), .020), ((x, 0, bend(x, 0) - .06), .026), ((x - .04, .48 + .10 * ((i + 1) % 2), bend(x, .45) - .02 + .10 * (i == 2)), .018)], 3, 4)
+            for y in (-.22, .20):
+                limb(q, [((-.62, y, bend(-.6, y) - .075), .016), ((0, y, -.075), .020), ((.60, y + .04, bend(.6, y) - .05), .014)], 3, 4)
+        part(m, "dark", ribs)
+
+        def wall(q):  # a bulkhead that still stands, with its door
+            for i, (x, tall) in enumerate(((-.36, .30), (-.22, .44), (.06, .40), (.20, .26), (.34, .14))):
+                box(q, (0, 0, 0), (.125, .026, tall), matrix=T((x, .06 + .02 * (i % 2), bend(x, .06) + tall / 2)) @ R(.05 * (i - 2), 4, "X"))
+            box(q, (-.08, .06, bend(-.08, .06) + .405), (.17, .026, .07))
+        part(m, "hull", wall)
+        part(m, "paint", lambda q: [box(q, (x, .035, bend(x, .06) + z), (.10, .012, .035)) for x, z in ((-.36, .20), (-.22, .20), (.06, .20), (.20, .20))])
+        part(m, "window", lambda q: [box(q, (x, .036, bend(x, .06) + .30), (.028, .012, .028)) for x in (-.25, -.19, .03, .09)])
+        part(m, "dark", lambda q: [box(q, (x, y, bend(x, y) + .042), (.17, .022, .016)) for x in (-.44, -.22, 0, .22, .44) for y in (-.21, .20)])
+        part(m, "hull", lambda q: limb(q, [((-.74, -.06, .02), .040), ((-.35, .02, -.11), .040), ((.12, -.04, -.14), .040), ((.42, -.30, -.10), .040), ((.55, -.56, -.20), .036)], 3, 7))
+        part(m, "web", lambda q: [limb(q, [((x, y, z), .011), ((x + a, y - .12, z - .14), .010), ((x + a * .4, y - .26, z - .30), .009), ((x + a * 1.3, y - .30, z - .33), .008)], 3, 4) for x, y, z, a in ((.10, -.36, -.06, .12), (.24, -.34, -.04, -.10), (-.30, -.38, -.02, .08))])
+        part(m, "ember", lambda q: [box(q, (0, 0, 0), (.030, .055, .018), matrix=T((x, y, bend(x, y) - .02)) @ R(m.rng.uniform(0, 3), 4, "Z")) for x, y in ((-.57, -.22), (.57, .18), (.20, -.43), (-.16, .42), (.54, -.30))])
 
     return hulk_stern, hulk_bow, scrap

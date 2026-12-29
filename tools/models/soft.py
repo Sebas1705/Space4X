@@ -39,6 +39,19 @@ def ball(bm, at, size, detail=3, matrix=None):
     bmesh.ops.create_icosphere(bm, subdivisions=detail, radius=1, matrix=T(at) @ q @ Matrix.Diagonal((*size, 1)))
 
 
+def put(bm, matrix, draw):
+    """Draws something elsewhere: only what is new is moved."""
+    old = set(bm.verts)
+    draw(bm)
+    bmesh.ops.transform(bm, matrix=matrix, verts=[v for v in bm.verts if v not in old])
+
+
+def thick(bm, thickness):
+    """Gives sheets a thickness, with every face looking out."""
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thickness)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+
 def part(m, material, draw, bevel=0.0, parent=None, mirror=False):
     bm = bmesh.new()
     draw(bm)
