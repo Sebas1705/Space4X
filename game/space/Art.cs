@@ -109,10 +109,17 @@ public static class Art
             "stone" => Rock(new(.22f, .165f, .125f), new(.47f, .385f, .30f), new(.66f, .60f, .52f), .9f, 1, .05f),
             "crystal" => new StandardMaterial3D { AlbedoColor = new Color(.30f, .85f, .95f, .82f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always, Metallic = .15f, Roughness = .06f, RimEnabled = true, Rim = 1, RimTint = .2f, EmissionEnabled = true, Emission = new Color(.10f, .55f, .80f), EmissionEnergyMultiplier = .9f },
             "basalt" => Rock(new(.085f, .08f, .095f), new(.24f, .23f, .26f), new(.42f, .40f, .41f), 1.3f, .25f, .14f),
-            "ember" => Shade("lamp", ("tint", new Vector3(1.7f, .20f, .015f)), ("blaze", new Vector3(3.2f, .16f, .01f)), ("core", .15f)), "silk" => Shade("silk"), "wing" or "hind" => Shade("wing", ("hind", part == "hind")), "moth" => Shade("moth"), "fur" => Shade("moth", ("fur", 1f)), "feast" => Shade("moth", ("feast", 1f)), "husk" => Shade("husk"), "web" => Shade("husk", ("web", 1f)), "lamp" => Shade("husk", ("lamp", 1f)), "visor" => new StandardMaterial3D { AlbedoColor = new Color(.62f, .85f, 1, .16f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .04f, Metallic = .1f, MetallicSpecular = 1, RimEnabled = true, Rim = 1, RimTint = .1f }, "leaf" => Living(new Color(.42f, .62f, .24f), .62f, new Color(.10f, .20f, .03f), .35f), "hide" => Living(new Color(.62f, .36f, .28f), .55f, new Color(.20f, .06f, .03f), .25f),
+            "ember" => Shade("lamp", ("tint", new Vector3(1.7f, .20f, .015f)), ("blaze", new Vector3(3.2f, .16f, .01f)), ("core", .15f)), "silk" => Shade("silk"), "wing" or "hind" => Shade("wing", ("hind", part == "hind")), "moth" => Shade("moth"), "fur" => Shade("moth", ("fur", 1f)), "feast" => Shade("moth", ("feast", 1f)), "husk" => Shade("husk"), "web" => Shade("husk", ("web", 1f)), "lamp" => Shade("husk", ("lamp", 1f)), "helmet" => new StandardMaterial3D { AlbedoColor = new Color(.6f, .85f, 1, .035f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .05f, MetallicSpecular = .45f, RimEnabled = true, Rim = .5f, RimTint = .1f }, "visor" => new StandardMaterial3D { AlbedoColor = new Color(.62f, .85f, 1, .16f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = .04f, Metallic = .1f, MetallicSpecular = 1, RimEnabled = true, Rim = 1, RimTint = .1f }, "leaf" => Living(new Color(.42f, .62f, .24f), .62f, new Color(.10f, .20f, .03f), .35f), "hide" => Living(new Color(.62f, .36f, .28f), .55f, new Color(.20f, .06f, .03f), .25f),
+            "rind" => Flesh(new(.23f, .215f, .235f), new(.9f, .3f, .1f), new(.50f, .46f, .43f), new(.30f, .06f, .01f), ("scale", 1.1f), ("rough", .86f), ("bump", 1.9f), ("wet", 0f), ("burning", 1f)), "bark" => Flesh(new(.36f, .53f, .19f), new(.12f, .25f, .10f), new(.80f, .82f, .46f), new(.12f, .22f, .03f), ("scale", 1.5f), ("rough", .58f), ("bump", .7f), ("wet", .15f)),
+            "pelt" => Flesh(new(.60f, .31f, .22f), new(.20f, .09f, .11f), new(.90f, .66f, .50f), new(.26f, .07f, .03f), ("scale", 2.1f), ("rough", .52f), ("bump", .45f), ("wet", .20f)), "veil" => Flesh(new(.36f, .30f, .66f), new(.14f, .10f, .36f), new(.66f, .60f, .95f), new(.22f, .16f, .70f), ("scale", 2.1f), ("rough", .35f), ("bump", .3f), ("wet", .6f)),
+            "weave" => Flesh(new(.60f, .55f, .47f), new(.17f, .15f, .17f), new(.15f, .14f, .16f), new(.03f, .025f, .02f), ("blood", 0f), ("scale", 5f), ("rough", .82f), ("bump", .5f), ("wet", 0f)), "gum" => Flesh(new(.10f, .03f, .04f), new(.05f, .015f, .02f), new(.3f, .1f, .1f), new(.05f, .0f, .0f), ("rough", .4f), ("bump", .2f)),
+            "eye_sedari" => Shade("eye", ("white", new Color(.62f, .82f, 1)), ("iris", new Color(.20f, .34f, .95f)), ("shine", .8f)), "eye_okhul" => Shade("eye", ("white", new Color(1, .62f, .16f)), ("iris", new Color(1, .28f, .03f)), ("shine", 1.1f)), "eye_velim" => Shade("eye", ("white", new Color(.95f, .94f, .74f)), ("iris", new Color(.93f, .52f, .08f))), "eye_tarrow" => Shade("eye", ("white", new Color(.90f, .94f, .95f)), ("iris", new Color(.10f, .62f, .66f))), "silk_sedari" => Shade("silk", ("alive", 1f)),
             "glow" => Shade("lamp"), _ => Shade("lamp", ("tint", new Vector3(1.5f, .95f, .42f)), ("blaze", new Vector3(4.6f, 2.26f, .70f)), ("core", .5f)),
         };
     }
+
+    private static readonly string[] Bodies = ["sedari", "okhul", "velim", "tarrow"];
+    private static ShaderMaterial Flesh(Color ground, Color mark, Color pale, Color inner, params (string, Variant)[] more) => Shade("flesh", [("grain", Grain(false)), ("bumps", Grain(true)), ("base", ground), ("mark", mark), ("pale", pale), ("inner", inner), .. more]);
 
     /// <summary>Skin: light goes into it and comes out again at the edges.</summary>
     private static StandardMaterial3D Living(Color c, float rough, Color inner, float glow)
@@ -124,7 +131,7 @@ public static class Art
     private static void Paint(MeshInstance3D m, int empire, bool war = false, string model = "")
     {
         string hull = !Grown(model) || model.StartsWith("port_") ? war ? "coat" : "hull" : war ? "skin" : model.EndsWith("_sedari") ? "pearl" : "pod";
-        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++) m.SetSurfaceOverrideMaterial(i, Metal(m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0] is var part && part == "hull" ? hull : part, empire));
+        for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++) m.SetSurfaceOverrideMaterial(i, Metal(m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0] is var part && part == "hull" ? hull : part is "eye" or "silk" && Array.IndexOf(Bodies, model) >= 0 ? part + "_" + model : part == "pelt" && model == "sedari" ? "veil" : part == "visor" ? "helmet" : part, empire));
     }
 
     /// <summary>A whole model with its turning parts and flames.</summary>
@@ -164,16 +171,17 @@ public static class Art
         Color Own(Color c, float wide = .22f) { c.ToHsv(out float h, out float s, out float v); return Color.FromHsv(Mathf.PosMod(h + hue * wide, 1), s * (1 - grey), Mathf.Clamp(v * deep + .18f * grey, 0, 1), c.A); }
         foreach (var m in Find<MeshInstance3D>(who)) for (int i = 0; i < m.Mesh.GetSurfaceCount(); i++)
         {
-            var old = m.GetSurfaceOverrideMaterial(i); string part = m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0]; if (part is not ("leaf" or "hide" or "basalt" or "silk") || old is null) continue;
+            var old = m.GetSurfaceOverrideMaterial(i); string part = m.Mesh.SurfaceGetMaterial(i).ResourceName.Split('.')[0]; if (part is not ("leaf" or "hide" or "basalt" or "silk" or "rind" or "bark" or "pelt") || old is null) continue;
             if (!made.TryGetValue(old, out var own))
             {
                 made[old] = own = (Material)old.Duplicate(); if (own is StandardMaterial3D skin) { skin.AlbedoColor = Own(skin.AlbedoColor); skin.Emission = Own(skin.Emission); skin.Backlight = Own(skin.Backlight); }
                 else if (part == "basalt" && own is ShaderMaterial rock) foreach (string k in new[] { "low", "mid", "dust" }) rock.SetShaderParameter(k, Own((Color)rock.GetShaderParameter(k)));
+                else if (part is "rind" or "bark" or "pelt" && own is ShaderMaterial hide) foreach (string k in new[] { "base", "mark", "pale", "inner" }) hide.SetShaderParameter(k, Own((Color)hide.GetShaderParameter(k), .30f));
                 else if (own is ShaderMaterial silk) { silk.SetShaderParameter("tint", Own(new Color(.62f, .58f, .95f), .75f)); silk.SetShaderParameter("inner", Own(new Color(.34f, .26f, .95f), .75f)); }
             }
             m.SetSurfaceOverrideMaterial(i, own);
         }
-        float tall = .90f + .18f * Of(3), wide = .86f + .26f * Of(4); who.Scale = new Vector3(wide, tall, wide);
+        float tall = .90f + .18f * Of(3), wide = .86f + .26f * Of(4); who.Scale = new Vector3(wide, tall, wide); who.Body?.Shape(face);
     }
 
     /// <summary>A model from its file. It is kept: the engine fails when it loads something again just as the garbage collector takes the last one.</summary>
@@ -221,6 +229,8 @@ public partial class Craft : Node3D
 {
     private readonly List<(Node3D Node, string Kind, Transform3D Still, float Phase)> _turning = []; private readonly List<MeshInstance3D> _flames = [];
     private static readonly CylinderMesh Cone = new() { TopRadius = .12f, BottomRadius = .82f, Height = 4, CapTop = false, CapBottom = false, RadialSegments = 20, Rings = 1 };
+    /// <summary>Its bones, if it is alive.</summary>
+    public readonly Body? Body;
     public readonly string Kind; // the model it was made from
     public float Thrust = 1, Work = 1; /// <summary>How far the beam of the scales leans to the left, in radians.</summary>
     public float Tilt; private float _time = GD.Randf() * 100;
@@ -228,7 +238,7 @@ public partial class Craft : Node3D
 
     public Craft(string name, Node3D body)
     {
-        Name = Kind = name; AddChild(body);
+        Name = Kind = name; AddChild(body); Body = Space4X.Game.Body.Of(name, body);
         foreach (var n in Art.Find<Node3D>(body).ToArray())
         {
             string s = n.Name;
@@ -243,7 +253,7 @@ public partial class Craft : Node3D
 
     public override void _Process(double delta)
     {
-        _time += (float)delta;
+        _time += (float)delta; if (Body is not null && IsVisibleInTree()) Body.Live((float)Math.Min(delta, .1));
         foreach (var f in _flames) { f.Visible = Thrust > .02f; ((ShaderMaterial)f.MaterialOverride).SetShaderParameter("power", Mathf.Min(1.3f, .4f + Thrust)); float l = Mathf.Max(.05f, Thrust); f.Scale = new Vector3(1, l, 1); f.Position = new Vector3(0, 0, 2 * l); }
         foreach (var (n, kind, still, phase) in _turning)
         {

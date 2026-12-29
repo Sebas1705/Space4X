@@ -47,7 +47,7 @@ public partial class Main
     private static string Upper(string s) => s.Length == 0 ? s : char.ToUpper(s[0], System.Globalization.CultureInfo.InvariantCulture) + s[1..];
 
     private float Much(int empire, Side s) => s.IsStock ? s.N * 1000f / Math.Max(1, _shown!.Empires[empire].Storage) : 1;
-    private void Scales(Page p, Snapshot v, Side give, Side ask, float lean, int height) => p.Balance((C.Species[v.Me!.Species].Id, v.Human), (C.Species[v.Empires[_deal].Species].Id, _deal), give, ask, lean, (Much(v.Human, give), Much(_deal, ask)), height);
+    private void Scales(Page p, Snapshot v, Side give, Side ask, float lean, int height) => p.Balance((C.Species[v.Me!.Species].Id, v.Human), (C.Species[v.Empires[_deal].Species].Id, _deal), give, ask, lean, (Much(v.Human, give), Much(_deal, ask)), height, _dealDone is { } done ? done.Kind == EventKind.BargainStruck ? (Feeling.Glad, Feeling.Glad) : (Feeling.Sad, Feeling.Angry) : (Feeling.Calm, give.Ware == Ware.Nothing && ask.Ware == Ware.Nothing || !_drafting ? Feelings.Of(v.Empires[_deal], v.Human) : Feelings.Before(lean, Feelings.Of(v.Empires[_deal], v.Human))));
 
     private void WriteDeal()
     {
