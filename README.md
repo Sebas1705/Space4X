@@ -108,7 +108,7 @@ On Windows, `python tools/run-hidden.py <godot> --audio-driver Dummy --path game
 | `src/Space4X.Sound` | Makes every sound and writes the music; no engine and no audio files |
 | `game` | Godot game: `space` (3D views), `sound` (player and mixer), `ui` (widgets), `scenes` (pages, menu, self-check), `shaders`, `models` |
 | `tools` | Headless runner, model builder and hidden-desktop launcher |
-| `docs` | [Measurements](docs/p0-results.md), [what is missing](docs/gaps.md), [decisions](docs/adr) and [how to release](docs/RELEASE.md). Versions in them up to 0.27.0 are those of the prototype |
+| `docs` | [The game explained with diagrams](docs/wiki/Home.md), [measurements](docs/p0-results.md), [what is missing](docs/gaps.md), [decisions](docs/adr) and [how to release](docs/RELEASE.md). Versions in them up to 0.27.0 are those of the prototype |
 
 ## License
 
