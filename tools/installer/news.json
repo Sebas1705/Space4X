@@ -1,13 +1,17 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "en": [
-    "The game tells you when there is a new version, and what it brings",
-    "One button downloads it, checks it, saves your game, installs it and opens the game again",
-    "You can turn this off in the menu, or look whenever you like"
+    "Every people flies ships of its own: bells, carved rock, living hulls and plates",
+    "The peoples are alive: they breathe, blink, look around and show what they feel",
+    "Ships and stations look built, with bare metal, worn edges, shadows and reflections",
+    "Truces, votes, pacts and vaults are now things you can look at, not symbols",
+    "Your saved games still open"
   ],
   "es": [
-    "El juego te avisa cuando hay una versión nueva y te cuenta qué trae",
-    "Un botón la descarga, la comprueba, guarda tu partida, la instala y vuelve a abrir el juego",
-    "Puedes apagarlo en el menú, o buscar cuando quieras"
+    "Cada pueblo tiene sus propias naves: campanas, roca tallada, cascos vivos y placas",
+    "Los pueblos están vivos: respiran, parpadean, miran a su alrededor y muestran lo que sienten",
+    "Las naves y estaciones parecen construidas: metal, bordes gastados, sombras y reflejos",
+    "Treguas, votos, pactos y cámaras ahora son objetos que puedes mirar, no símbolos",
+    "Tus partidas guardadas se siguen abriendo"
   ]
 }

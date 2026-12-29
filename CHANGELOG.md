@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.3.0 - 2026-12-29
 
 - What used to look like a symbol is now a thing: the truce, the vote, the pact, peace, the sealed vaults, the bastions and the far scouts.
 - Battlefields are full of torn decks, with their ribs, pipes and wires, instead of bent plates.
@@ -9,6 +9,7 @@
 - Every people flies ships of its own: the Sedari float in bells, the Okhul hew theirs out of rock, the Velim grow them and the Tarrow build them of plates. War ships, explorers, freighters and shipyards.
 - Ships, stations and buildings look built: bare metal beside paint, worn edges, dirt in the corners, and stone with layers and cracks.
 - Portraits and cards have shadows and reflections, and their lamps keep their colour instead of burning white.
+- Saves of 0.1.0 and 0.2.0 can be opened.
 
 ## 0.2.0 - 2026-12-28
 
