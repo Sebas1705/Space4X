@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+- What used to look like a symbol is now a thing: the truce, the vote, the pact, peace, the sealed vaults, the bastions and the far scouts.
+- Battlefields are full of torn decks, with their ribs, pipes and wires, instead of bent plates.
 - The four peoples are alive: their bodies bend, they breathe, blink and look around, and their faces show what they feel. Your advisers when they trust you or not, an empire when it hears your offer, and everybody in the Moot when they vote.
 - Portraits of your advisers are closer, and no two persons have the same face.
 - Every people flies ships of its own: the Sedari float in bells, the Okhul hew theirs out of rock, the Velim grow them and the Tarrow build them of plates. War ships, explorers, freighters and shipyards.

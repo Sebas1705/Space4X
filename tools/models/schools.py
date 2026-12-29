@@ -7,6 +7,8 @@ import math
 import bmesh
 from mathutils import Matrix
 
+from soft import put, thick
+
 PI = math.pi
 R, T = Matrix.Rotation, Matrix.Translation
 
@@ -155,20 +157,78 @@ def schools(b):
         part(m, "paint", lambda q: tube(q, (0, 0, .85), [(0, .3), (.12, .3), (.5, .02)], 8, axis="Z"), 0)
 
     def sealed_vaults(m):
-        """A ball of plates with a light inside that nobody else may see."""
-        part(m, "glow", lambda q: bmesh.ops.create_icosphere(q, subdivisions=3, radius=.95), 0)
+        """A strongroom in space: a door that takes six to open, and through its joints a light that nobody else may see."""
+        part(m, "glow", lambda q: bmesh.ops.create_icosphere(q, subdivisions=3, radius=.98), 0)
 
-        def plates(q):
-            bmesh.ops.create_icosphere(q, subdivisions=2, radius=1.4)
-            out = bmesh.ops.inset_individual(q, faces=q.faces[:], thickness=.035, depth=0)
-            bmesh.ops.delete(q, geom=out["faces"], context="FACES")
-            bmesh.ops.solidify(q, geom=q.faces[:], thickness=.16)
-        part(m, "hull", plates, .012)
+        def shell(q, only, high, deep):
+            bmesh.ops.create_icosphere(q, subdivisions=2, radius=high)
+            out = bmesh.ops.inset_individual(q, faces=q.faces[:], thickness=.032, depth=0)
+            bmesh.ops.delete(q, geom=out["faces"] + [f for f in q.faces if f.is_valid and f not in out["faces"] and (abs(f.calc_center_median().normalized().y) > .80 or not only(f))], context="FACES")
+            bmesh.ops.subdivide_edges(q, edges=q.edges[:], cuts=4, use_grid_fill=True)  # corners are darkened point by point: on a bare triangle the locks would darken all of it
+            thick(q, deep)
+        chosen = {}
+
+        def pick(f):
+            c = f.calc_center_median().normalized()
+            return chosen.setdefault((round(c.x, 1), round(c.y, 1), round(c.z, 1)), m.rng.random() < .20)
+        ball = bmesh.new()
+        bmesh.ops.create_icosphere(ball, subdivisions=2, radius=1)
+        joints = [v.co.normalized() for v in ball.verts if abs(v.co.y) < .62]
+        ball.free()
+
+        def studs(q, material):  # where the plates meet, a lock with its own lamp
+            for v in joints:
+                t = T(v * 1.44) @ v.to_track_quat("Z", "Y").to_matrix().to_4x4()
+                put(q, t, lambda p: tube(p, (0, 0, 0), [(-.06, .105), (.03, .105), (.05, .080)], 6, axis="Z") if material == "hull" else tube(p, (0, 0, .045), [(0, .045), (.02, .030)], 6, axis="Z") if material == "glow" else around(p, 6, (.082, 0, .045), (.022, .022, .022)))
+        for material in ("hull", "dark", "glow"):
+            part(m, material, lambda q: studs(q, material), 0)
+        whole = bmesh.new()
+        bmesh.ops.create_icosphere(whole, subdivisions=2, radius=1)
+        plates = [f.calc_center_median().normalized() for f in whole.faces]
+        whole.free()
+
+        def fittings(q, material):
+            for k, v in enumerate(plates):
+                if abs(v.y) > .76:
+                    continue
+                t = T(v * 1.40) @ v.to_track_quat("Z", "Y").to_matrix().to_4x4() @ R(k * 1.1, 4, "Z")
+                if material == "dark" and k % 2:
+                    put(q, t, lambda p: [box(p, (0, x, 0), (.20, .022, .05)) for x in (-.06, 0, .06)])
+                if material == "hull" and k % 2 == 0:
+                    put(q, t, lambda p: (box(p, (0, 0, 0), (.17, .17, .05)), box(p, (.10, 0, .02), (.04, .09, .06))))
+                if material == "window" and k % 2 == 0:
+                    put(q, t, lambda p: [box(p, (-.03, x, .026), (.05, .022, .01)) for x in (-.04, .04)])
+        part(m, "dark", lambda q: fittings(q, "dark"), .003)
+        part(m, "hull", lambda q: fittings(q, "hull"), .006)
+        part(m, "window", lambda q: fittings(q, "window"), 0)
+        part(m, "dark", lambda q: shell(q, lambda f: True, 1.30, .16), .008)
+        part(m, "hull", lambda q: shell(q, lambda f: not pick(f), 1.42, .10), .012)
+        part(m, "paint", lambda q: shell(q, lambda f: pick(f) and m.rng.random() < .55, 1.38, .06), .008)
+        for s in (-1, 1):  # a door on each side: collar, bolts, wheel
+            t = T((0, s * .98, 0)) @ R(-s * PI / 2, 4, "X")
+            part(m, "hull", lambda q: put(q, t, lambda p: ring(p, .86, .14, .17, 64, centre=(0, 0, .02))), .02)
+            part(m, "dark", lambda q: put(q, t, lambda p: (tube(p, (0, 0, .02), [(0, .72), (.10, .72), (.14, .62)], 48, axis="Z"), around(p, 24, (.86, 0, .20), (.06, .06, .05)))), .006)
+            part(m, "hull", lambda q: put(q, t, lambda p: (tube(p, (0, 0, .12), [(0, .56), (.08, .56), (.12, .48), (.12, .34), (.08, .32)], 48, axis="Z"), around(p, 12, (.52, 0, .22), (.05, .05, .04)))), .008)
+            part(m, "paint", lambda q: put(q, t, lambda p: around(p, 6, (.60, 0, .22), (.34, .13, .09))), .014)
+            part(m, "dark", lambda q: put(q, t, lambda p: around(p, 6, (.80, 0, .24), (.14, .07, .05))), .006)
+            part(m, "glow", lambda q: put(q, t, lambda p: (ring(p, .665, .012, .012, 64, centre=(0, 0, .165)), ring(p, .25, .012, .012, 40, centre=(0, 0, .245)))), 0)
+            hand = m.pivot("ring", (0, s * 1.27, 0))
+            face = R(-s * PI / 2, 4, "X")
+            part(m, "hull", lambda q: put(q, face, lambda p: (ring(p, .27, .026, .026, 40), [box(p, (0, 0, 0), (.54, .036, .036), matrix=R(k * PI / 3, 4, "Z")) for k in range(3)], tube(p, (0, 0, -.12), [(0, .09), (.16, .08), (.19, .04)], 20, axis="Z"))), .004, hand)
+        # six guardians on a rail, each with its key
         e = m.pivot("wheel", (0, 0, 0), (.35, 0, 0))
-        part(m, "dark", lambda q: ring(q, 1.78, .05, .16, 80), .01, e)
-        part(m, "paint", lambda q: around(q, 6, (1.78, 0, 0), (.18, .42, .42)), .03, e)
-        lamps(m, 100, 1.835, .08, (.012, .04, .025), parent=e)
-        part(m, "dark", lambda q: [tube(q, (0, 0, s * 1.35 - (.4 if s < 0 else 0)), [(0, .3), (.4, .16)] if s > 0 else [(0, .16), (.4, .3)], 16, axis="Z") for s in (1, -1)], 0)
+        part(m, "dark", lambda q: [ring(q, 1.80, .045, .035, 96, centre=(0, 0, z)) for z in (-.13, .13)], .006, e)
+        part(m, "hull", lambda q: around(q, 48, (1.80, 0, 0), (.05, .035, .26)), 0, e)
+        part(m, "paint", lambda q: around(q, 6, (1.80, 0, 0), (.26, .46, .42)), .035, e)
+        part(m, "hull", lambda q: [around(q, 6, (1.86, 0, z), (.26, .36, .07)) for z in (-.25, .25)] + [around(q, 6, (1.63, 0, 0), (.12, .20, .20))], .012, e)
+        part(m, "dark", lambda q: [box(q, (0, 0, 0), (.05, .06, .30), matrix=R(k * PI / 3, 4, "Z") @ T((1.945, y, 0))) for k in range(6) for y in (-.15, .15)], .006, e)
+        part(m, "glow", lambda q: around(q, 6, (1.935, 0, 0), (.02, .10, .20)) or around(q, 6, (1.56, 0, 0), (.03, .07, .07)), 0, e)
+        lamps(m, 120, 1.848, .13, (.012, .035, .022), parent=e)
+        lamps(m, 120, 1.848, -.13, (.012, .035, .022), parent=e)
+        for s in (-1, 1):  # masts at the poles
+            part(m, "dark", lambda q: tube(q, (0, 0, s * 1.36 if s > 0 else -1.98), [(0, .34), (.10, .32), (.14, .18), (.42, .12), (.62, .05)] if s > 0 else [(0, .05), (.20, .12), (.48, .18), (.52, .32), (.62, .34)], 20, axis="Z"), 0)
+            part(m, "paint", lambda q: ring(q, .20, .025, .04, 24, centre=(0, 0, s * 1.60)), .004)
+            part(m, "glow", lambda q: bmesh.ops.create_icosphere(q, subdivisions=2, radius=.05, matrix=T((0, 0, s * 2.02))), 0)
 
     def mass_yards(m):
         """Three slips side by side, with a hull in each."""
@@ -214,15 +274,46 @@ def schools(b):
         m.engine(.24, -1.8, .05, .2, .35)
 
     def bastions(m):
-        """A fort: six walls around a heavy gun."""
-        part(m, "hull", lambda q: tube(q, (0, 0, -.55), [(0, .7), (.2, 1.15), (.9, 1.15), (1.1, .8)], 6, axis="Z"), .02, plates=.6)
-        part(m, "hull", lambda q: around(q, 6, (1.62, 0, 0), (.16, 1.35, 1.15), tilt=R(.16, 4, "Y")), .03, plates=.45)
-        part(m, "paint", lambda q: around(q, 6, (1.71, 0, .3), (.03, 1.0, .1), tilt=R(.16, 4, "Y")), 0)
-        part(m, "dark", lambda q: around(q, 6, (1.32, 0, 0), (.5, .16, .16)), .01)
-        part(m, "window", lambda q: [box(q, (0, 0, 0), (.02, .06, .03), matrix=R(i * PI / 3, 4, "Z") @ T((1.7, -.55 + k * .11, -.2))) for i in range(6) for k in range(11) if m.rng.random() < .6], 0)
-        m.turret(0, 0, .55, 1.5)
-        m.turret(0, 0, -.55, 1.1, down=True)
-        part(m, "glow", lambda q: ring(q, .86, .02, .02, 6, centre=(0, 0, .55)), 0)
+        """A star fort: a keep with a heavy gun, six towers that cover each other, and walls that are thickest where they will be hit."""
+        part(m, "hull", lambda q: tube(q, (0, 0, -.72), [(0, .55), (.14, .92), (.40, 1.02), (1.04, .96), (1.12, .84)], 12, axis="Z"), .02, plates=.5)
+        part(m, "dark", lambda q: tube(q, (0, 0, .38), [(0, .84), (.12, .80), (.16, .62), (.30, .56)], 12, axis="Z"), .015)
+        part(m, "paint", lambda q: ring(q, .985, .025, .05, 12, centre=(0, 0, .26)), .004)
+        part(m, "dark", lambda q: around(q, 12, (1.0, 0, -.12), (.09, .07, .66), start=PI / 12), .012)
+        part(m, "window", lambda q: [box(q, (0, 0, 0), (.02, .035, .045), matrix=R(k * PI / 24 + .06, 4, "Z") @ T((1.0, 0, z))) for k in range(48) for z in (-.24, -.10, .04, .14) if m.rng.random() < .55], 0)
+        for i in range(6):
+            a = R(i * PI / 3, 4, "Z")          # the wall between two towers
+            b0 = R(i * PI / 3 + PI / 6, 4, "Z")  # the tower
+            lean = R(.14, 4, "Y")
+            part(m, "hull", lambda q: [box(q, (0, 0, 0), (.15, 1.10, .92), matrix=a @ T((1.60, 0, -.06)) @ lean), box(q, (0, 0, 0), (.11, .84, .50), matrix=a @ T((1.71, 0, -.02)) @ lean)], .022, plates=.3)
+            part(m, "dark", lambda q: [box(q, (0, 0, 0), (.10, .07, .98), matrix=a @ T((1.69, y, -.06)) @ lean) for y in (-.47, .47)] + [box(q, (0, 0, 0), (.62, .11, .11), matrix=a @ T((1.26, y, z))) for y in (-.26, .26) for z in (-.22, .18)], .010)
+            part(m, "hull", lambda q: [box(q, (0, 0, 0), (.12, .11, .12), matrix=a @ T((1.60, -.45 + k * .18, .455)) @ lean) for k in range(6)], .010)  # battlements
+            part(m, "paint", lambda q: box(q, (0, 0, 0), (.02, .70, .07), matrix=a @ T((1.785, 0, .13)) @ lean), 0)
+            part(m, "window", lambda q: [box(q, (0, 0, 0), (.02, .055, .026), matrix=a @ T((1.77, -.36 + k * .08, z)) @ lean) for k in range(10) for z in (-.12, -.20) if m.rng.random() < .65], 0)
+            part(m, "glow", lambda q: box(q, (0, 0, 0), (.02, .16, .13), matrix=a @ T((1.665, 0, -.41)) @ lean), 0)
+            c = (b0 @ T((1.86, 0, 0))).translation
+            part(m, "hull", lambda q: tube(q, (c.x, c.y, -.66), [(0, .12), (.18, .27), (.98, .24), (1.02, .31), (1.14, .31), (1.18, .22)], 8, axis="Z"), .014)
+            part(m, "dark", lambda q: [ring(q, .275, .02, .035, 8, centre=(c.x, c.y, z)) for z in (-.34, .16)] + [tube(q, (c.x, c.y, -.92), [(0, .03), (.28, .11)], 8, axis="Z")], .004)
+            part(m, "window", lambda q: [box(q, (0, 0, 0), (.02, .03, .05), matrix=T((c.x, c.y, z)) @ R(k * PI / 4 + PI / 8, 4, "Z") @ T((.242, 0, 0))) for k in range(8) for z in (-.20, -.06, .06) if m.rng.random() < .6], 0)
+            if i % 2 == 0:
+                one(m, c.x, c.y, .50, .50)
+            else:  # a shield that hums
+                part(m, "paint", lambda q: tube(q, (c.x, c.y, .50), [(0, .15), (.08, .13), (.20, .05)], 12, axis="Z"), 0)
+                part(m, "glow", lambda q: bmesh.ops.create_icosphere(q, subdivisions=2, radius=.085, matrix=T((c.x, c.y, .76))), 0)
+                part(m, "dark", lambda q: [ring(q, .14, .010, .010, 24, centre=(c.x, c.y, .76 + z)) for z in (-.05, .05)], 0)
+        one(m, 0, 0, .66, 1.45)
+        m.turret(0, 0, -.72, 1.0, down=True)
+        eye = m.pivot("wheel", (0, -.42, .84))
+        part(m, "dark", lambda q: tube(q, (0, 0, -.16), [(0, .04), (.16, .03)], 8, axis="Z"), 0, eye)
+        part(m, "hull", lambda q: put(q, T((0, 0, .06)) @ R(.35, 4, "X"), lambda p: ring(p, .16, .012, .07, 16, 0, PI)), .003, eye)
+        part(m, "glow", lambda q: ring(q, .70, .014, .014, 12, centre=(0, 0, .555)), 0)
+
+    def one(m, x, y, z, k):
+        """A single turret, where the usual one would be built on both sides."""
+        e = m.pivot("gun", (x, y, z), (0, 0, 0))
+        part(m, "hull", lambda q: (loft([(-.32 * k, 0, .13 * k, .22 * k, .11 * k, .6), (.08 * k, 0, .15 * k, .27 * k, .15 * k, .6), (.34 * k, 0, .11 * k, .16 * k, .08 * k, .6)], q), box(q, (0, -.20 * k, .29 * k), (.16 * k, .20 * k, .08 * k))), .010, e)
+        part(m, "paint", lambda q: [box(q, (s * .262 * k, .02 * k, .15 * k), (.03 * k, .26 * k, .12 * k)) for s in (-1, 1)], .006, e)
+        part(m, "dark", lambda q: [tube(q, (s * .10 * k, .25 * k, .14 * k), [(0, .055 * k), (.22 * k, .055 * k), (.22 * k, .034 * k), (.50 * k, .034 * k), (.50 * k, .046 * k), (.58 * k, .046 * k), (.58 * k, .030 * k), (.98 * k, .026 * k), (.98 * k, .042 * k), (1.10 * k, .042 * k)], 12) for s in (-1, 1)], 0, e)
+        part(m, "glow", lambda q: box(q, (0, .30 * k, .235 * k), (.10 * k, .04 * k, .025 * k)), 0, e)
 
     def common_voice(m):
         """An assembly in the round: seats for everyone and an open sky."""
@@ -254,17 +345,31 @@ def schools(b):
         part(m, "hull", lambda q: loft([(-.9, 0, 0, .2, .2, .5), (-.6, 0, 0, .32, .32, .5), (.5, 0, 0, .28, .28, .5), (.8, 0, 0, .14, .14, .5)], q), plates=.3)
         for i in range(3):
             q0 = R(i * 2 * PI / 3 + PI / 2, 4, "Y")
-            part(m, "dark", lambda q: [box(q, (0, 0, 0), (1.5, .025, .025), matrix=q0 @ T((.95, y, 0))) for y in (-.05, .05)], 0)
+            # a boom of three rods and what braces them
+            part(m, "dark", lambda q: [put(q, q0, lambda p: [box(p, (.95, y, z), (1.44, .022, .022)) for y, z in ((-.07, -.04), (.07, -.04), (0, .08))] + [box(p, (0, 0, 0), (.014, .15, .014), matrix=T((.34 + k * .15, 0, -.04)) @ R(.75 * (-1) ** k, 4, "Z")) for k in range(9)] + [box(p, (.34 + k * .15, .035 * (-1) ** k, .02), (.014, .014, .13)) for k in range(9)])], 0)
+            part(m, "window", lambda q: put(q, q0, lambda p: [box(p, (.50 + k * .36, 0, .10), (.03, .03, .02)) for k in range(4)]), 0)
             e = m.pivot(f"wheel{i}", (q0 @ T((1.7, 0, 0))).translation)
 
-            def dish(q):
-                tube(q, (0, 0, 0), [(0, .08), (.05, .3), (.16, .52), (.3, .66), (.32, .66), (.19, .5), (.08, .28), (.04, .06)], 32)
+            def dish(q):  # twelve leaves that fold for the journey
+                for k in range(12):
+                    a0, a1 = 2 * PI * k / 12 + .035, 2 * PI * (k + 1) / 12 - .035
+                    rows = [[q.verts.new((r * math.cos(a), y, r * math.sin(a))) for a in (a0, (a0 + a1) / 2, a1)] for y, r in ((.03, .10), (.08, .34), (.19, .56), (.32, .74), (.41, .85 - .04 * (k % 2)))]
+                    for u, w in zip(rows, rows[1:]):
+                        for j in range(2):
+                            q.faces.new((u[j], u[j + 1], w[j + 1], w[j]))
+                thick(q, .022)
             part(m, "hull", dish, 0, e)
+            part(m, "dark", lambda q: around(q, 12, (.44, .08, 0), (.78, .035, .020), "Y", tilt=R(.50, 4, "Z")), 0, e)
+            part(m, "paint", lambda q: [ring(q, .46, .022, .018, 48, axis="Y", centre=(0, .160, 0)), ring(q, .75, .016, .016, 48, axis="Y", centre=(0, .345, 0))], 0, e)
+            part(m, "dark", lambda q: (tube(q, (0, -.20, 0), [(0, .07), (.06, .13), (.22, .12), (.26, .08)], 16), around(q, 3, (.22, .32, 0), (.014, .56, .014), "Y", tilt=R(.62, 4, "Z"))), 0, e)
+            part(m, "hull", lambda q: tube(q, (0, .50, 0), [(0, .05), (.03, .10), (.06, .10), (.10, .04)], 16), 0, e)
             part(m, "glow", lambda q: tube(q, (0, .42, 0), [(0, .03), (.05, .06), (.1, .02)], 10), 0, e)
-            part(m, "dark", lambda q: around(q, 3, (.2, .28, 0), (.012, .5, .012), "Y", tilt=R(.6, 4, "Z")), 0, e)
         part(m, "dark", lambda q: tube(q, (0, .8, 0), [(0, .05), (1.8, .015)], 8), 0)
+        part(m, "dark", lambda q: [around(q, 4, (.12 - .012 * k, 1.05 + k * .24, 0), (.24 - .024 * k, .012, .012), "Y", start=k * .5) for k in range(6)], 0)
         part(m, "glow", lambda q: tube(q, (0, 2.6, 0), [(0, .02), (.06, .06), (.12, .02)], 10), 0)
         part(m, "paint", lambda q: ring(q, .34, .03, .1, 8, axis="Y"), .004)
+        part(m, "visor", lambda q: [bmesh.ops.create_icosphere(q, subdivisions=3, radius=r, matrix=T(p)) for p, r in (((0, .62, .22), .13), ((.20, .42, -.14), .09), ((-.20, .42, -.14), .09))], 0)
+        part(m, "dark", lambda q: [bmesh.ops.create_icosphere(q, subdivisions=2, radius=r, matrix=T(p)) for p, r in (((0, .64, .23), .08), ((.20, .44, -.14), .055), ((-.20, .44, -.14), .055))], 0)
         m.engine(0, -.9, 0, .14, .25)
 
     def war_couriers(m):

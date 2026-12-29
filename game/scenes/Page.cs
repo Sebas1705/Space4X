@@ -125,7 +125,7 @@ public partial class CardRow : HBoxContainer
             Label Line(int size, string color) { var l = new Label { HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(120, 0) }; l.AddThemeFontSizeOverride("font_size", size); l.AddThemeColorOverride("font_color", new Color(color)); c.AddChild(l); return l; }
             Line(16, "ffffff"); Line(14, "a7b2ca").SizeFlagsVertical = SizeFlags.ExpandFill; c.AddChild(new ButtonRow { Alignment = FlowContainer.AlignmentMode.Center });
         }
-        for (int i = 0; i < cards.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(cards[i].Model, empire, far: cards[i].Model is "ware_ore" or "ware_truce" ? 2.1f : 1.35f); c.GetChild<Label>(1).Text = cards[i].Name; c.GetChild<Label>(2).Text = cards[i].Note.Replace(" %", "\u00a0%"); c.GetChild<ButtonRow>(3).Set(cards[i].Acts); }
+        for (int i = 0; i < cards.Length; i++) { var c = GetChild(i); c.GetChild<Showcase>(0).Set(cards[i].Model, empire, far: cards[i].Model is "ware_ore" ? 2.1f : 1.35f); c.GetChild<Label>(1).Text = cards[i].Name; c.GetChild<Label>(2).Text = cards[i].Note.Replace(" %", "\u00a0%"); c.GetChild<ButtonRow>(3).Set(cards[i].Acts); }
     }
 }
 
