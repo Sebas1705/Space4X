@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 - 2026-12-29
+## 0.3.0 - 2026-12-31
 
 - What used to look like a symbol is now a thing: the truce, the vote, the pact, peace, the sealed vaults, the bastions and the far scouts.
 - Battlefields are full of torn decks, with their ribs, pipes and wires, instead of bent plates.
